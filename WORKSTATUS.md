@@ -8,6 +8,7 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Current Status
 
+- **Password expiry email with 60 days checked (`2026-12-29 10:08 IST`) — PASS (read-only):** the first daily email after the change went out on 2026-12-29 at 10:00 for 236 users, without an error. Details in the Changes Log.
 - **Count tiles show every digit, the dashboard has no empty cell (`2026-12-29 10:01 IST`) — PARTIAL (committed on `stable`, not deployed):** tiles cut every count above 9,999 to four digits (24810 showed as 2481). Two real customer names are out of two message texts. Details in the Changes Log.
 - **State of the create screen fixes (`2026-12-29 10:01 IST`):** committed by the owner on `stable` as `3b1611e4`, pushed with the tile fix. PR #136 was merged into `development` without them; its CI passed on `69bb2e72`. This replaces "not committed" and "CI result pending" in the two lines below.
 - **CI of PR #136 repaired (`2026-12-29 09:57 IST`) — PARTIAL (CI result pending at the time of writing):** `node-forge` 1.4.5 to 1.5.0. Details in the Changes Log.
@@ -122,6 +123,7 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Next Steps
 
+- **Password expiry email (`2026-12-29 10:08 IST`):** the check planned for 2026-12-29 after 10:00 is done; nothing is left to do.
 - **Tiles and create screens, next step (`2026-12-29 10:01 IST`):** open a new pull request from `stable` into `development` (owner's approval), deploy, then check on the server. This replaces the next line.
 - **Create screens, next step (`2026-12-29 09:52 IST`):** commit and push (owner's approval), then deploy with BC-26 and BC-28 to BC-31 by pull request (owner's approval) and check on the server.
 - **Browser check, next step (`2026-12-29 09:34 IST`):** deploy the fixes of BC-26, BC-30 and BC-31 with BC-28 and BC-29 by pull request (owner's approval) and check the screens on the server. This replaces "BC-26, BC-30 and BC-31 stay open" in the next line.
@@ -223,6 +225,14 @@ Entries that are not in this file any more are in Git history (last commit with 
   - **Grants:** on each database a SecurityAdmin checks that `MaintenanceUser` has `MaintenanceOrderService`.
 
 ## Changes Log
+
+### 2026-12-29 10:08 IST — First password expiry email with 60 days checked on the server — PASS (read-only)
+
+- **CHECKED (READ-ONLY, server log and app database, no SAP call by hand):** the server uses `SAP_PASSWORD_EXPIRATION_DAYS` 60. The daily run of 2026-12-29 10:00 IST has the status `ok`; the log says "Password expiry notification sent for 236 users".
+- **RESULT:** 283 users read from SAP: 221 expired, 15 expire within 14 days, 37 valid, 10 exempt. All 236 messages (221 and 15) are marked as sent at the first attempt; none is waiting or failed. For all 273 stored users the expiry date is exactly 60 days after the last password change. The run of 2026-12-28 reported 215 users.
+- **NOT VERIFIED:** the email in the recipient's mailbox; the log proves only that the mail server accepted it.
+- **TEST DECISION:** TEST NOT POSSIBLE — a check of the running server without a code change.
+- **ASSUMPTIONS:** none. **NEXT:** none for this item.
 
 ### 2026-12-29 10:01 IST — Count tiles cut large numbers, empty cell on the dashboard (rest of BC-26) — PARTIAL (committed on `stable`, not deployed)
 
