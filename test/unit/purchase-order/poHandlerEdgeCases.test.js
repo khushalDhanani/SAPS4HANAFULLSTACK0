@@ -59,6 +59,21 @@ describe('purchaseOrder.handler.js edge cases', () => {
     expect(r2.code).toBe(502);
   });
 
+  test('READ of one order SAP does not hold is refused with 404; found orders and lists pass unchanged', async () => {
+    const read = jest.spyOn(purchaseOrderAdapter, 'readFsData');
+    const one = { ...makeReq(), query: { SELECT: { one: true } } };
+
+    for (const empty of [{ PurchaseOrder: '', Supplier: '' }, [{ PurchaseOrder: '' }]]) {
+      read.mockResolvedValue(empty);
+      expect(await handlers['READ:PurchaseOrders'](one)).toEqual({ code: 404, msg: 'This Purchase Order was not found in SAP.' });
+    }
+    const found = { PurchaseOrder: '4500000001' };
+    read.mockResolvedValue(found);
+    expect(await handlers['READ:PurchaseOrders'](one)).toBe(found);
+    read.mockResolvedValue([]);
+    expect(await handlers['READ:PurchaseOrders']({ ...makeReq(), query: { SELECT: {} } })).toEqual([]);
+  });
+
   test('createPurchaseOrder handles missing user identity (401), mapping error (400), claim DB error (503), and missing PO number (502)', async () => {
     // 1. Missing identity in production -> 401
     const origEnv = process.env.NODE_ENV;

@@ -90,7 +90,7 @@ global.sap = {
                 FilterOperator,
                 mockMessageBox,
                 mockMessageToast,
-                undefined,
+                { extractErrorStatus: (oError) => (oError.cause || oError).status || 0 },
                 require('../helpers/realBlockSubmit').realODataText()
             );
         },
@@ -294,6 +294,19 @@ describe('PurchaseOrderDetail Controller Unit Tests', () => {
             });
 
             expect(mockMessageBox.error).toHaveBeenCalledWith("Network connection failed");
+        });
+
+        it('says that an unknown order was not found and leaves the page', () => {
+            const spyNavBack = jest.spyOn(controller, 'onNavBack');
+            controller._onPatternMatched({ getParameter: jest.fn().mockReturnValue({ PurchaseOrder: "300000009" }) });
+
+            mockView.bindElement.mock.calls[0][0].events.dataReceived({
+                getParameter: jest.fn().mockReturnValue({ message: "Not found", cause: { status: 404 } })
+            });
+
+            expect(mockMessageBox.error).not.toHaveBeenCalled();
+            expect(mockMessageBox.warning).toHaveBeenCalledWith("Purchase Order not found.", expect.any(Object));
+            expect(spyNavBack).toHaveBeenCalled();
         });
 
         it('should navigate back if PurchaseOrder argument is missing', () => {

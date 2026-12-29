@@ -25,6 +25,10 @@ sap.ui.define([
 
         _loadInquiry: function (sId) {
             var that = this;
+            if (sId !== this._sInquiryId) {
+                // Neither the previous inquiry nor a default text may show when this one cannot be read.
+                this.getView().setModel(new JSONModel({ header: {}, items: [], itemsUnavailable: false, itemsUnavailableReason: "" }), "detail");
+            }
             this._sInquiryId = sId;
             BusyIndicator.show(0);
 

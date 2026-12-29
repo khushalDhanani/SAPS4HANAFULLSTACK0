@@ -8,6 +8,8 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Current Status
 
+- **Faults BC-32, BC-33 and BC-34 fixed (`2026-12-29 11:02 IST`) — PARTIAL (committed on `stable`, not deployed):** a document that does not exist gives one clear message; no purchase order without data is shown as approved. Details in the Changes Log.
+- **Third browser check on the server (`2026-12-29 10:54 IST`) — PARTIAL (display only, `9f5c1f68`):** lists, details and "Back" work on six more screens. Three new faults, open: BC-32 (High), BC-33 and BC-34 (Low), all for documents that do not exist. Details in `egm-reviews/BROWSER_CHECK_2026-12-28.md`.
 - **Release `9f5c1f68` runs on the server (`2026-12-29 10:48 IST`) — PASS (display only):** deployed 2026-12-29 10:45 IST; question on leaving a create screen, count tiles and subtitles checked there. Only the menu fix (`b5bfb90f`) is not deployed. Details in the Changes Log.
 - **Fixes BC-05, BC-07 and BC-16 work on the server (`2026-12-29 10:42 IST`) — PASS (display only, `871d3364`).** Details in the Changes Log.
 - **Fixes BC-26 and BC-28 to BC-31 work on the server (`2026-12-29 10:40 IST`) — PASS (display only, `871d3364`):** `node-forge` 1.5.0 is deployed and SAP reads work with it. Details in the Changes Log.
@@ -131,6 +133,8 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Next Steps
 
+- **Missing documents, next step (`2026-12-29 11:02 IST`):** pull request into `development` together with the menu fix (owner's approval), then repeat the check on the server. This replaces the next line.
+- **Browser check, next step (`2026-12-29 10:54 IST`):** the owner decides on fixing BC-32, BC-33 and BC-34.
 - **Server, next step (`2026-12-29 10:48 IST`):** the check of `9f5c1f68` is done. Open: pull request with the menu fix into `development` (owner's approval). This replaces the server line below.
 - **Server, next step (`2026-12-29 10:40 IST`):** after the deployment of `9f5c1f68`, check the tiles, the subtitles and the question on leaving a create screen on the server (display only).
 - **Menu mark, next step (`2026-12-29 10:31 IST`):** pull request into `development` (owner's approval), then check it on the server.
@@ -239,6 +243,24 @@ Entries that are not in this file any more are in Git history (last commit with 
   - **Grants:** on each database a SecurityAdmin checks that `MaintenanceUser` has `MaintenanceOrderService`.
 
 ## Changes Log
+
+### 2026-12-29 11:02 IST — BC-32, BC-33 and BC-34: a document that does not exist gives one clear message — PARTIAL (committed on `stable`, not deployed)
+
+- **CAUSE:** BC-32: SAP answers 200 with an empty purchase order for an unknown number; the app passed it on, and the page showed the missing flags as "Complete" and "Release Completed (Approved)". An existing test assumed that SAP answers with nothing. BC-33: the text of SAP's 404 was passed on. BC-34: the page had no data after the failed read, so the warning strip showed its default text; data of an inquiry opened before could also stay.
+- **CHANGE:** `purchaseOrder.handler.js` answers 404 for an empty single order. `PurchaseOrderDetail.controller.js` then says "Purchase Order not found." and leaves the page; both status texts show only when an order is there, so also not when SAP cannot be reached. `MaintenanceOrderAdapter.js` and `PackingInstructionAdapter.js` give their own "not found" text for "Resource not found"; the text of any other 404, for example a service that is not active, stays. `SalesInquiryDetail.controller.js` empties the page before another inquiry is read.
+- **S/4 CHECK (five points):** service, address, sign-in and settings are unchanged; only the handling of the 404 and of the empty answer changes. The SAP answers were seen READ-ONLY on the server on 2026-12-29 (check above). No write path is touched.
+- **TEST DECISION:** TEST ADDED (`s4Read.test.js` through the real service, five unit test files, browser case B19) and matrix rows updated.
+- **VALIDATION:** the three new service tests and B19 fail on the old code and pass on the new. `npm run test:coverage` exit 0: 463 suites, 5,884 tests passed, 13 skipped (lines 98.63 %); the three service tests were added after that run and pass on their own (7 of 7). Unit tests only: 5,262 passed, lines 98.12 % (limit 98 %). Browser suite "Negative UI": 30 of 30. ESLint, UI5 lint, secret scan and `git diff --check` clean.
+- **NOT VERIFIED:** the four pages on the server with real SAP answers. **ASSUMPTIONS:** none. **ROLLBACK:** revert. **NEXT:** pull request into `development` (owner's approval).
+
+### 2026-12-29 10:54 IST — Third browser check: list, detail and "Back" on six more screens — PARTIAL (committed on `stable`)
+
+- **CHECKED (READ-ONLY, version `9f5c1f68`, the owner's Chrome and sign-in; nothing saved):** inquiries, maintenance orders, notifications, handling units, packing instructions and returns; kept searches; addresses of documents that do not exist.
+- **RESULT:** all six open the right document, and "Back" returns to the same place. A purchase order that does not exist is shown as complete and approved (BC-32, High): the server answers with an empty purchase order. Two details show a technical SAP text (BC-33), and the inquiry detail adds a misleading line (BC-34).
+- **FILES:** `egm-reviews/BROWSER_CHECK_2026-12-28.md` (third check, three faults). No code was changed.
+- **NOT VERIFIED:** sorting on other lists than purchase orders; the filter dialogs of maintenance orders and notifications; the user list; clicks were sent by script, not by hand.
+- **TEST DECISION:** TEST NOT POSSIBLE — a check of the running server without a code change.
+- **ASSUMPTIONS:** none. **NEXT:** the owner decides on the fixes.
 
 ### 2026-12-29 10:48 IST — Deployment of `9f5c1f68` checked on the server — PASS (display only)
 

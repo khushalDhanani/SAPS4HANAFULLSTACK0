@@ -44,6 +44,27 @@ Rest of BC-26: the empty cell between the dashboard tiles is **fixed in the code
 | BC-30 | Low | Sales orders, purchase orders, inquiries | After a search the tile "Total" shows the number found, the tiles beside it still show all | Seen; the code was not read |
 | BC-31 | Low | Create purchase order | Once in three openings the suggestion list of "Type" was open and covered the fields below | Seen once; cause not known |
 
+## Third check on the server, 2026-12-29 10:54 IST
+
+READ-ONLY, version `9f5c1f68`, owner's Chrome and sign-in, window 1,920 pixels wide. Nothing was saved. Clicks were sent by script to the
+real rows. This covers the clicks and most direct addresses of NC-4; sorting stays open.
+
+| Step | Result on the server |
+| --- | --- |
+| List, detail, "Back" | Inquiries, maintenance orders, handling units, packing instructions: the right document opens in 2.1 to 2.8 s; "Back" shows the same list at the same place |
+| Dialogs | Notification detail and return items open; browser Back closes the notification dialog |
+| Search, then detail and "Back" | Inquiries and maintenance orders keep the search. The purchase order search finds full and partial numbers |
+| Address of a document that does not exist | Handling units: clear message. The others are faulty, see below |
+| Unknown address | Leads to the dashboard, without a message |
+
+New faults. All three are **fixed in the code (2026-12-29 11:02 IST); committed on `stable`, not deployed**:
+
+| ID | Severity | Screen | Actual | Cause |
+| --- | --- | --- | --- | --- |
+| BC-32 | High | Purchase order detail | A number that does not exist opens an empty page with "Complete" and "Release Completed (Approved)", without a message | Confirmed: the server answers 200 with an empty purchase order; the page's "not found" message only appears when there is no answer (`PurchaseOrderDetail.controller.js:116`) |
+| BC-33 | Low | Maintenance order and packing instruction detail | The message is technical: "Resource not found for segment 'MaintenanceOrderType'", or the SAP address of the request | Confirmed: the 404 answer of SAP is passed on; the clear text in both adapters is only used for an empty answer (`MaintenanceOrderAdapter.js:616`, `PackingInstructionAdapter.js:132`) |
+| BC-34 | Low | Inquiry detail | Besides the correct "not found" dialog the page says "Line items service is currently unavailable" | Seen; the text is the default in `SalesInquiryDetail.view.xml:204` |
+
 ## High
 
 | ID | Screen | Steps | Expected | Actual | Cause |

@@ -168,7 +168,7 @@ describe('Sales Inquiry Detail Controller Unit Tests', () => {
 
             expect(mockSalesInquiryService.getSalesInquiry).toHaveBeenCalledWith('160000005');
             expect(mockView.setModel).toHaveBeenCalledWith(expect.any(MockJSONModel), 'detail');
-            const oData = mockView.setModel.mock.calls[0][0].getData();
+            const oData = mockView.setModel.mock.calls.at(-1)[0].getData();
             expect(oData.header.SalesInquiry).toBe('160000005');
             expect(oData.header.SoldToParty).toBe('1000000');
             expect(oData.items).toEqual([{ SalesInquiryItem: '10', Material: 'TG11' }]);
@@ -187,6 +187,8 @@ describe('Sales Inquiry Detail Controller Unit Tests', () => {
             expect(mockBusyIndicator.hide).toHaveBeenCalled();
             expect(spyWarn).toHaveBeenCalledWith(expect.stringContaining('[SalesInquiryDetail]'), expect.any(Error));
             expect(mockMessageBox.error).toHaveBeenCalledWith(expect.stringContaining('Failed to load Sales Inquiry 999999999'));
+            // Nothing of an earlier inquiry and no "items unavailable" text beside the message
+            expect(mockView.setModel.mock.calls.at(-1)[0].getData()).toEqual({ header: {}, items: [], itemsUnavailable: false, itemsUnavailableReason: '' });
 
             spyWarn.mockRestore();
         });
@@ -203,7 +205,7 @@ describe('Sales Inquiry Detail Controller Unit Tests', () => {
             controller._loadInquiry('160000005');
             await new Promise((resolve) => setTimeout(resolve, 10));
 
-            const oData = mockView.setModel.mock.calls[0][0].getData();
+            const oData = mockView.setModel.mock.calls.at(-1)[0].getData();
             expect(oData.itemsUnavailable).toBe(true);
             expect(oData.itemsUnavailableReason).toBe('Factsheet items service unavailable');
         });
@@ -214,7 +216,7 @@ describe('Sales Inquiry Detail Controller Unit Tests', () => {
             controller._loadInquiry('160000005');
             await new Promise((resolve) => setTimeout(resolve, 10));
 
-            const oData = mockView.setModel.mock.calls[0][0].getData();
+            const oData = mockView.setModel.mock.calls.at(-1)[0].getData();
             expect(oData.itemsUnavailable).toBe(false);
             expect(oData.itemsUnavailableReason).toBe('');
         });

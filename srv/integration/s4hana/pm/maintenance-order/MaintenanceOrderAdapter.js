@@ -605,15 +605,18 @@ class MaintenanceOrderAdapter {
         }
         const safeKey = encodeURIComponent(orderNo.replace(/'/g, "''"));
         const url = `${SERVICE_PATH}/${ENTITY_SET}('${safeKey}')?$expand=to_MaintenanceOrderOperation/to_MaintOrderOpComponent_2,to_MaintenanceOrderPartner&$format=json`;
+        const notFound = () => Object.assign(new Error(`Maintenance Order ${orderNo} not found.`), { status: 404, $sanitize: false });
         let res;
         try {
             res = await this.client.get(url);
         } catch (err) {
-            throw _toAdapterError(err, 'getDetail');
+            const error = _toAdapterError(err, 'getDetail');
+            // SAP also answers 404 when the service itself is not active; that text must stay.
+            throw error.status === 404 && /resource not found/i.test(error.message) ? notFound() : error;
         }
         const raw = res && res.data && res.data.d ? res.data.d : null;
         if (!raw || !raw.MaintenanceOrder) {
-            throw Object.assign(new Error(`Maintenance Order ${orderNo} not found.`), { status: 404, $sanitize: false });
+            throw notFound();
         }
         const formatted = _formatRow(raw);
         const [enriched] = await this._enrichRows([formatted]);

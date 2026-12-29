@@ -98,6 +98,10 @@ sap.ui.define([
                                 });
                                 return;
                             }
+                            if (ODataClient && typeof ODataClient.extractErrorStatus === "function" && ODataClient.extractErrorStatus(oError) === 404) {
+                                that._showNotFound();
+                                return;
+                            }
                             var oReply = oError.cause || oError;
                             var sMsg = oReply.message || oError.message || "Failed to load Purchase Order " + sPoId;
                             MessageBox.error(sMsg);
@@ -116,15 +120,19 @@ sap.ui.define([
         _onBindingChange: function () {
             var oElementBinding = this.getView().getElementBinding();
             if (oElementBinding && !oElementBinding.getBoundContext()) {
-                // Entity could not be resolved
-                var oBundle = this.getOwnerComponent().getModel("i18n").getResourceBundle();
-                var sMsg = oBundle ? oBundle.getText("poNotFound") : "Purchase Order not found.";
-                MessageBox.warning(sMsg, {
-                    onClose: function () {
-                        this.onNavBack();
-                    }.bind(this)
-                });
+                this._showNotFound();
             }
+        },
+
+        /** Says that the order does not exist and leaves the page, which has nothing true to show. */
+        _showNotFound: function () {
+            var oBundle = this.getOwnerComponent().getModel("i18n").getResourceBundle();
+            var sMsg = oBundle ? oBundle.getText("poNotFound") : "Purchase Order not found.";
+            MessageBox.warning(sMsg, {
+                onClose: function () {
+                    this.onNavBack();
+                }.bind(this)
+            });
         },
 
         /**
