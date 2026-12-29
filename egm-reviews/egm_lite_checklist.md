@@ -7,7 +7,7 @@
 
 **Spec review:** 8 findings of a fresh reviewer, all accepted and worked in below.
 
-**Result:** all points done on 2026-12-29, not committed. After the fixes: 5,904 unit and integration tests passed, 13 skipped; 15 of 15 browser
+**Result:** all points done on 2026-12-29, committed on `stable`, not deployed. After the fixes: 5,904 unit and integration tests passed, 13 skipped; 15 of 15 browser
 suites without SAP passed; the server check S1 passed. F2b: no other create form has the fault. Proof: `WORKSTATUS.md`, Changes Log.
 
 **Audit result:** 5,893 unit and integration tests passed, 13 skipped (live SAP tests and one local certificate check); 14 of 14

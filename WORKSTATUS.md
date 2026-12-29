@@ -8,7 +8,7 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Current Status
 
-- **Audit finished; a created notification could be sent a second time, BC-40, and unclear notification changes, BC-39, fixed (`2026-12-29 12:18 IST`) — PARTIAL (not committed, not deployed):** 14 of 14 new browser cases pass with simulated answers. The field lengths work on the server (release `5d1514a7`). Details in the Changes Log.
+- **Audit finished; a created notification could be sent a second time, BC-40, and unclear notification changes, BC-39, fixed (`2026-12-29 12:18 IST`) — PARTIAL (committed on `stable`, not deployed):** 14 of 14 new browser cases pass with simulated answers. The field lengths work on the server (release `5d1514a7`). Details in the Changes Log.
 - **BC-37 and BC-38 on the maintenance order page fixed, with a new browser test (`2026-12-29 12:04 IST`) — PARTIAL (committed on `stable`, not deployed):** 16 of 16 cases pass with simulated answers. Nothing was sent to SAP.
 - **List of open points cleaned (`2026-12-29 11:53 IST`) — PASS (documentation; committed on `stable`):** Next Steps went from 117 lines to the points that are really open, in six groups. Details in the Changes Log.
 - **Release `6ca03f27` runs on the server (`2026-12-29 11:47 IST`) — PASS (display only):** the logo (BC-35) and the inquiry label (BC-36) are fixed there, and both dark themes are readable. Not deployed: the field lengths (`6e7c7f64`). Details in the Changes Log.
@@ -197,7 +197,7 @@ Checked and shortened on 2026-12-29 11:53 IST. A closed point and its proof are 
 
 ## Changes Log
 
-### 2026-12-29 12:18 IST — Notifications: no second notification (BC-40), unclear changes (BC-39), and the rest of the audit — PARTIAL (not committed, not deployed)
+### 2026-12-29 12:18 IST — Notifications: no second notification (BC-40), unclear changes (BC-39), and the rest of the audit — PARTIAL (committed on `stable`, not deployed)
 
 - **REASON:** full audit of `27d9ba9b` on the owner's request. An independent review of the checklist (`egm-reviews/egm_lite_checklist.md`) gave 8 findings, all accepted; one of them is BC-40.
 - **CHANGE BC-40 (High):** `CreateMaintenanceNotification.controller.js` and its view: after a created or a "NOT confirmed" notification, Create is off; opening the page again or Reset gives an empty form with a new key. An equipment taken over from Installed Equipment is filled in after that. Reset now also clears the names of plant and equipment. After a refusal or a lost connection the input stays and the same key is sent again.
@@ -208,7 +208,7 @@ Checked and shortened on 2026-12-29 11:53 IST. A closed point and its proof are 
 - **SERVER, READ-ONLY (owner's Chrome, release `5d1514a7`):** the field lengths of `6e7c7f64` work on purchase order, sales order, return and delivery without reference. Nothing was saved. The item text column of the sales order is hidden there; its limit of 40 was read from the control.
 - **TEST DECISION:** TEST ADDED: `test/e2e/pm/verifyNotificationActions.e2e.js` (14 cases; 8 failed before the fix, 14 pass after it) and `createMaintenanceNotificationController.test.js` (6 cases); TEST UPDATED: `maintenanceNotificationsController.test.js`, `blockSubmitIfNotConfirmed.test.js`, `e2eRunner.test.js`. The simulation code of both maintenance suites is now shared in `test/e2e/support/mockedActions.js`.
 - **VALIDATION:** full unit and integration suite with coverage 464 suites, 5,904 passed, 13 skipped (live SAP tests and one local certificate check), lines 98.63 %; all 15 browser suites without SAP pass; accessibility 4 of 4, performance 3 of 3; ESLint, UI5 lint, secret scan and `git diff --check` clean. A first coverage run failed on one test, because the new suite was missing in `docs/e2e-coverage-matrix.md`; a first browser run failed because the browser path of this Mac was not set. Both corrected and run again.
-- **NOT VERIFIED:** real SAP answers, and BC-37 to BC-40 on the server. **ASSUMPTIONS:** the simulated answers use the texts and codes of the server code; which errors SAP sends in practice is not proven. **ROLLBACK:** revert. **NEXT:** commit on `stable` when the owner approves.
+- **NOT VERIFIED:** real SAP answers, and BC-37 to BC-40 on the server. **ASSUMPTIONS:** the simulated answers use the texts and codes of the server code; which errors SAP sends in practice is not proven. **ROLLBACK:** revert. **NEXT:** pull request into `development` when the owner asks for it.
 
 ### 2026-12-29 12:04 IST — Maintenance order page: unclear save (BC-37) and adding to a completed order (BC-38) — PARTIAL (committed on `stable`, not deployed)
 
