@@ -16,6 +16,9 @@
  * 5. User info and scope resolution (/odata/v4/auth/getUserInfo()) -> 200 OK
  * 6. UI5 Layered Repository & preload endpoints (/sap/bc/lrep/flex/settings, Component-preload.js) -> 200 OK
  *
+ * Steps 4 to 6 sign in as SMOKE_AUTH_USER, in the form user:password. It is a secret: set it in the shell only, never in a file
+ * or as --user= (visible in the process list). Without it, a production run has no user; other runs use the local mock user.
+ *
  * Zero data mutations. Zero credentials logged.
  */
 

@@ -332,7 +332,7 @@ sap.ui.define([
             var oModel = this.getView().getModel("pmOrderDetail");
             var oForm = oModel.getProperty("/opForm") || {};
             if (!oForm.operation || !oForm.controlKey || !oForm.workCenter || !oForm.plant || !oForm.description) {
-                MessageToast.show("Operation, Control Key, Work Center, Plant, and Description are required.");
+                MessageToast.show(this.getText("maintOrderUiOperationFieldsAreRequired", null, "Operation, Control Key, Work Center, Plant, and Description are required."));
                 return;
             }
             var sOrderId = this._orderId;
@@ -407,7 +407,7 @@ sap.ui.define([
             var oForm = oModel.getProperty("/compForm") || {};
             var fQty = Number(oForm.requiredQuantity);
             if (!oForm.operation || !oForm.product || !Number.isFinite(fQty) || fQty <= 0 || !oForm.unit || !oForm.plant || !oForm.itemCategory) {
-                MessageToast.show("Operation, Material, positive Quantity, Unit, Plant, and Item Category are required.");
+                MessageToast.show(this.getText("maintOrderUiComponentFieldsAreRequired", null, "Operation, Material, positive Quantity, Unit, Plant, and Item Category are required."));
                 return;
             }
             var sOrderId = this._orderId;

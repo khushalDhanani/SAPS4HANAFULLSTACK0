@@ -7,8 +7,9 @@
  * operation, component, drawing upload and review, and a completed order that offers no change.
  */
 
-const { openSession, openHash } = require('../support/screenCheck');
+const { openHash } = require('../support/screenCheck');
 const { pressBoxButton, resultBox } = require('../support/actionRoundTrip');
+const { ui, input, shown, click, rows, same, errorBox, runMockedCases } = require('../support/mockedActions');
 
 const SERVICE = '/odata/v4/maintenance-order/';
 const ORDER = '4000001';
@@ -25,10 +26,6 @@ const NOT_RELOADED = {
     message: `SAP saved the change to maintenance order ${ORDER}, but the order could not be reloaded. Check it in SAP before making the change again.`
 };
 
-const json = (status, body) => ({
-    status, contentType: 'application/json;odata.metadata=minimal', headers: { 'OData-Version': '4.0' }, body: JSON.stringify(body)
-});
-
 const order = (status = 'CRTD', more = {}) => ({
     maintenanceOrder: ORDER, maintenanceOrderType: 'PM01', maintenanceOrderDesc: 'E2E pump', maintenanceNotification: NOTIFICATION,
     maintenancePlanningPlant: '1120', maintenancePlant: '1120', mainWorkCenter: 'MECH', systemStatusText: status, statusLabel: status,
@@ -44,20 +41,8 @@ const drawing = (status) => ({
 const operation20 = { operation: '0020', controlKey: 'PM01', workCenter: 'MECH', plant: '1120', description: 'New seal', status: 'CRTD' };
 const component10 = { operation: '0010', component: '0010', product: 'E2E-MAT', requiredQuantity: '2.5', plant: '1120', itemCategory: 'L' };
 
-const ui = (s, id) => s.page.locator(`[id$="--${id}"]`).first();
-const input = (s, id) => s.page.locator(`[id$="--${id}-inner"]`).first();
-const shown = (s, id) => ui(s, id).isVisible();
 /** Without the hidden words for screen readers in the lines below it. */
 const status = async (s) => (await ui(s, 'pmOrderDetailStatus').innerText()).trim().split('\n')[0];
-const click = async (s, id) => { await ui(s, id).click(); await s.settle(); };
-const rows = (s, id) => s.page.locator(`[id$="--${id}"] tbody tr.sapMListTblRow`).count();
-const same = (errs, label, got, want) => {
-    if (JSON.stringify(got) !== JSON.stringify(want)) errs.push(`${label}: ${JSON.stringify(got)}, expected ${JSON.stringify(want)}`);
-};
-const errorBox = async (s, errs, text) => {
-    const box = await resultBox(s.page, 5000);
-    if (box.type !== 'error' || !text.test(box.text)) errs.push(`expected an error box ${text}, got ${box.type} "${box.text}"`);
-};
 
 /** One lifecycle button: Cancel sends nothing, OK sends one request, and the page shows the order that came back. */
 const lifecycle = (name, button, action, after, question) => ({
@@ -288,51 +273,19 @@ const CASES = [
     }))
 ];
 
-/** Answers the whole service from the case; an action without an answer in the case fails the case. */
-function mockService(page, c) {
-    const net = { order: c.order || order(), writes: [], reads: {}, unexpected: [] };
-    return page.route((url) => url.pathname.startsWith(SERVICE) && !url.pathname.endsWith('$metadata'), (route) => {
-        const req = route.request();
-        const name = decodeURIComponent(new URL(req.url()).pathname).slice(SERVICE.length).split('(')[0];
-        if (req.method() === 'GET') {
-            net.reads[name] = (net.reads[name] || 0) + 1;
-            return route.fulfill(json(200, name === 'getDetail' ? net.order : { value: name === 'listDrawings' ? c.drawings || [] : [] }));
-        }
-        net.writes.push({ action: name, body: req.postDataJSON(), key: req.headers()['idempotency-key'] });
-        const answer = (c.answers || {})[name];
-        if (!answer) { net.unexpected.push(name); return route.fulfill(json(500, { error: { code: '500', message: `not mocked: ${name}` } })); }
-        return route.fulfill(answer.message ? json(answer.status, { error: { code: answer.code, message: answer.message } }) : json(200, answer));
-    }).then(() => net);
-}
+const read = (name, c, net) => {
+    if (name === 'getDetail') return net.order;
+    return { value: name === 'listDrawings' ? c.drawings || [] : [] };
+};
 
-async function verifyMaintenanceActions(options = {}) {
-    const baseUrl = (options.baseUrl || process.env.TARGET_URL || 'http://localhost:4004').replace(/\/+$/, '');
-    console.log('\n=== Changes on the maintenance order page (write guard on; every answer mocked) ===');
-    const errors = [];
-    const details = [];
-    for (const c of CASES) {
-        const s = await openSession({ baseUrl });
-        let errs;
-        try {
-            const net = await mockService(s.page, c);
-            await openHash(s, `pm/maintenance-orders/${ORDER}`);
-            await ui(s, 'pmOrderDetailStatus').waitFor({ state: 'visible', timeout: 15000 });
-            errs = await c.run(s, net);
-            net.unexpected.forEach((a) => errs.push(`unexpected request ${a}`));
-            s.consoleErrors.filter((e) => /^(PAGEERROR|CONTRACT)/.test(e)).forEach((e) => errs.push(e));
-            s.blocked.forEach((b) => errs.push(`write guard blocked ${b.reason}`));
-        } catch (err) {
-            errs = [`${err.name}: ${err.message.split('\n')[0]}`];
-        } finally {
-            await s.close();
-        }
-        console.log(`  [${errs.length ? 'FAIL' : 'PASS'}] ${c.name}`);
-        errs.forEach((e) => console.log(`      - ${e}`));
-        details.push({ case: c.name, status: errs.length ? 'FAIL' : 'PASS', errors: errs });
-        errs.forEach((e) => errors.push(`${c.name}: ${e}`));
+const verifyMaintenanceActions = (options) => runMockedCases({
+    title: 'Changes on the maintenance order page', service: SERVICE, cases: CASES, read,
+    prepare: (c, net) => { net.order = c.order || order(); },
+    open: async (s) => {
+        await openHash(s, `pm/maintenance-orders/${ORDER}`);
+        await ui(s, 'pmOrderDetailStatus').waitFor({ state: 'visible', timeout: 15000 });
     }
-    return { status: errors.length ? 'FAIL' : 'PASS', errors, details };
-}
+}, options);
 
 if (require.main === module) {
     verifyMaintenanceActions().then((r) => process.exit(r.status === 'PASS' ? 0 : 1));

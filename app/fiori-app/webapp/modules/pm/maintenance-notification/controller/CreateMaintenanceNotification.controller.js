@@ -91,6 +91,7 @@ sap.ui.define([
                 errorText: "",
                 successText: "",
                 createdNumber: "",
+                submitBlocked: false,
                 typesCheck: "",
                 typesBlocked: false,
                 notificationTypes: [],
@@ -155,6 +156,8 @@ sap.ui.define([
         _onRouteMatched: function () {
             var oModel = this.getView().getModel("pmCreateNotifView");
             this._syncCreatePermission();
+            // The form keeps its data between visits: after a create (done or unconfirmed), that notification must not be ready to send again.
+            if (oModel.getProperty("/submitBlocked")) { this.onResetForm(); }
             oModel.setProperty("/errorText", "");
             oModel.setProperty("/validation", emptyValidation());
 
@@ -759,6 +762,9 @@ sap.ui.define([
             }
             this._lastPlant = "";
             oModel.setProperty("/form", oForm);
+            oModel.setProperty("/submitBlocked", false);
+            oModel.setProperty("/selectedPlantName", "");
+            oModel.setProperty("/selectedEquipName", "");
             oModel.setProperty("/equipmentFlInfo", "");
             oModel.setProperty("/validation", emptyValidation());
             oModel.setProperty("/errorText", "");
@@ -817,7 +823,7 @@ sap.ui.define([
 
         onSubmit: function () {
             var oModel = this.getView().getModel("pmCreateNotifView");
-            if (oModel.getProperty("/busy")) {
+            if (oModel.getProperty("/busy") || oModel.getProperty("/submitBlocked")) {
                 return Promise.resolve();
             }
 
@@ -866,7 +872,8 @@ sap.ui.define([
                     var sMsg = (oResult && oResult.message) || that.getText("maintNotifUiNotificationCreatedInSAPS4HANA", [sNum], "Notification {0} created in SAP S/4HANA.");
                     oModel.setProperty("/createdNumber", sNum);
                     oModel.setProperty("/successText", sMsg);
-                    oModel.setProperty("/form/requestKey", "pm-notif-" + uid());
+                    // The notification exists: a second create would duplicate it. Opening the page again starts a new form.
+                    oModel.setProperty("/submitBlocked", true);
                     MessageToast.show(sMsg, { closeOnBrowserNavigation: false });
                     that.getOwnerComponent().getRouter().navTo("maintenanceNotifications");
                 })
@@ -875,6 +882,7 @@ sap.ui.define([
                     var sErr = (err && err.status === 403 && !bSapForbidden)
                         ? that._noPermissionMessage()
                         : ((err && err.message) || that.getText("maintNotifUiFailedToCreateMaintenanceNotificationInSAPS", null, "Failed to create maintenance notification in SAP S/4HANA."));
+                    sErr = that.blockSubmitIfNotConfirmed(oModel, sErr) || sErr;
                     oModel.setProperty("/errorText", sErr);
                     MessageBox.error(sErr);
                 })

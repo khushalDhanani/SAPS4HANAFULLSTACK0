@@ -55,14 +55,12 @@
                     }
                 });
                 oDialog.open();
-                var tFetch = performance.now();
                 return this._readLabelRecords(aRows, function (nDone) {
                     oDialog.setText(self.getText("huPrintProgress", [nDone, nTotal]));
                 }, function () { return bCancel; }, aAbort)
                     .then(function (aRecords) {
                         oDialog.close();
                         if (bCancel) { MessageToast.show(self.getText("huPrintCancelled")); return undefined; }
-                        console.log("[HU labels] fetch " + Math.round(performance.now() - tFetch) + "ms for " + nTotal + " HUs");
                         var oPrep = HuLabelPrinter.prepare(aRecords);
                         var oPart = self._partitionByFit(oPrep.labels, sizeKey);
                         var aSkipped = oPrep.skipped.concat(oPart.skipped);
@@ -70,9 +68,7 @@
                             self._showJobSummary({ printed: 0, skipped: aSkipped, duplicatesRemoved: oPrep.duplicatesRemoved }, nTotal, sSummaryKey);
                             return undefined;
                         }
-                        var tOut = performance.now();
                         return Promise.resolve(fnOutput(oPart.fit)).then(function () {
-                            console.log("[HU labels] render/output " + Math.round(performance.now() - tOut) + "ms, " + oPart.fit.length + " labels");
                             self._showJobSummary({ printed: oPart.fit.length, skipped: aSkipped, duplicatesRemoved: oPrep.duplicatesRemoved }, nTotal, sSummaryKey);
                         });
                     })
