@@ -2,7 +2,7 @@
 
 Applies to the production server. Decision of the repository owner (2026-12-18): these rows are resolved **by hand only**. Nothing in the app resolves or resubmits them automatically, and an automatic search in SAP is deferred.
 
-**What the rows are.** Every create of a purchase order (`MM_PO_CREATE`), sales order (`SD_SO_CREATE`), outbound delivery (`LE_DLV_CREATE`), delivery without reference (`LE_DLV_NOREF_CREATE`), customer return (`SD_RET_CREATE`), billing document (`SD_BIL_CREATE`), sales inquiry (`SD_INQ_CREATE`), handling unit (`WM_HU_CREATE`), packing instruction (`WM_PI_CREATE`) or maintenance order (`PM_ORD_CREATE`), every drawing upload (`PM_DRW_UPLOAD`), and every operation or component added to a maintenance order (`PM_ORD_ADD_OPERATION`, `PM_ORD_ADD_COMPONENT`) and every pack or unpack of a handling unit (`WM_HU_PACK`, `WM_HU_UNPACK`), that carries an `Idempotency-Key` gets one `TransactionAttempt` row (`db/tx/transaction-attempt.cds`).
+**What the rows are.** Every create of a purchase order (`MM_PO_CREATE`), sales order (`SD_SO_CREATE`), outbound delivery (`LE_DLV_CREATE`), delivery without reference (`LE_DLV_NOREF_CREATE`), customer return (`SD_RET_CREATE`), billing document (`SD_BIL_CREATE`), sales inquiry (`SD_INQ_CREATE`), handling unit (`WM_HU_CREATE`), packing instruction (`WM_PI_CREATE`) or maintenance order (`PM_ORD_CREATE`), every gate pass request of a maintenance order (`PM_ORD_GATE_PASS`), every drawing upload (`PM_DRW_UPLOAD`), and every operation or component added to a maintenance order (`PM_ORD_ADD_OPERATION`, `PM_ORD_ADD_COMPONENT`) and every pack or unpack of a handling unit (`WM_HU_PACK`, `WM_HU_UNPACK`), that carries an `Idempotency-Key` gets one `TransactionAttempt` row (`db/tx/transaction-attempt.cds`).
 - `UNCERTAIN`: the request reached SAP, but the app does not know whether SAP saved the document (lost answer, timeout, or failed read-back). Usually `documentNumber` is empty.
 - `PENDING`: the app died during the write. The row blocks its key.
 - Both stay until a person resolves them. Retention never deletes them.
@@ -26,6 +26,7 @@ For the four flows that add to an existing object (`PM_ORD_ADD_OPERATION`, `PM_O
 
 For each row, decide from SAP itself whether the document exists:
 - `documentNumber` set: display that document in SAP.
+- `PM_ORD_GATE_PASS`: `documentNumber` is the reservation. When it is empty, look for a reservation with movement type 301 to plant `1520` whose item text is `PM order <order number>`.
 - `documentNumber` empty: search SAP for a document of that type created by `userId` around `createdAt`, and compare it with what the user entered.
 
 Display transactions: maintenance order `IW33` (`srv/integration/s4hana/pm/maintenance-order/DmsDocumentAdapter.js`), sales order `VA03` (`docs/incoterms-create-post-alias-runbook.md`), outbound delivery `VL03N` (**Not verified**), drawing document `CV03N` (same file as `IW33`; check that the document has its original file), purchase order, customer return, billing document, sales inquiry, handling unit and packing instruction **Not verified**. Ask the SAP team when unsure.

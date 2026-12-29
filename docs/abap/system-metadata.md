@@ -1939,3 +1939,14 @@ Reading (CONFIRMED): sandbox run 07:51 UTC posted TO 1037289 but `BAPI_GOODSMVT_
 - Create proven on 2026-12-29 in the test system: `PM02` with material group, purchasing group, purchasing organization, cost element, quantity and unit, without price. On a released order SAP created the purchase requisition at once.
 - All 111 `PM03` operations: no cost element, quantity 1, `INR`. The four orders read hold `BASE_UOM` `LE`, one row in `ET_SERVICEOUTLINE` and one or more in `ET_SERVICELINES` (`BAPI_ALM_SRV_SERVICE_LINE`), each with quantity, unit, gross price, material group and `GL_ACCOUNT`. How the BAPI creates these lines is not proven.
 - Plants `2100` and `2120` use purchasing organization `AS01`; plants `1110` to `1160` use `AE01`.
+
+## `BAPI_RESERVATION_CREATE1`: transfer reservations (movement type 301)
+
+*Read READ-ONLY on 2026-12-29 (`TFDIR`, `RFC_GET_FUNCTION_INTERFACE`, `DD03L`, `RKPF`, `RESB`, `$metadata` of `UI_RESERVATION_HDR_MNG_V2`). No create was run.*
+
+- Remote-enabled, as is `BAPI_RESERVATION_GETDETAIL1` (import `RESERVATION`). Import: `RESERVATIONHEADER` (`BAPI2093_RES_HEAD`), optional `TESTRUN`, `ATPCHECK`, `CALCHECK`. Tables: `RESERVATIONITEMS` (`BAPI2093_RES_ITEM`), `PROFITABILITYSEGMENT`, `RETURN`. Export: `RESERVATION`.
+- Header fields for a transfer: `RES_DATE` DATS 8, `MOVE_TYPE` CHAR 3, `MOVE_PLANT` CHAR 4, `MOVE_STLOC` CHAR 4; also `ORDERID` CHAR 12.
+- Item fields: `MATERIAL` CHAR 18, `MATERIAL_LONG` CHAR 40, `PLANT` CHAR 4, `STGE_LOC` CHAR 4, `ENTRY_QNT` QUAN 13, `ENTRY_UOM` UNIT 3, `REQ_DATE` DATS 8, `ITEM_TEXT` CHAR 50, `GR_RCPT` CHAR 12, `UNLOAD_PT` CHAR 25, `MOVEMENT` CHAR 1, `BATCH` CHAR 10.
+- The app fills it in `srv/integration/s4hana/pm/maintenance-order/gatePass.js`. Existing 301 reservations carry no order number, so the item text `PM order <order number>` is the only link to the order; the app finds an open request by it. Which fields SAP accepts together is not proven until the first create.
+- Three existing 301 reservations to plant `1520`: `XCALE` and `XWAOK` are `X`, `UMWRK` and `UMLGO` are filled in header and items; order, item text and goods recipient are empty.
+- `UI_RESERVATION_HDR_MNG_V2` works with drafts (`CreateDraft`, `C_ReservationDocTP_F4839Activate`); its header set is marked as not creatable.

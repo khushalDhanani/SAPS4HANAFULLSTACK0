@@ -1,0 +1,103 @@
+<core:FragmentDefinition
+    xmlns="sap.m"
+    xmlns:core="sap.ui.core"
+    xmlns:f="sap.ui.layout.form">
+    <Dialog
+        id="pmGatePassDialog"
+        title="{i18n>maintOrderUiRequestGatePass}"
+        contentWidth="56rem"
+        busy="{pmOrderDetail>/gatePass/busy}"
+        busyIndicatorDelay="0">
+        <content>
+            <MessageStrip
+                id="pmGatePassError"
+                text="{pmOrderDetail>/gatePass/error}"
+                type="Error"
+                showIcon="true"
+                visible="{= !!${pmOrderDetail>/gatePass/error} }"
+                class="sapUiSmallMargin" />
+            <MessageStrip
+                id="pmGatePassOpenRequest"
+                text="{path: 'pmOrderDetail>/gatePass/reservation', formatter: '.formatGatePassOpenRequest'}"
+                type="Error"
+                showIcon="true"
+                visible="{= !!${pmOrderDetail>/gatePass/reservation} }"
+                class="sapUiSmallMargin" />
+            <MessageStrip
+                id="pmGatePassDoubleDemand"
+                text="{i18n>maintOrderUiGatePassDoubleDemand}"
+                type="Warning"
+                showIcon="true"
+                visible="{= ${pmOrderDetail>/gatePass/count} > 0 &amp;&amp; !${pmOrderDetail>/gatePass/reservation} }"
+                class="sapUiSmallMargin" />
+            <f:SimpleForm editable="true" layout="ResponsiveGridLayout" labelSpanXL="4" labelSpanL="4" labelSpanM="4" labelSpanS="12" columnsXL="1" columnsL="1" columnsM="1">
+                <f:content>
+                    <Label text="{i18n>maintOrderUiReceivingPlant}" />
+                    <Text id="pmGatePassPlant" text="{pmOrderDetail>/gatePass/receivingPlant}" />
+
+                    <Label text="{i18n>maintOrderUiReceivingStorageLocation}" required="true" />
+                    <Input
+                        id="pmGatePassLocation"
+                        value="{pmOrderDetail>/gatePass/storageLocation}"
+                        description="{pmOrderDetail>/gatePass/storageLocationName}"
+                        fieldWidth="40%"
+                        maxLength="4"
+                        showValueHelp="true"
+                        valueHelpRequest=".onValueHelpGatePassLocation"
+                        showSuggestion="true"
+                        filterSuggests="false"
+                        startSuggestion="0"
+                        suggest=".onSuggestGatePassLocation"
+                        liveChange=".onLiveChangeGatePassLocation"
+                        suggestionItemSelected=".onSelectGatePassLocation"
+                        suggestionItems="{pmOrderDetail>/gatePass/suggestions}">
+                        <suggestionItems>
+                            <core:ListItem key="{pmOrderDetail>code}" text="{pmOrderDetail>code}" additionalText="{pmOrderDetail>name}" />
+                        </suggestionItems>
+                    </Input>
+                </f:content>
+            </f:SimpleForm>
+            <Table
+                id="pmGatePassTable"
+                items="{pmOrderDetail>/gatePass/items}"
+                noDataText="{i18n>maintOrderUiNoComponentsAssignedToThisOrder}">
+                <headerToolbar>
+                    <Toolbar>
+                        <Title text="{i18n>maintOrderUiComponents}" level="H5" />
+                    </Toolbar>
+                </headerToolbar>
+                <columns>
+                    <Column importance="High"><Text text="{i18n>maintOrderUiMaterial}" /></Column>
+                    <Column minScreenWidth="Tablet" demandPopin="true" popinDisplay="Block"><Text text="{i18n>maintOrderUiDescription}" /></Column>
+                    <Column hAlign="End" importance="High"><Text text="{i18n>maintOrderUiGatePassOpenQuantity}" /></Column>
+                    <Column minScreenWidth="Tablet" demandPopin="true" popinDisplay="Inline"><Text text="{i18n>maintOrderUiGatePassFrom}" /></Column>
+                    <Column minScreenWidth="Tablet" demandPopin="true" popinDisplay="Inline"><Text text="{i18n>maintOrderUiGatePassNote}" /></Column>
+                </columns>
+                <items>
+                    <ColumnListItem>
+                        <cells>
+                            <Text text="{pmOrderDetail>material}" />
+                            <Text text="{pmOrderDetail>description}" />
+                            <Text text="{pmOrderDetail>quantity} {pmOrderDetail>unit}" />
+                            <Text text="{pmOrderDetail>plant} {pmOrderDetail>storageLocation}" />
+                            <ObjectStatus
+                                text="{path: 'pmOrderDetail>reason', formatter: '.formatGatePassReason'}"
+                                state="{= ${pmOrderDetail>reason} ? 'None' : 'Success' }" />
+                        </cells>
+                    </ColumnListItem>
+                </items>
+            </Table>
+        </content>
+        <beginButton>
+            <Button
+                id="pmGatePassSubmitBtn"
+                text="{i18n>maintOrderUiGatePassSend}"
+                type="Emphasized"
+                enabled="{= ${pmOrderDetail>/gatePass/count} > 0 &amp;&amp; !${pmOrderDetail>/gatePass/reservation} }"
+                press=".onSubmitGatePass" />
+        </beginButton>
+        <endButton>
+            <Button id="pmGatePassCancelBtn" text="{i18n>maintOrderUiCancel}" press=".onCancelGatePass" />
+        </endButton>
+    </Dialog>
+</core:FragmentDefinition>

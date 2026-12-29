@@ -8,6 +8,8 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Current Status
 
+- **"Request Gate Pass" on the maintenance order (`2026-12-29 15:55 IST`) — PARTIAL (committed on `stable`, not deployed, no reservation created in SAP yet):** one 301 reservation to plant `1520` for all open stock components. Proven with simulated SAP answers only. Details in the Changes Log.
+
 - **External operation `PM02` can be added with its purchasing data (`2026-12-29 15:34 IST`) — PARTIAL (proven in the SAP test system; not committed, not deployed):** `PM03` (external services) is refused with a clear message. Details in the Changes Log.
 
 - **Release `3e10f310` runs on the server (`2026-12-29 15:09 IST`) — PARTIAL:** it holds the maintenance order changes and BC-41, BC-42. Version, health, log and pages were checked READ-ONLY; a real component in SAP was not. Details in the Changes Log.
@@ -204,6 +206,35 @@ Checked and shortened on 2026-12-29 11:53 IST. A closed point and its proof are 
 - Mac only: the local `backend` container still runs code from before the AI removal (rebuild it); the image `saps4hana-mm-agent` is unused; the owner removes the AI keys from the local settings files and revokes them at the providers.
 
 ## Changes Log
+
+### 2026-12-29 15:55 IST — Gate pass (item 4): "Request Gate Pass" built — PARTIAL (committed on `stable`, not deployed, not tried with SAP)
+
+- **WHAT:** a button in the Components section of a released maintenance order. Its dialog lists all components with their open quantity, names the ones that are not sent and why (already in `1520`, no stock material, nothing open), warns that Stores sees the demand twice, and creates one reservation with movement type 301 to plant `1520`. Receiving location `FB01` is filled in and can be changed. Design approved by the owner ("Yes, build it").
+- **SERVER:** `getGatePass` (read) and `requestGatePass` (write) read order and components from SAP themselves. Refused, with nothing posted: an order that is not released, a plant outside the user's plants, an open request of the same order (found by the item text `PM order <number>`), nothing to send. Duplicate protection as flow `PM_ORD_GATE_PASS`. The reservation is read back; an unclear SAP answer is reported as not confirmed, with the number.
+- **RIGHTS:** `requestGatePass` belongs to the existing right `pmCreateOrder` (`Admin`, `MaintenanceUser`). No role gets another right. The checksum of `srv/auth/permissions.json` in `permissionsMatchCds.test.js` is updated on purpose for this. The user needs no right for plant `1520`, which only receives.
+- **FILES:** `gatePass.js` (new), `MaintenanceOrderAdapter.js`, `sapServiceRegistry.js`, `service.cds`, `service.js`, `permissions.json`, two seed files, `GatePass.js` and `GatePassDialog.fragment.xml` (new), detail view and controller, both `i18n` files, E2E matrix, runbook `unresolved-sap-writes.md`, `system-metadata.md`.
+- **TEST DECISION:** TEST ADDED — `maintenanceOrderGatePass.test.js`, two browser cases, cases in `maintenanceOrderServiceHandlers.test.js` and `duplicateProtectionWmPm.test.js`; TEST UPDATED — `roleDefinitions.test.js`, `permissionsMatchCds.test.js`, `maintenanceOrderExternalOperation.test.js`.
+- **ASSUMPTIONS (not proven):** SAP accepts the chosen fields of `BAPI_RESERVATION_CREATE1` together; a normal user may read `RESB` and create reservations; the search for an open request in `RESB` is fast enough.
+- **KNOWN LIMIT:** two users who send for the same order in the same second can both pass the check for an open request (comment in `gatePass.js`).
+- **VALIDATION:** full Jest with coverage exit 0: 467/467 suites, 6,034 passed, 13 skipped, lines 98.64%; unit only exit 0: 414 suites, 5,397 passed, lines 98.12%; `npm run test:e2e:sap-free` 15/15 suites, 142 cases, simulated answers; ESLint, `ui5lint`, `npm run scan:secrets`, `git diff --check` exit 0. An earlier run of the order suite against `localhost:4004` failed only because that server was restarting; repeated on the private test server, 27/27 pass.
+- **NEXT:** the owner's written "go" for one reservation in the test system, with a released order that has stock components outside `1520`; then release on the owner's approval.
+
+### 2026-12-29 15:47 IST — Gate pass (item 4): interface to create the 301 reservation found — In Progress (no code changed)
+
+- **READ-ONLY check (owner's sign-in, test system):** `BAPI_RESERVATION_CREATE1` is remote-enabled and has all fields for a 301 transfer with items; details in `docs/abap/system-metadata.md`. The draft service `UI_RESERVATION_HDR_MNG_V2` is not needed.
+- **NOT PROVEN:** a create with this function, also with `TESTRUN`; whether SAP accepts an order number on a 301 reservation (existing ones have none), so the item text is the planned place for it.
+- **TEST DECISION:** TEST NOT POSSIBLE, no behavior changed. **NEXT:** the owner approves the design; then build with tests; then a written "go" for one reservation.
+
+### 2026-12-29 15:45 IST — Gate pass (item 4): what it is in SAP — In Progress (no code changed)
+
+- **OWNER'S ANSWERS:** parts go from other plants to the fabrication plant `1520`; all components of the order; "find a program of ZGATEPASS".
+- **READ-ONLY check in the test system (owner's sign-in; `TADIR`, `TSTC`, `TFDIR`, `DD03L`, `RKPF`, `RESB`, source by `RPY_PROGRAM_READ` and `RPY_FUNCTIONMODULE_READ_NEW`):**
+  - CONFIRMED: no program or transaction is named `ZGATEPASS`. `ZMM_GATEPASS` is a SmartForm; the programs of `ZGATEENTRY` and `ZGATEENTRY_DNR` print it from a gate entry (`ZTGATE_HEADER`, `ZTGATE_ITEM`). `ZGATEPASS_H` and `ZGATEPASS_I` are the structures of that form.
+  - CONFIRMED: a gate entry holds vehicle, driver and transporter, and takes a purchase order, a material document, a subcontracting document or a return delivery. The sources read hold no reservation, no movement type 301 and no maintenance order.
+  - CONFIRMED: 17 reservations 301 to `1520` (2026-05-08 to 2026-11-04), none with an order number. Receiving locations: `FB01` 6, `HS01` 4, `MT01` 4, `MT02` 3; four of the five newest go to `FB01`, and those five come from plant `1120`.
+  - INFERRED: reservation 301, then the goods movement by Stores, then the gate entry with that material document, then the printed gate pass.
+  - NOT READ: `ZMM_GATEENTRY` (SAP refused the source). UNKNOWN: the interface to create a reservation (`UI_RESERVATION_HDR_MNG_V2` is only a candidate) and how to link a reservation to the order.
+- **TEST DECISION:** TEST NOT POSSIBLE, no behavior changed. **OWNER'S DECISIONS (same day):** the button creates one 301 reservation, the gate entry and the printed pass stay in SAP; receiving location `FB01` proposed and changeable; the double demand is allowed with a clear warning before sending. **NEXT:** READ-ONLY check of the create interface.
 
 ### 2026-12-29 15:34 IST — External operation `PM02`: created and read back in SAP — PASS for the SAP create
 

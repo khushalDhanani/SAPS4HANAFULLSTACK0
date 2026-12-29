@@ -7,8 +7,9 @@ sap.ui.define([
     "sap/ui/core/Fragment",
     "saps4hana/fiori/service/ODataClient",
     "saps4hana/fiori/service/WriteKeys",
-    "saps4hana/fiori/modules/pm/maintenance-order/controller/ExternalOperation"
-], function (BaseController, JSONModel, MessageToast, MessageBox, PmValueHelp, Fragment, ODataClient, WriteKeys, ExternalOperation) {
+    "saps4hana/fiori/modules/pm/maintenance-order/controller/ExternalOperation",
+    "saps4hana/fiori/modules/pm/maintenance-order/controller/GatePass"
+], function (BaseController, JSONModel, MessageToast, MessageBox, PmValueHelp, Fragment, ODataClient, WriteKeys, ExternalOperation, GatePass) {
     "use strict";
 
     var BASE_PATH = "/odata/v4/maintenance-order";
@@ -17,7 +18,7 @@ sap.ui.define([
         return "'" + encodeURIComponent(String(sVal || "").trim().replace(/'/g, "''")) + "'";
     }
 
-    return BaseController.extend("saps4hana.fiori.modules.pm.maintenance-order.controller.MaintenanceOrderDetail", Object.assign({}, ExternalOperation, {
+    return BaseController.extend("saps4hana.fiori.modules.pm.maintenance-order.controller.MaintenanceOrderDetail", Object.assign({}, ExternalOperation, GatePass, {
         onInit: function () {
             this._orderId = "";
             this._oWriteKeys = new WriteKeys(this.newIdempotencyKey.bind(this, "pm-add-"));
@@ -38,6 +39,7 @@ sap.ui.define([
                 opNames: {},
                 purchasingSuggestions: {},
                 compForm: {},
+                gatePass: {},
                 ccForm: {},
                 drawingForm: {},
                 drawingFilters: { tagNumber: "", searchQuery: "" },

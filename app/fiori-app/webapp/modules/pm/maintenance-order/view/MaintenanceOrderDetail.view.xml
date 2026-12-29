@@ -279,6 +279,13 @@
                                             visible="{= ${auth>/perm/pmCreateOrder} === true &amp;&amp; ${pmOrderDetail>/order/systemStatusText}.indexOf('TECO') === -1 &amp;&amp; ${pmOrderDetail>/order/systemStatusText}.indexOf('CLSD') === -1 }"
                                             enabled="{= ${pmOrderDetail>/order/componentsAllowed} === true }"
                                             press=".onOpenAddComponent" />
+                                        <Button
+                                            id="pmGatePassBtn"
+                                            text="{i18n>maintOrderUiRequestGatePass}"
+                                            icon="sap-icon://shipping-status"
+                                            visible="{= ${auth>/perm/pmCreateOrder} === true &amp;&amp; ${pmOrderDetail>/order/systemStatusText}.indexOf('TECO') === -1 &amp;&amp; ${pmOrderDetail>/order/systemStatusText}.indexOf('CLSD') === -1 }"
+                                            enabled="{= ${pmOrderDetail>/order/componentsAllowed} === true &amp;&amp; (${pmOrderDetail>/order/components} || []).length > 0 }"
+                                            press=".onOpenGatePass" />
                                     </OverflowToolbar>
                                 </headerToolbar>
                                 <columns>

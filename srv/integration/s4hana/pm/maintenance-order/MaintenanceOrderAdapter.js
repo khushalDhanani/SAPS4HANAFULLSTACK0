@@ -10,6 +10,7 @@ const { orderStatusMatcher } = require('./orderStatusTable');
 const TtlCache = require('../../../../common/TtlCache');
 const { classifyBapiReturn } = require('../maintenance-notification/mapper');
 const { resolveFunctionalLocationInternal } = require('../resolveFunctionalLocation');
+const gatePass = require('./gatePass');
 
 const SERVICE_PATH = '/sap/opu/odata/sap/API_MAINTENANCEORDER;v=2';
 const ENTITY_SET = 'MaintenanceOrder';
@@ -1408,6 +1409,16 @@ class MaintenanceOrderAdapter {
             IT_COMPONENT: [compRow]
         };
         return this._maintainAndRefresh(orderNo, bapiPayload);
+    }
+
+    /** READ-ONLY: what a gate pass request would send, for an order from getDetail. See gatePass.js. */
+    async readGatePass(order) {
+        return gatePass.readGatePass(this.rfc || new RfcClient(), order);
+    }
+
+    /** Creates the 301 reservation for a gate pass. See gatePass.js. */
+    async createGatePass(maintenanceOrder, request, storageLocation) {
+        return gatePass.createGatePass(this.rfc || new RfcClient(), maintenanceOrder, request, storageLocation);
     }
 
     async _callOrderFunctionImport(maintenanceOrder, functionImport, contextLabel, extraQuery = '') {

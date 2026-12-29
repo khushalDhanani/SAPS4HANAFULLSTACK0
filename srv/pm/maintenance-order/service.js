@@ -80,21 +80,21 @@ class MaintenanceOrderService extends cds.ApplicationService {
             run: () => add(input)
         });
         // Read for every user, administrators too. The errors name no order as a property: that would mark the request as maybe saved.
-        const assertComponentsAllowed = async (maintenanceOrder) => {
+        const assertComponentsAllowed = async (maintenanceOrder, refused = 'no component can be added') => {
             const refuse = (status, message) => Object.assign(new Error(message), { status, statusCode: status, $sanitize: false });
             const order = await adapter.getDetail(maintenanceOrder).catch((err) => {
                 if (err.status >= 400 && err.status < 500) throw err;
-                LOG.warn(`Status of maintenance order ${maintenanceOrder} not read before adding a component: ${err?.message || err}`);
+                LOG.warn(`Status of maintenance order ${maintenanceOrder} not read before a change of its components: ${err?.message || err}`);
                 return null;
             });
             if (!order?.systemStatusText) {
                 throw refuse(503, `The status of maintenance order ${maintenanceOrder} could not be read from SAP; nothing was posted (NOT posted). Try again.`);
             }
-            if (order.componentsAllowed) return;
+            if (order.componentsAllowed) return order;
             if (['Success', 'Error'].includes(order.statusState)) {
-                throw refuse(409, `Maintenance order ${maintenanceOrder} has the status "${order.statusLabel}", so no component can be added. Nothing was posted.`);
+                throw refuse(409, `Maintenance order ${maintenanceOrder} has the status "${order.statusLabel}", so ${refused}. Nothing was posted.`);
             }
-            throw refuse(409, `Release the order first: maintenance order ${maintenanceOrder} is not released, so no component can be added. Nothing was posted.`);
+            throw refuse(409, `Release the order first: maintenance order ${maintenanceOrder} is not released, so ${refused}. Nothing was posted.`);
         };
         this.on('addOperation', run(async (data, req) => {
             const input = data.input || data;
@@ -111,6 +111,24 @@ class MaintenanceOrderService extends cds.ApplicationService {
                 return adapter.addComponent(i);
             });
         }));
+        // The components' own plants are checked; plant 1520 only receives, so the user needs no right for it here.
+        const readGatePass = async (maintenanceOrder, user) => {
+            await assertOrderPlants(user, maintenanceOrder);
+            const order = await assertComponentsAllowed(maintenanceOrder, 'no gate pass can be requested');
+            const request = await adapter.readGatePass(order);
+            request.items.filter((i) => !i.reason).forEach((i) => assertCreatePlants({ maintenancePlanningPlant: i.plant, maintenancePlant: i.plant }, user));
+            return request;
+        };
+        this.on('getGatePass', run((data, req) => readGatePass(data.maintenanceOrder, req.user)));
+        this.on('requestGatePass', run(async (data, req) => withOptionalIdempotency(req, {
+            flow: 'PM_ORD_GATE_PASS',
+            userId: req.user?.id || 'anonymous',
+            payload: { maintenanceOrder: data.maintenanceOrder, storageLocation: data.storageLocation },
+            log: LOG,
+            extractDocumentNumber: (res) => res?.reservation,
+            formatReplay: (reservation) => ({ reservation }),
+            run: async () => adapter.createGatePass(data.maintenanceOrder, await readGatePass(data.maintenanceOrder, req.user), data.storageLocation)
+        })));
         this.on('releaseOrder', inOrderPlant((data) => adapter.releaseOrder(data.maintenanceOrder)));
         this.on('scheduleOrder', inOrderPlant((data) => adapter.scheduleOrder(data.maintenanceOrder)));
         this.on('tecoOrder', inOrderPlant((data) => adapter.tecoOrder(data.maintenanceOrder)));

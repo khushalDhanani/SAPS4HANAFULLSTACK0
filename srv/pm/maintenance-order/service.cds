@@ -179,6 +179,31 @@ service MaintenanceOrderService @(path: '/odata/v4/maintenance-order') {
         currency               : String(5);
     };
 
+    type GatePassItem {
+        item            : String(4);
+        material        : String(40);
+        description     : String(40);
+        quantity        : Decimal(13, 3);
+        unit            : String(3);
+        plant           : String(4);
+        storageLocation : String(4);
+        batch           : String(10);
+        // Why it cannot be sent: PLANT (already in the receiving plant), CATEGORY (no stock item), DONE (nothing open); else empty.
+        reason          : String(8);
+    };
+
+    type GatePassRequest {
+        // The open 301 reservation of this order, if there is one.
+        reservation     : String(10);
+        receivingPlant  : String(4);
+        storageLocation : String(4);
+        items           : many GatePassItem;
+    };
+
+    type GatePassResult {
+        reservation : String(10);
+    };
+
     type AddComponentInput {
         maintenanceOrder : String(12);
         operation        : String(4);
@@ -201,6 +226,22 @@ service MaintenanceOrderService @(path: '/odata/v4/maintenance-order') {
         'MaintenanceUser'
     ])
     action   addComponent(input: AddComponentInput)                                             returns MaintenanceOrderDetail;
+
+    // Read-only: the components a gate pass request would send to plant 1520.
+    @(requires: [
+        'Viewer',
+        'Admin',
+        'MaintenanceUser',
+        'MaintenanceViewer'
+    ])
+    function getGatePass(maintenanceOrder: String(12))                                          returns GatePassRequest;
+
+    // One 301 reservation to plant 1520 for all open stock components.
+    @(requires: [
+        'Admin',
+        'MaintenanceUser'
+    ])
+    action   requestGatePass(maintenanceOrder: String(12), storageLocation: String(4))          returns GatePassResult;
 
     @(requires: [
         'Admin',

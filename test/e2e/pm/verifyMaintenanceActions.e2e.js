@@ -277,6 +277,51 @@ const CASES = [
         }
     },
     {
+        name: 'Gate pass: names what is sent and what is not, warns about the double demand, sends once and shows the reservation',
+        order: order('REL', { components: [component10] }),
+        gatePass: { reservation: '', receivingPlant: '1520', storageLocation: 'FB01', items: [
+            { item: '0001', material: 'E2E-MAT', description: 'Bearing', quantity: 2.5, unit: 'KG', plant: '1120', storageLocation: 'HS01', reason: '' },
+            { item: '0002', material: 'E2E-HERE', description: 'Plate', quantity: 1, unit: 'EA', plant: '1520', storageLocation: 'FB01', reason: 'PLANT' }
+        ] },
+        answers: { requestGatePass: { reservation: '536300' } },
+        run: async (s, net) => {
+            const errs = [];
+            await click(s, 'pmGatePassBtn');
+            const text = await ui(s, 'pmGatePassDialog').innerText();
+            [/E2E-MAT/, /2\.5 KG/, /1120 HS01/, /Will be requested/, /already in plant 1520/, /demand twice/, /Fabrication/].filter((r) => !r.test(text)).forEach((r) => errs.push(`the dialog does not show ${r}`));
+            same(errs, 'location', await input(s, 'pmGatePassLocation').inputValue(), 'FB01');
+            await input(s, 'pmGatePassLocation').fill('');
+            await click(s, 'pmGatePassSubmitBtn');
+            same(errs, 'requests without a location', net.writes.length, 0);
+            await input(s, 'pmGatePassLocation').fill('MT01');
+            await input(s, 'pmGatePassLocation').press('Tab');
+            await click(s, 'pmGatePassSubmitBtn');
+            same(errs, 'requests', net.writes.map((w) => [w.action, w.body]), [['requestGatePass', { maintenanceOrder: ORDER, storageLocation: 'MT01' }]]);
+            if (net.writes[0] && !net.writes[0].key) errs.push('no Idempotency-Key');
+            if (!/536300/.test(await s.page.locator('.sapMMessageBox').last().innerText())) errs.push('the reservation number is not shown');
+            return errs;
+        }
+    },
+    {
+        name: 'Gate pass: an open request is named and nothing can be sent; the button is off before the release',
+        order: order('REL', { components: [component10] }),
+        gatePass: { reservation: '536299', receivingPlant: '1520', storageLocation: 'FB01', items: [{ item: '0001', material: 'E2E-MAT', quantity: 1, unit: 'KG', plant: '1120', reason: '' }] },
+        run: async (s, net) => {
+            const errs = [];
+            await click(s, 'pmGatePassBtn');
+            if (!/536299/.test(await ui(s, 'pmGatePassOpenRequest').innerText())) errs.push('the open reservation is not named');
+            same(errs, 'Request', await ui(s, 'pmGatePassSubmitBtn').isEnabled(), false);
+            await click(s, 'pmGatePassCancelBtn');
+            net.order = order('CRTD', { components: [component10] });
+            await s.page.reload();
+            await ui(s, 'pmGatePassBtn').waitFor({ state: 'visible', timeout: 15000 });
+            await s.settle();
+            same(errs, 'button before the release', await ui(s, 'pmGatePassBtn').isEnabled(), false);
+            same(errs, 'requests', net.writes.length, 0);
+            return errs;
+        }
+    },
+    {
         name: 'Component: off until the order is released, then on without a new read',
         answers: { releaseOrder: order('REL') },
         run: async (s, net) => {
@@ -468,6 +513,8 @@ const CASES = [
 const read = (name, c, net) => {
     if (name === 'getDetail') return net.order;
     if (name === 'searchMaterials') return c.materialError ? { failed: c.materialError } : { value: c.materials || [] };
+    if (name === 'getGatePass') return c.gatePass;
+    if (name === 'searchStorageLocations') return { value: [{ code: 'FB01', name: 'Fabrication' }, { code: 'MT01', name: 'Maintenance' }] };
     if (name === 'searchPurchasing') return { value: [{ code: 'SERV', name: 'Services' }, { code: '131', name: 'Buyer A' }] };
     return { value: name === 'listDrawings' ? c.drawings || [] : [] };
 };

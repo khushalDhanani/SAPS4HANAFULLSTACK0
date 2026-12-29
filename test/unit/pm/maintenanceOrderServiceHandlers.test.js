@@ -24,6 +24,8 @@ describe('MaintenanceOrderService handlers & drawing lifecycle', () => {
             readPlants: jest.fn(async (orders) => ({ rows: await Promise.all(orders.map((o) => mockAdapter.getDetail(o))), refused: [] })),
             addOperation: jest.fn(async (input) => ({ ok: true, op: input.description })),
             addComponent: jest.fn(async (input) => ({ ok: true, mat: input.product })),
+            readGatePass: jest.fn(async () => ({ reservation: '', items: [{ plant: '1120', reason: '' }, { plant: '1520', reason: 'PLANT' }] })),
+            createGatePass: jest.fn(async () => ({ reservation: '536300' })),
             releaseOrder: jest.fn(async (id) => ({ maintenanceOrder: id, status: 'REL' })),
             scheduleOrder: jest.fn(async (id) => ({ maintenanceOrder: id, scheduled: true })),
             tecoOrder: jest.fn(async (id) => ({ maintenanceOrder: id, status: 'TECO' })),
@@ -112,6 +114,28 @@ describe('MaintenanceOrderService handlers & drawing lifecycle', () => {
 
         test('a released order takes it', async () => {
             await expect(add()).resolves.toMatchObject({ ok: true });
+        });
+    });
+
+    describe('gate pass request', () => {
+        const ORDER = { maintenanceOrder: '4000056006' };
+        const send = (event, user = user1120, data = ORDER) => service.tx({ user }).send(event, data);
+        beforeEach(() => { mockAdapter.createGatePass.mockClear(); });
+
+        test('reads again what is sent, for a user of the sending plant without plant 1520', async () => {
+            await expect(send('getGatePass')).resolves.toMatchObject({ items: [{ plant: '1120' }, { plant: '1520' }] });
+            await expect(send('requestGatePass', user1120, { ...ORDER, storageLocation: 'FB01' })).resolves.toEqual({ reservation: '536300' });
+            expect(mockAdapter.readGatePass).toHaveBeenLastCalledWith(expect.objectContaining(ORDER));
+            expect(mockAdapter.createGatePass).toHaveBeenCalledWith('4000056006', expect.objectContaining({ reservation: '' }), 'FB01');
+        });
+
+        test.each(['getGatePass', 'requestGatePass'])('%s is refused for another plant and for an order that is not released', async (event) => {
+            await expect(send(event, user1120, { maintenanceOrder: '4000099999' })).rejects.toMatchObject({ status: 403 });
+            mockAdapter.readGatePass.mockResolvedValueOnce({ items: [{ plant: '1130', reason: '' }] });
+            await expect(send(event)).rejects.toMatchObject({ status: 403 });
+            mockAdapter.getDetail.mockResolvedValueOnce({ systemStatusText: 'CRTD', statusState: 'Warning', componentsAllowed: false });
+            await expect(send(event, adminAll)).rejects.toMatchObject({ status: 409, message: expect.stringMatching(/Release the order first.*no gate pass can be requested/) });
+            expect(mockAdapter.createGatePass).not.toHaveBeenCalled();
         });
     });
 

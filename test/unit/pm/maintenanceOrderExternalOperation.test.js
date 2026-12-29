@@ -95,7 +95,7 @@ describe('Add Operation dialog: external operation', () => {
         const Base = { extend: (_name, proto) => function C() { Object.assign(this, proto); } };
         global.sap = { ui: { define: (_deps, factory) => { mixin = factory(toast, valueHelp, client); } } };
         require(`${MODULE}ExternalOperation.js`);
-        global.sap.ui.define = (_deps, factory) => { Controller = factory(Base, class {}, toast, {}, valueHelp, {}, client, class {}, mixin); };
+        global.sap.ui.define = (_deps, factory) => { Controller = factory(Base, class {}, toast, {}, valueHelp, {}, client, class {}, mixin, {}); };
         jest.isolateModules(() => require(`${MODULE}MaintenanceOrderDetail.controller.js`));
     });
     afterAll(() => { delete global.sap; });
