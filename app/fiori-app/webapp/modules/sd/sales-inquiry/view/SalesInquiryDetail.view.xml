@@ -38,6 +38,7 @@
                             class="sapUiTinyMarginEnd" />
                         <ObjectStatus
                             id="headerStatus"
+                            visible="{= !!${detail>/header/SalesInquiry} }"
                             text="{= ${detail>/header/OverallSDProcessStatus} === 'C' ? 'Completed' : (${detail>/header/OverallSDProcessStatus} === 'B' ? 'In Process' : 'Open') }"
                             state="{= ${detail>/header/OverallSDProcessStatus} === 'C' ? 'Success' : (${detail>/header/OverallSDProcessStatus} === 'B' ? 'Warning' : 'Information') }"
                             inverted="true" />

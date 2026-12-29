@@ -688,7 +688,7 @@ async function b19MissingDocument(baseUrl) {
             await box.first().waitFor({ timeout: 15000 });
             const text = (await box.allInnerTexts()).join(' | ');
             if (await box.count() !== 1 || !expected.test(text)) errors.push(`#/${hash}: message is "${text.replace(/\s+/g, ' ')}"`);
-            const wrong = await page.getByText(/Release Completed \(Approved\)|^Complete$|items service|service is currently/i).filter({ visible: true }).allInnerTexts();
+            const wrong = await page.getByText(/Release Completed \(Approved\)|^Complete$|^Open$|items service|service is currently/i).filter({ visible: true }).allInnerTexts();
             if (wrong.length) errors.push(`#/${hash}: the page also says ${JSON.stringify(wrong)}`);
         };
         await check('sd/sales-inquiries/9999999', /9999999 not found/);
