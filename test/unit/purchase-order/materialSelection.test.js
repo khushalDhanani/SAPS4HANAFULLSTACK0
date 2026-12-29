@@ -211,7 +211,8 @@ describe('Purchase Order Material Selection Flow', () => {
             const filterCalls = [];
             const mockBinding = {
                 getPath: () => '/MaterialVH',
-                filter: (aFilters) => { filterCalls.push(aFilters); }
+                filter: (aFilters) => { filterCalls.push(aFilters); },
+                isSuspended: () => false
             };
             const mockInput = {
                 getBinding: (sName) => (sName === 'suggestionItems' ? mockBinding : null)

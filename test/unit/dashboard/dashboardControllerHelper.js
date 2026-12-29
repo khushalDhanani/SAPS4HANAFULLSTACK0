@@ -106,6 +106,7 @@ const setupController = (oAuthModel) => {
         getModel: (n) => (n === 'auth' ? oAuthModel : null)
     });
     controller._loadMetrics = jest.fn();
+    controller.byId = () => ({ getDomRef: () => null });
     return controller;
 };
 

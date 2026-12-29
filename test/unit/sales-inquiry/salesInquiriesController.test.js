@@ -181,6 +181,7 @@ describe("SalesInquiries.controller", () => {
 
             await new Promise(process.nextTick);
             expect(viewModel.getProperty("/openCount")).toBe(15);
+            expect(viewModel.getProperty("/totalCount")).toBe(50);
             expect(viewModel.getProperty("/customerCount")).toBe(88);
         });
 
@@ -218,7 +219,7 @@ describe("SalesInquiries.controller", () => {
     });
 
     describe("Table Updates & Metrics", () => {
-        it("onUpdateFinished updates totalCount from binding $count parameter without scraping loaded rows", () => {
+        it("onUpdateFinished updates displayCount from binding $count parameter without scraping loaded rows", () => {
             controller.onInit();
 
             const oEvent = {
@@ -228,13 +229,14 @@ describe("SalesInquiries.controller", () => {
 
             controller.onUpdateFinished(oEvent);
             const viewModel = controller.getView().getModel("salesInquiriesView");
-            expect(viewModel.getProperty("/totalCount")).toBe(3);
+            expect(viewModel.getProperty("/displayCount")).toBe(3);
+            expect(viewModel.getProperty("/totalCount")).toBe("-");
         });
 
-        it("onUpdateFinished replaces an earlier totalCount with '-' when $count parameter is absent", () => {
+        it("onUpdateFinished replaces an earlier displayCount with '-' when $count parameter is absent", () => {
             controller.onInit();
             const viewModel = controller.getView().getModel("salesInquiriesView");
-            viewModel.setProperty("/totalCount", 42);
+            viewModel.setProperty("/displayCount", 42);
 
             const oEvent = {
                 getSource: () => ({}),
@@ -242,7 +244,7 @@ describe("SalesInquiries.controller", () => {
             };
 
             controller.onUpdateFinished(oEvent);
-            expect(viewModel.getProperty("/totalCount")).toBe("-");
+            expect(viewModel.getProperty("/displayCount")).toBe("-");
         });
 
         it("_loadServerMetrics handles server errors by setting '-'", async () => {
@@ -254,6 +256,7 @@ describe("SalesInquiries.controller", () => {
 
             const viewModel = controller.getView().getModel("salesInquiriesView");
             expect(viewModel.getProperty("/openCount")).toBe("-");
+            expect(viewModel.getProperty("/totalCount")).toBe("-");
             expect(viewModel.getProperty("/customerCount")).toBe("-");
         });
 

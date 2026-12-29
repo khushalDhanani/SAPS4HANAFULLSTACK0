@@ -28,7 +28,7 @@
                     visible="{= !!${dashboardView>/metricsError} }"
                     class="sapUiSmallMarginBottom" />
 
-                <VBox id="dashboardSections">
+                <VBox id="dashboardSections" class="dashboardSections">
                     <items>
                         <!-- OVERVIEW -->
                         <VBox id="sectionOverview" visible="{= ${dashboardView>/selectedTab} === 'overview' }">

@@ -108,7 +108,8 @@ function makeController(aUsers, oExtra = {}) {
             setSecondDateValue: jest.fn(),
             getColumns: () => [],
             getItems: () => [],
-            getBinding: () => oBinding
+            getBinding: () => oBinding,
+            getDomRef: () => null
         };
         return mControls[sId];
     };

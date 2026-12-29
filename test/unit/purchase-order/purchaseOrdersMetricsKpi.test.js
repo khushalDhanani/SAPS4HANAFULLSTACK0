@@ -40,11 +40,12 @@ describe('PurchaseOrders Controller - Authentic Procurement KPI Metrics & Wiring
         });
 
         it('should read supplierCount from the JSON string that getDashboardMetrics returns in value', async () => {
-            mockODataClient.get.mockResolvedValueOnce({ value: JSON.stringify({ supplierCount: 5120 }) });
+            mockODataClient.get.mockResolvedValueOnce({ value: JSON.stringify({ supplierCount: 5120, totalCount: 3220 }) });
             await controller._loadServerSupplierCount();
 
             expect(mockODataClient.get).toHaveBeenCalledWith('/odata/v4/dashboard/getDashboardMetrics()');
             expect(mockViewModel.setProperty).toHaveBeenCalledWith('/supplierCount', 5120);
+            expect(mockViewModel.setProperty).toHaveBeenCalledWith('/totalCount', 3220);
         });
 
         it('should show "-" when getDashboardMetrics reports no supplier count', async () => {
@@ -65,18 +66,21 @@ describe('PurchaseOrders Controller - Authentic Procurement KPI Metrics & Wiring
             mockODataClient.get.mockRejectedValueOnce(new Error('Network failure'));
             await controller._loadServerSupplierCount();
 
+            expect(mockViewModel.setProperty).toHaveBeenCalledWith('/totalCount', '-');
             expect(mockViewModel.setProperty).toHaveBeenCalledWith('/supplierCount', '-');
         });
 
-        it('should update totalCount from the updateFinished total parameter', () => {
+        it('should update displayCount, not the total, from the updateFinished total parameter', () => {
             const oEvent = {
                 getSource: jest.fn().mockReturnValue({}),
                 getParameter: (sName) => (sName === 'total' ? 2788 : undefined)
             };
 
+            mockViewModel.setProperty.mockClear();
             controller._updateKpiMetrics(oEvent);
 
-            expect(mockViewModel.setProperty).toHaveBeenCalledWith('/totalCount', 2788);
+            expect(mockViewModel.setProperty).toHaveBeenCalledWith('/displayCount', 2788);
+            expect(mockViewModel.setProperty).not.toHaveBeenCalledWith('/totalCount', expect.anything());
         });
 
         it('should not publish a completeRate KPI on updateFinished', () => {

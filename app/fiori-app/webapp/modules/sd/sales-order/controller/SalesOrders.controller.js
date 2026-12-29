@@ -66,6 +66,7 @@ sap.ui.define([
             }
             var oViewModel = new JSONModel({
                 totalCount: "-",
+                displayCount: "-",
                 openCount: "-",
                 customerCount: "-"
             });

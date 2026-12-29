@@ -14,7 +14,7 @@ sap.ui.define([], function () {
                 var oKpis = this.calculateKpiMetrics(oTable, oEvent);
                 var oViewModel = this.getView().getModel("salesOrdersView");
                 if (oViewModel) {
-                    oViewModel.setProperty("/totalCount", oKpis.totalCount);
+                    oViewModel.setProperty("/displayCount", oKpis.totalCount);
                 }
             },
 
@@ -32,12 +32,11 @@ sap.ui.define([], function () {
                         } else {
                             oViewModel.setProperty("/openCount", "-");
                         }
-                        if (data && data.totalOrdersCount != null) {
-                            oViewModel.setProperty("/totalCount", data.totalOrdersCount);
-                        }
+                        oViewModel.setProperty("/totalCount", data && data.totalOrdersCount != null ? data.totalOrdersCount : "-");
                     })
                     .catch(function () {
                         oViewModel.setProperty("/openCount", "-");
+                        oViewModel.setProperty("/totalCount", "-");
                     });
 
                 var pCustomerMetrics = ODataClient.get("/odata/v4/dashboard/getDashboardMetrics()")
@@ -71,7 +70,7 @@ sap.ui.define([], function () {
             },
 
             onSearch: function (oEvent) {
-                var sQuery = oEvent.getParameter("query") || oEvent.getParameter("newValue");
+                var sQuery = oEvent.getParameter("query");
                 var oTable = this.byId("salesOrdersTable");
                 var oBinding = oTable ? oTable.getBinding("items") : null;
                 if (!oBinding) return;

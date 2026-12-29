@@ -53,16 +53,18 @@
                         </TileContent>
                     </GenericTile>
 
-                    <!-- One net value tile per currency: amounts in different currencies are never added together -->
+                    <!-- One net value tile per currency: amounts in different currencies are never added together.
+                         Without truncateValueTo UI5 cuts the amount after four characters. -->
                     <HBox id="kpiNetValueTiles" wrap="Wrap" items="{customerReturnsView>/netValueByCurrency}">
                         <GenericTile
+                            frameType="TwoByOne"
                             class="sapUiTinyMarginEnd sapUiTinyMarginBottom"
                             header="{customerReturnsView>header}"
                             subheader="{i18n>kpiNetValueCurrencySub}">
                             <TileContent unit="{customerReturnsView>currency}">
                                 <NumericContent
                                     value="{customerReturnsView>valueFormatted}"
-                                    icon="sap-icon://lead"
+                                    truncateValueTo="20"
                                     valueColor="Good" />
                             </TileContent>
                         </GenericTile>
@@ -158,7 +160,6 @@
                                         id="searchCustomerReturns"
                                         width="18rem"
                                         search=".onSearch"
-                                        liveChange=".onSearch"
                                         placeholder="{i18n>searchReturnsPlaceholder}">
                                         <layoutData>
                                             <OverflowToolbarLayoutData priority="High" shrinkable="true" minWidth="8rem" />

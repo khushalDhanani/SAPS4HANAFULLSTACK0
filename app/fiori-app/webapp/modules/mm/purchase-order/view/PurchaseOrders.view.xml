@@ -210,15 +210,14 @@
                         <OverflowToolbar id="tableToolbar">
                             <Title
                                 id="tableTitle"
-                                text="{i18n>tableTitle}"
+                                text="{= ${i18n>tableTitle} + ' (' + ${viewModel>/displayCount} + ')' }"
                                 level="H2" />
                             <ToolbarSpacer />
                             <SearchField
                                 id="searchField"
                                 placeholder="{i18n>searchPlaceholder}"
                                 width="18rem"
-                                search=".onSearch"
-                                liveChange=".onSearch" />
+                                search=".onSearch" />
                             <Button
                                 id="btnRefreshTable"
                                 icon="sap-icon://refresh"
