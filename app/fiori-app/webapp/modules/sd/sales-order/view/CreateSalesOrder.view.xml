@@ -324,7 +324,7 @@
                                         </Input>
                                         <Text text="{parts: [{path: 'newOrder>Material'}, {path: 'names>/'}, {value: 'salesOrder>/MaterialVH'}], formatter: '.codeName'}" />
                                     </VBox>
-                                    <Input value="{newOrder>SalesOrderItemText}" placeholder="{i18n>salesOrderPlaceholderItemDesc}" change=".onItemFieldChange" visible="false" />
+                                    <Input value="{newOrder>SalesOrderItemText}" maxLength="40" placeholder="{i18n>salesOrderPlaceholderItemDesc}" change=".onItemFieldChange" visible="false" />
                                     <Input value="{newOrder>OrderQuantity}" type="Number" required="true" textAlign="End"
                                         valueState="{newOrder>errors/OrderQuantity/state}"
                                         valueStateText="{newOrder>errors/OrderQuantity/text}"

@@ -327,7 +327,7 @@
                                             <core:ListItem key="{Material}" text="{Material}" additionalText="{= (${MaterialName} || ${Material_Text} || '') + (${MaterialBaseUnit} ? ' (' + ${MaterialBaseUnit} + ')' : '') }" />
                                         </suggestionItems>
                                     </Input>
-                                    <Input value="{newPO>PurchaseOrderItemText}" placeholder="{i18n>poPlaceholderItemText}"
+                                    <Input value="{newPO>PurchaseOrderItemText}" maxLength="40" placeholder="{i18n>poPlaceholderItemText}"
                                         required="{= ${newPO>/uiRules/materialRequired} === false &amp;&amp; !${newPO>Material} }"
                                         valueState="{newPO>errors/PurchaseOrderItemText/state}"
                                         valueStateText="{newPO>errors/PurchaseOrderItemText/text}"

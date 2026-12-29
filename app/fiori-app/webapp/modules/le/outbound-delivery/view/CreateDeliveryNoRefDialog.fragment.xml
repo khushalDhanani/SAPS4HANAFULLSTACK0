@@ -60,7 +60,7 @@
                         <Label text="{i18n>dlgShipToParty}" required="true" />
                         <Input
                             id="inputNoRefShipTo"
-                            value="{deliveryNoRefDialog>/shipToParty}"
+                            value="{deliveryNoRefDialog>/shipToParty}" maxLength="10"
                             placeholder="{i18n>dlgShipToPartyPlaceholder}"
                             width="100%" />
 
@@ -77,21 +77,21 @@
                         <Label text="{i18n>dlgDelivPlant}" required="true" />
                         <Input
                             id="inputNoRefPlant"
-                            value="{deliveryNoRefDialog>/plant}"
+                            value="{deliveryNoRefDialog>/plant}" maxLength="4"
                             placeholder="{i18n>dlgDelivPlantPlaceholder}"
                             width="100%" />
 
                         <Label text="{i18n>dlgDelivStorageLocation}" required="true" />
                         <Input
                             id="inputNoRefSLoc"
-                            value="{deliveryNoRefDialog>/storageLocation}"
+                            value="{deliveryNoRefDialog>/storageLocation}" maxLength="4"
                             placeholder="{i18n>dlgDelivStorageLocationPlaceholder}"
                             width="100%" />
 
                         <Label text="{i18n>dlgSalesOrg}" />
                         <Input
                             id="inputNoRefSalesOrg"
-                            value="{deliveryNoRefDialog>/salesOrg}"
+                            value="{deliveryNoRefDialog>/salesOrg}" maxLength="4"
                             placeholder="{i18n>dlgSalesAreaFromSapPlaceholder}"
                             width="100%" />
 
@@ -102,14 +102,14 @@
                             <Input
                                 id="inputNoRefDistChannel"
                                 ariaLabelledBy="inputNoRefDistChannelName"
-                                value="{deliveryNoRefDialog>/distChannel}"
+                                value="{deliveryNoRefDialog>/distChannel}" maxLength="2"
                                 placeholder="{i18n>dlgSalesAreaFromSapPlaceholder}"
                                 width="48%"
                                 class="sapUiTinyMarginEnd" />
                             <Input
                                 id="inputNoRefDivision"
                                 ariaLabelledBy="inputNoRefDivisionName"
-                                value="{deliveryNoRefDialog>/division}"
+                                value="{deliveryNoRefDialog>/division}" maxLength="2"
                                 placeholder="{i18n>dlgSalesAreaFromSapPlaceholder}"
                                 width="48%" />
                         </HBox>
@@ -146,7 +146,7 @@
                             <cells>
                                 <Text text="{deliveryNoRefDialog>itemNo}" />
                                 <Input
-                                    value="{deliveryNoRefDialog>material}"
+                                    value="{deliveryNoRefDialog>material}" maxLength="40"
                                     placeholder="e.g. 4000000186" />
                                 <Input
                                     value="{deliveryNoRefDialog>quantity}"

@@ -8,6 +8,9 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Current Status
 
+- **List of open points cleaned (`2026-12-29 11:53 IST`) — PASS (documentation; committed on `stable`):** Next Steps went from 117 lines to the points that are really open, in six groups. Details in the Changes Log.
+- **Release `6ca03f27` runs on the server (`2026-12-29 11:47 IST`) — PASS (display only):** the logo (BC-35) and the inquiry label (BC-36) are fixed there, and both dark themes are readable. Not deployed: the field lengths (`6e7c7f64`). Details in the Changes Log.
+- **Text fields of the create forms stop at the length SAP takes (`2026-12-29 11:36 IST`) — PARTIAL (committed on `stable`, not deployed):** 14 fields on returns, delivery without reference, purchase order and sales order. Details in the Changes Log.
 - **CI split of the browser tests measured on GitHub (`2026-12-29 11:34 IST`) — PASS (one run):** pull request run 143 s, before 243 to 298 s. This replaces "not tried on GitHub" below. Details in the Changes Log.
 - **Unknown inquiry without the label "Open", BC-36 (`2026-12-29 11:30 IST`) — PARTIAL (committed on `stable`, not deployed).** Details in the Changes Log.
 - **Release `44d3c001` runs on the server (`2026-12-29 11:29 IST`) — PASS (display only):** the menu fix and the fixes BC-32 and BC-33 work there. One small rest of BC-34 is open as BC-36 (Low). Not deployed: logo (BC-35) and the CI split. Details in the Changes Log.
@@ -138,121 +141,99 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Next Steps
 
-- **CI browser tests (`2026-12-29 11:34 IST`):** job times compared; nothing left to do. This replaces the line of 11:18 below.
-- **BC-36, next step (`2026-12-29 11:30 IST`):** pull request into `development` (owner's approval), then check it on the server.
-- **Server, next step (`2026-12-29 11:29 IST`):** the check of `44d3c001` is done. The owner decides on fixing BC-36; then pull request into `development` with the logo and the CI split. This replaces the lines below on missing documents and the menu fix.
-- **CI browser tests, next step (`2026-12-29 11:18 IST`):** pull request into `development` (owner's approval), then compare the job times on GitHub.
-- **Logo, next step (`2026-12-29 11:09 IST`):** pull request into `development` (owner's approval), then check it on the server.
-- **Missing documents, next step (`2026-12-29 11:02 IST`):** pull request into `development` together with the menu fix (owner's approval), then repeat the check on the server. This replaces the next line.
-- **Browser check, next step (`2026-12-29 10:54 IST`):** the owner decides on fixing BC-32, BC-33 and BC-34.
-- **Server, next step (`2026-12-29 10:48 IST`):** the check of `9f5c1f68` is done. Open: pull request with the menu fix into `development` (owner's approval). This replaces the server line below.
-- **Server, next step (`2026-12-29 10:40 IST`):** after the deployment of `9f5c1f68`, check the tiles, the subtitles and the question on leaving a create screen on the server (display only).
-- **Menu mark, next step (`2026-12-29 10:31 IST`):** pull request into `development` (owner's approval), then check it on the server.
-- **Secret scan, next step (`2026-12-29 10:25 IST`):** pull request into `development` (owner's approval); CI then runs the new check.
-- **Real names, next step (`2026-12-29 10:22 IST`):** pull requests into `development` and `main` (owner's approval); the owner decides whether to make the public repository private, because the Git history keeps the old names.
-- **Tile subtitles, next step (`2026-12-29 10:12 IST`):** they go out with the tile fix and the create screen fixes by pull request (owner's approval); then check the tiles on the server.
-- **Password expiry email (`2026-12-29 10:08 IST`):** the check planned for 2026-12-29 after 10:00 is done; nothing is left to do.
-- **Tiles and create screens, next step (`2026-12-29 10:01 IST`):** open a new pull request from `stable` into `development` (owner's approval), deploy, then check on the server. This replaces the next line.
-- **Create screens, next step (`2026-12-29 09:52 IST`):** commit and push (owner's approval), then deploy with BC-26 and BC-28 to BC-31 by pull request (owner's approval) and check on the server.
-- **Browser check, next step (`2026-12-29 09:34 IST`):** deploy the fixes of BC-26, BC-30 and BC-31 with BC-28 and BC-29 by pull request (owner's approval) and check the screens on the server. This replaces "BC-26, BC-30 and BC-31 stay open" in the next line.
-- **Browser check, next step (`2026-12-28 17:51 IST`):** deploy the fixes of BC-28 and BC-29 (pull requests need the owner's approval), then measure a customer name search on the server. BC-26, BC-30 and BC-31 stay open. This replaces the order in the next line.
-- **Browser check, next step (`2026-12-28 17:44 IST`):** fix BC-28 and BC-29, then BC-26, BC-30 and BC-31. Not tried yet on the server: BC-05, BC-07, BC-09, BC-16. This replaces the next line.
-- **Browser check, next step (`2026-12-28 17:34 IST`):** everything named "deploy" in the next line is deployed: try the changed screens on the server READ-ONLY and measure the customer defaults (BC-17).
-- **Browser check (`2026-12-28 15:29 IST`):** (1) done: BC-01 to BC-04 are deployed and tried on the server; BC-06 and BC-07 are fixed on `stable`: deploy and try them; BC-05, BC-09, BC-11, BC-16 and parts of BC-10 and BC-13 are fixed on `stable`: deploy and try them; BC-08, BC-14, BC-21, BC-22, BC-25 and BC-27 are fixed on `stable`: deploy and try them; (2) saving is not checked and needs a written "go" for each write; (3) `roleRights` needs a user with that role; (4) SAP Basis or ABAP: `Z_MM_MIB_LABEL_PDF` is not installed. BC-18, BC-19, BC-20 and BC-24 (in part) are fixed on `stable` (2026-12-28 16:42 IST): deploy and try them. Owner decision: hide the SAP sample plants 0001 and 0003 or not. BC-26 needs the window size and a picture. BC-23 and BC-17 (in part) are fixed on `stable` (2026-12-28 16:52 IST): deploy, measure the customer defaults again. BC-15 is fixed on `stable` (2026-12-28 17:07 IST): deploy and try it. The rest of BC-10 and BC-13 is fixed on `stable` (2026-12-28 17:17 IST): deploy and try it.
-- **After the server check (`2026-12-28 10:51 IST`):** (1) `SAP_ALL`: 45 SAP users hold it. Closed by the owner's decision, 2026-12-28, for the 31 active personal users. Open for the other 14: 7 locked personal users, 6 technical users (SAP Basis: what are they for?) and the connection user (H4); (2) network team: cause of the packet loss between sapserver and the SAP host on 2026-12-26, 17:21 to 17:22; (3) done: one SAP connection per role sync, deployed 2026-12-28 with PR 116.
-- **Final clean-up (`2026-12-26 15:44 IST`):** (1) commit and push approved by the owner; a pull request into `stable` needs a separate approval; (2) before the next deployment check that the server's `.env` does not use `ROLE_MAP_PATH`; (3) done: no GitHub branch rule requires the renamed CI job; (4) reject open approval requests to change the policy mode, if there are any; (5) after a deployment open the dashboard and one list per module with SAP.
-- **Clean-up, owner decides (`2026-12-26 15:44 IST`):** the three unused AI agent tables (backup and written approval; `AuthorizationPolicy` is in use, do not drop it); `DeliveryWithoutRefShipToParties`, which no screen calls (one browser test reads it). `checkATP` and the read of `DeliveryWithoutRefTypes` are removed, `runIntegrationDiagnostics` stays (owner, 2026-12-28). The empty table of `DeliveryWithoutRefTypes` stays in the model like the AI tables: CAP cannot drop it. Also open: the 12 unused `AIService` rows. The five old SQLite files on the server are deleted (2026-12-28). The four old `.env.bak-*` files in `/opt/sap` are deleted (2026-12-28). The undocumented environment variables and the undeclared packages are done (2026-12-28).
-- **Incoterms on sales orders (SAP Basis, open since 2026-10-08):** creating orders through `API_SALES_ORDER_SRV` needs a system alias for `ZAPI_SALES_ORDER_SRV_0001`. The old plan is in Git history (`a6f7e8c6`, `docs/incoterms-create-post-alias-runbook.md`).
-- **AI removal (`2026-12-26 14:27 IST`):** (1) done: merged into `stable` with PR 108; `main` and `development` still hold the older chat; (2) rebuild the local `backend` container, which still runs the old code with the agent's Approve button; (3) after the rollout a SecurityAdmin revokes the nine `AIService` role grants in the app, on each database, and corrects the Viewer description where it still names AI; (4) owner decides whether the three agent tables are dropped (needs a backup and a written approval per database); (5) owner removes the AI keys from every `.env` and `.env.backup` and revokes them at the providers; (6) owner decides on the unused Docker image `saps4hana-mm-agent:latest`.
-- **Seven changes from the EGM Lite checklist (`2026-12-25 16:56 IST`):** (1) independent review; (2) commit on the owner's approval; (3) one live run per flow (operation, component, pack, unpack), each after a written "go"; (4) a check with a real screen reader; (5) owner decides whether Create on the purchase order list also loses its emphasis.
-- **S3 / R1-1, customer returns (`2026-12-25 16:23 IST`):** (1) written "go" for one live create in development through the BAPI route, then read it back; (2) after that proof make the BAPI route the only one: remove the Lean Order create, `CUSTOMER_RETURN_ROUTE` and the "not sent" list of the old route; (3) owner decides whether a return without a reference document stays allowed (it has no price) and whether freight must be copied (38 of 178 referenced invoices have freight or another manual price part); (4) before switching production, SAP Basis confirms that users may read `VBRK`, `VBRP` and `PRCD_ELEMENTS`.
-- **T1 to T3, batch 9 (`2026-12-25 16:15 IST`):** commit on the owner's approval.
-- **Maintenance actions without E2E (`2026-12-25 16:15 IST`):** release, schedule, technically complete, cost center, add operation, add component, upload and review drawing, set in process and complete notification have no browser or SAP run. Next: a dry-run suite with simulated answers; a live run needs a written "go" per action.
-- **P3 to P6 and U9, batch 8 (`2026-12-25 16:11 IST`):** open Create Maintenance Order as a normal maintenance user: if the priority list is empty, that user lacks SAP read access to table `T356_T`.
-- **Fixed SAP lists on the maintenance order detail page (Low, `2026-12-25 16:11 IST`):** control keys, units and item categories are written in `MaintenanceOrderDetail.controller.js:41-57`, not read from SAP. Not in the scan and not changed.
-- **U2/U3/U5/U6, batch 7 (`2026-12-25 16:00 IST`):** one check with a real screen reader.
-- **S2/P1/P2, batch 5 (`2026-12-25 15:46 IST`):** before the deployment take a database backup, because `TransactionAttempt.documentNumber` gets longer. Then one live create per flow, each with its own written "go".
-- **S2, batch 4 (`2026-12-25 15:39 IST`):** one live create per flow, each with its own written "go", and the dry-run E2E scripts with an SAP sign-in.
-- **S4 and U1, commit (`2026-12-25 15:31 IST`):** the code is in commit `c7a3df72` with the old digests, so its guard test fails there; the digest update is not committed. Commit it on the owner's approval; then try a user with a pattern limit in the browser and against SAP (READ-ONLY).
-- **Apostrophe in code fields (Low, `2026-12-25 15:28 IST`):** the same unescaped quoting remains for document numbers, sales areas, suppliers, SAP user names and log filters in `SalesOrderService.js`, `SalesInquiryService.js`, `OutboundDeliveryService.js`, `PurchaseOrderService.js`, `PurchaseOrderDetail.controller.js`, `SapLogsLogic.js` and three admin dashboard sections. The request is refused, nothing is exposed.
-- **Revoked plant with a `*` limit (`2026-12-25 15:28 IST`):** in `scopeResolver.js` a user whose limit is `*` keeps every plant after one plant is revoked. Existing behaviour, not changed. Owner decides what a revocation should mean there.
-- **S6, customer reference on returns (`2026-12-25 15:19 IST`):** mandatory in the form and on the server (owner's decision). Owner approves the commit. Then check the form in a browser.
-- **S3, S5 warnings (`2026-12-25 15:14 IST`):** owner approves the commit. After the deployment, check the two messages in the browser at the next approved create. The permanent fix for returns stays R1-1.
-- **S1, SAP identity (Critical, `2026-12-25 15:08 IST`):** fixed and committed in local `stable`. Owner approves push and deployment. The scan report is committed in local `stable` too (`aea3aba8`), so a push of `stable` publishes it. The repository is public: push only when the fix can be deployed straight away. After the deployment, check READ-ONLY that a request with a session and a Bearer header is read in SAP as the signed-in user.
-- **Project rules (`2026-12-25 11:43 IST`):** committed in local `stable`; owner approves the push. Owner decides which of the proposed checks for text-only rules to build (list in the Changes Log entry).
-- **Value help dialogs (`2026-12-25 12:30 IST`):** all 4 remaining `SelectDialog` usages migrated to `TableSelectDialog` (uncommitted; see Changes Log).
-- **ADR-0008 (`2026-12-25 11:43 IST`; the ADR was rewritten on 2026-12-26 to describe the code):** the earlier text asked for a required request key on every write and a reconciler job. The code accepts writes without a key unless `IDEMPOTENCY_KEY_MODE=enforce`, and the job was removed on 2026-12-18. Open: whether the server switches to `enforce`.
-- **Open points carried over from the archived log (`2026-12-25 11:43 IST`, not re-checked since their own date):** (1) closed: the owner chose "Refuse sign-in" and "Show an error" on 2026-12-21; (2) the server had no `TransactionAttempt` row on 2026-12-21; still open: one READ-ONLY listing with `tools/reconcile-tx-attempts.js --limit 20` on the server (2026-12-18 14:20); (3) check `S4_RFC_POOL_ENABLED` on the server (2026-12-18 15:15); (4) browser checks of audit fixes 5, 6, 7 and 9 after deployment (2026-12-19 09:42); (5) confirm that a second user keeps working after another user signs out (2026-12-18 17:34). Details: `git show a6f7e8c6:docs/archive/WORKSTATUS-archive-2026-12-19.md`.
-- **SAP Basis, S_SERVICE (`2026-12-09`, open):** `SAP_REQUIRE_S_SERVICE_FOR_SYNC=enforce` has been on in production since 2026-12-09 and removed 35 role grants. SAP Basis adds the missing `S_SERVICE` entries to the PFCG roles of users who should keep the apps. What these users see is NOT VERIFIED. The stored revoke reason of the 35 rows is wrong; correcting it is a database write and needs a go (A:2982-2991).
-- **Lock guard (High, `2026-12-11`):** fixed on 2026-12-25 in `6c1ced87` (see the Changes Log). Pushed to `origin/stable` on 2026-12-25. Open: after the deployment, check READ-ONLY that the user list marks the connection user as protected. Do not try the lock itself: it is a SAP write.
-- **Personal data in the public repository (High, `2026-12-15`, open):** an email address in an SAP log sample is gone from the current files (file deleted on 2026-12-26) but stays in Git history; SAP usernames are in code, tests, this history and Git history (A:2022). Owner decides: remove, rewrite history, or make the repository private.
-- **Open points restored from the archive (`2026-12-25 11:51 IST`; dates and details at the A: lines; not compared with the code unless stated):**
-  - **Owner decisions:** WarehouseClerk evidence LT10/LT01, a label-printing role, and `Z_F0869A` granting the full role (A:3277); rest of the Stage 4 SAP plan, R0-4 to R0-6, D-1 to D-6, goods issue and reversals (A:2823, 2854, 2888); LE-WM licence (A:2871); quarantine label PDF from SAP (A:2745, 2763); drawing attachment to the SAP order fails with `SO 444`, keep or drop (A:211); SAP NW RFC SDK licence (A:2260).
-  - **Live SAP proof, WRITE, needs a written go per call:** sales order without a typed price (A:2822); duplicate protection of sales order, delivery and PM order creates (A:158, 161, 162); unconfirmed PM order and DMS saves (A:90, 186); drawing check-in and document status (A:1094).
-  - **READ-ONLY or browser checks:** invoice release and cancel outside the user's sales organisation (A:2832); quarantine label filter by warehouse and plant (A:1967); invoice, return and customer default filters, also with a restricted user (A:618, 733, 1102); ended session, update page and shutdown hook (A:539); own drawing approve or reject (A:153); PM sign-in as a display-only user (A:3495); label for a receipt with several deliveries (A:2759).
-  - **Code findings (`2026-12-25`):** closed locally (uncommitted): `CustomerReturnWriter.js` no longer posts manual `PriceCondSet` / hardcoded `ZPR1`; pushed to `origin/stable`: `SalesOrderDeliveryActions.js` (`3166647d`) and `MaintenanceNotificationAdapter.js` (`ca3b1d00`).
-  - **Code findings, not re-checked (`2026-12-25`):** (1) unreachable SAP host at sign-in verified already handled in `AuthAdapter.js:199-214` (HTTP 503); (2) list totals can include rows outside user limits (A:1812); (3) lock monitor empty error log fixed (`02f3bf0f`); (4) `S4HttpClient` process-wide concurrency limiter added locally (uncommitted, `S4_HTTP_MAX_CONCURRENT`, default 20); effect of 30 s timeout on slow reads still unmeasured.
-  - **Server and production:** `sudo loginctl enable-linger cis` (A:1535); rollback never rehearsed (A:2015); `docker compose stop` during an SAP call (A:2518); `ATINN` numbers if production uses another client (A:104); 10 red SAP round-trip routes, finding H-E (A:1209).
-  - **Small:** browser check of the returns "Other reasons" tab (A:25); PM texts not in i18n and the direct sales inquiry create address (A:2162, 2199); PO display transaction for reconciliation (A:1192); large files, M-F (A:1154); `pg@9` untested (A:1477); decision 4 of the F4/F8 note (A:345); one Codex reply check after 2027-01-11 (A:1223).
-  - **A:** means the line number in `git show a6f7e8c6:docs/archive/WORKSTATUS-archive-2026-12-19.md`.
-- **Go "per run" in test comments (`2026-12-25 12:35 IST`):** fixed locally (uncommitted) in `test/e2e/support/roundTrip.js:10`, `test/e2e/support/liveWriteGate.js:9`, and `test/e2e/live/testData.example.json:2` to say "per call".
+Checked and shortened on 2026-12-29 11:53 IST. A closed point and its proof are in the Changes Log entry of that time. The old text, with the details behind each number below: `git show a1e1a1a4:WORKSTATUS.md`, section Next Steps. "A:" means a line in `git show a6f7e8c6:docs/archive/WORKSTATUS-archive-2026-12-19.md`.
 
-- **List filters (`2026-12-22`):** done, see the Changes Log. Next: commit in `stable`, pull request into `development`, then `main`; after the deployment open the invoice, return and orders due lists, one maintenance order and one handling unit.
-- **Sort order of customer returns (`2026-12-22`):** done in our server on all returns. When there are thousands of returns, check in the service metadata whether SAP can sort `CustomerReturnDate` and send the sort order to SAP.
-- **CSRF token for the OData models (`2026-12-22`):** commit in `stable`, pull request into `development`, then `main`; after the deployment open one list on the server and check that its first `$batch` answers 200.
-- **CI run time (`2026-12-22`):** pull request from `stable` into `development`, then `main`. Shard 5 was the slowest Jest shard in three of the four runs; look at it first if runs must become shorter.
+**1. Ready, needs only the owner's approval**
 
-- **Dependabot `tar` alerts (`2026-12-22`):** dismissed; GitHub does not remind any more. When `pacote` and `@sap/cds-dk` use `tar` 8, update them.
+- Pull request from `stable` into `development`, then `main`: field lengths (`6e7c7f64`). After the deployment check them on the server (display only).
 
-- **Repository public or private (`2026-12-22`):** when it becomes private, a push to `main` does not deploy any more; the owner then deploys by hand, without a second approval.
-- **`SAP_ALL` (`2026-12-22`):** the owner sends `docs/deployment/sap-connection-user-role.md` to SAP Basis.
+**2. Owner decides**
 
-- **Code scanning (`2026-12-22`):** done, alerts closed. Open by the owner's choice: the CAP function `runIntegrationDiagnostics` (`srv/admin/service.cds`) has no request limit.
+- Make the public GitHub repository private: 177 SAP user IDs, names and an email address stay in the Git history. After that a push to `main` no longer deploys; the owner deploys by hand.
+- Hide the SAP sample plants 0001 and 0003 in the value helps, or not (BC-24).
+- Content Security Policy: the server only reports violations. Set `CSP_ENFORCE=true` when the log shows none over some days (`docs/deployment/docker.md`).
+- `IDEMPOTENCY_KEY_MODE`: the server only warns when a write has no request key. Switch to `enforce` or not (ADR-0008).
+- Customer returns: stays a return without a reference document allowed (it has no price), and must freight be copied?
+- Customer terms on sales orders: may they come from another sales area when the chosen one has none?
+- A user with the limit `*` keeps every plant after one plant is revoked (`scopeResolver.js`): is that right?
+- Drawing attachment to the SAP order fails with `SO 444`: keep or drop (A:211).
+- Unused database content: 12 rows for the deleted `AIService`, the word AI in the description of the role Viewer, three empty AI tables, the empty table of `DeliveryWithoutRefTypes`. Recommendation: leave the tables.
+- Rest of the older plan: warehouse clerk evidence, a label-printing role and `Z_F0869A` (A:3277); Stage 4, goods issue and reversals (A:2823, 2854, 2888); LE-WM licence (A:2871); SAP NW RFC SDK licence (A:2260); quarantine label PDF from SAP (A:2745, 2763); own secret for the session key; an SAP test user for browser tests; checks for text-only project rules (entry of 2026-12-25 11:43).
+- Set aside by the owner on 2026-12-15, do not ask again: deletion flag on order `4000056427` and a technical completion of `4000056428`. By the owner's choice `runIntegrationDiagnostics` has no request limit.
 
-- **Security policy (`2026-12-22`):** done. The owner may add a reply time.
-- **PRs 58, 59, 68, 69 and 70 are in `main`, not deployed:** do not deploy PR 70 before `stable` is merged behind it: most users may not read `KNVV` and `LFM1`, so its forms open without sales area and currency for them (fixed in `stable`). Run `/opt/sap/backup.sh` first. The deployment of PR 57 waits in front of it. **Update 2026-12-25:** closed. All five are contained in `1468b68b`, deployed on 2026-12-22.
-- **Customer returns:** `customerSalesArea.js` still reads table `KNVV`, which most sales users may not read; same change there?
-- **Maintenance order cost center for a company `2000` plant:** a real save is not verified (live write, needs the user's go per call).
-- **Return and delivery forms:** a real return and a real delivery without reference on the server are not verified (live write, needs the user's go per call).
-- **Failed reads and local day (`2026-12-21 13:20 IST`):** deployed with PR #55. Owner decides whether customer terms may come from another sales area when the chosen one has none.
-- **Session loss on deploy (`2026-12-21 10:43 IST`):** PR #44, #45 and #46 are merged and deployed (2026-12-21 11:39 IST). Before the next deployment, run `/opt/sap/backup.sh`: the deploy script does not run it, and whether it ran before run `50731455361` is NOT VERIFIED. Then verify a real browser session, SAP step-up, and OData V4 behavior after a restart. Phase 2 remains a separate choice; Phase 1 intentionally prompts once after backend restart.
+**3. SAP Basis, ABAP or IT**
 
-- **CI speed-up (`2026-12-18 12:23 IST`, updated 12:35):** GitHub run confirmed green (see Changes Log). `Build, Test & Validate` (213 s) is now the slowest job. Update PR #32 from `development` (ruleset requires up-to-date branches). Phase 4 (`coverageProvider: 'v8'`) was measured and rejected (12:38 entry). Phase 5 (Jest sharding) built 12:44 IST; next: commit, push and read the PR run's job times, and confirm the merge job reports as `Build, Test & Validate`.
-- **M2 next (`2026-12-18 11:30 IST`):** Wire flow-specific READ-ONLY SAP verifiers and leader-leased scheduling into `srv/common/transactionReconciler.js`, and switch `IDEMPOTENCY_KEY_MODE=enforce` (`400`) after one warn-only release confirms no client sends requests without `Idempotency-Key`. **Update 2026-12-25:** the reconciler job was removed on 2026-12-18, so its verifiers and scheduling are no longer planned (see ADR-0008 above). Open: the switch to `enforce`.
-- **EGM N2 (`2026-12-18 11:25 IST`):** Hand off to SAP Basis to grant `S_TABU_NAM` (`ACTVT=03`) on `MSEG`, `MKPF`, `MATDOC`, `LTAP`, `LTAK`, `MAKT`, `LFA1`, `MCH1`, `QALS`, `INOB`, `AUSP`, `AFPO` (or `S_TABU_DIS` classes `MA`, `LA`, `FA`, `QA`, `CA`, `&NC&`) to the warehouse label roles (`ZWM_WM_ALL`, `Z_WM_STOCK_ENGG`, etc.), then re-verify `N2`.
-- **EGM H5 / N5 (`2026-12-18 11:15 IST`):** Policy, `healthcheck.sh` >26h alert, and the PostgreSQL 18 restore drill (`369` `userrole` rows + config archive) are all verified. Remaining to close `H5` + `N5`: confirm with IT that `/opt/sap/backups/*.age` is copied off-server daily, ensure `healthcheck.sh` runs in `cis`'s crontab with `MAILTO`, and delete the old unencrypted `db-*.sqlite` / `config-*.tgz` / `env-before-*` files in `/opt/sap/backups/`.
-- **PostgreSQL (`2026-12-17`):** owner names the target (local stack or `sapserver`) ; confirm CI is green; then rehearse `docs/deployment/postgresql.md` with a production backup on a test machine.
-- **EGM H4 (`2026-12-22`):** give [docs/deployment/sap-connection-user-role.md](docs/deployment/sap-connection-user-role.md) to SAP Basis: new System user with the small role, test client first, then switch `S4_USERNAME`, then remove `SAP_ALL` from the old user. Close H4 after the read-only check named there.
-- **EGM step 2 remaining (`2026-12-15 15:25 IST`):** `H6`–`H7`, `M8`–`M9`, `N1` are closed/fixed. Remaining Step 2 items require external/owner input: `H4` (SAP Basis removes `SAP_ALL`), `H5`/`N5` (IT confirms off-server backup copy, owner, recovery target, failure alert, restore drill; `age` + `backup-recipients.txt` now set up on `sapserver`), `N4` (`sapserver` updated to `62121d15` on `2026-12-17`, tracker row still open). Next repo-only step in `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md` is Step 3 (`H8`, `M4`–`M6`, `M12`) or Step 4 (`M1`–`M3`, `M7`, `M10`, `M11`, `L1`–`L6`). **Update 2026-12-25:** `H8` is closed (2026-12-18).
-- **EGM H6 (`2026-12-15 15:20 IST`):** confirm the CI result of `fd2483a0`; SAP Basis maintains the org levels of `ZPP_PMREQ` and `Z_WM_STOCK_ENGG` before the server update.
-- **EGM step 2 (`2026-12-15 15:15 IST`):** SAP Basis: remove `SAP_ALL` from the connection user. IT: off-server copy of the backups.
-- **EGM step 1 (`2026-12-15 15:09 IST`):** confirm the CI result of `b4d0c87d`; then step 2 of `egm-reviews/EGM_OPEN_FINDINGS_2026-12-15.md`. Four-eyes rule for drawings: removed in `bb363c77` (owner decision 2026-12-15).
-- **EGM findings (`2026-12-15 14:55 IST`):** step 1 of the file's order of work (T1 CI tests, H1-H3 duplicate protection); waits for the owner's approval.
-- **CI speed test (`2026-12-15 12:31 IST`):** commit and push the test change; confirm with more than one CI run. If about 645 ms comes back, the cause is something else; do not raise the limit.
-- **SAPSERVER (`2026-12-15 12:19 IST`):** green CI on the commit to deploy; set up `age` and `backup-recipients.txt`; then the checklist, with the owner's go for each server step. If the timing test fails again, find the cause; do not raise the limit.
-- **Plant check (`2026-12-15 12:11 IST`):** watch CI after the push; try it once with a plant-restricted user.
-- **EGM leftovers (`2026-12-15 12:12 IST`):** only the read-only check of SAPSERVER for the old Goods Receipt table is left, at the next deployment. LTAP lookup without year stays as in the SAP report (user decision).
-- **Create Order form (`2026-12-15 11:50 IST`):** confirm that Create turns off with the next real order.
-- **User sync names (`2026-12-15 11:33 IST`):** confirm no `USER_ADDR` warning after the next sign-in.
-- **Set aside by the user (2026-12-15), do not ask again:** the deletion flag on duplicate order `4000056427` (unflagged when last read, 11:36 IST) and a TECO of `4000056428` as live proof. TECO with the linked notification therefore stays unproven in SAP until a real order is completed in the app.
-- **Maintenance orders (`2026-12-15 11:17 IST`):** sign in on port 5100 and check the order, inquiry and label screens; then push `bf2bbe62`.
-- **CI coverage (`2026-12-15 10:55 IST`), replaces the earlier "CI red" list:** add tests, do not lower the limits. Largest gaps: `MaintenanceOrderAdapter.js` (33 of 90 functions, 396 of 708 branches untested), `srv/pm/maintenance-order/service.js` (27 of 33 functions untested).
-- **CI red (`2026-12-15 10:48 IST`):** (1) done, 189 PM texts moved to i18n; (2) owner confirms the 21 `MaintenanceOrderService` members for `MaintenanceUser` (`roleDefinitions`); (3) owner approves the changes to `sapRoleMapper.js` since its frozen digest; (4) check and register `BINARY_RELATION_CREATE_COMMIT`, `CVAPI_DOC_CHECKIN`, `SO_DOCUMENT_INSERT_API1`, `SO_FOLDER_ROOT_ID_GET` and `MARA`. **Update 2026-12-25:** (2) to (4) are closed: approved and registered on 2026-12-15.
-- **Create Sales Inquiry hidden (`2026-12-15 10:41 IST`):** sign in on port 5100 and confirm the three controls are gone. To bring it back after the SAP extension and one proven create (written go): remove the three `visible="false"` and their test.
-- **Sales inquiry (`2026-12-15 10:36 IST`):** open Create Sales Inquiry on port 5100 and check the empty type and the notice. Separate question: ZLIS creation was also refused as incomplete, so no inquiry type is proven to work from the app.
-- **Quarantine label (`2026-12-15 10:29 IST`):** sign in on port 5100 and open one document with 4x6 Labels (READ-ONLY). Batch data to check in SAP: 17 batches with a retest date after expiry (e.g. IN25000029), TS1C260006 (expiry only in classification), BFAL260002 (expiry only in the batch master, no date on the label).
-- **SAP RFC pool connection leak (`2026-12-15 10:17 IST`):** Rebuild and recreate the local `saps4hana-backend` (signs users out), sign in once, and check that open RFC connections stay flat over several SAP syncs. Keep the pool off on the server until then. Separate findings, not fixed: the `USER_ADDR` read fails at every sync (`ORDER BY PRIMARY KEY` rejected by SAP); four suites fail on the base commit too. **Update 2026-12-25:** the `USER_ADDR` read was fixed on 2026-12-15 11:31 IST. The pool check stays open.
-- **Slow login in local Docker (`2026-12-15 10:00 IST`):** User signs in once on `http://localhost:5100` and confirms the time. Check a login after a long idle period (hours) before enabling the pool on the server. Optional, not approved: run the `USOBHASH` batches in `SapAuthorizationReader.js:435` in parallel with a limit.
-- **Docker Select Material 503 (`2026-12-12 15:35 IST`) — PARTIAL:** Runtime root cause is fixed and the standard Docker Compose backend is healthy with x64 `node-rfc`. User should sign in again after the container restart, then retry Select Material at the intended material value help. Confirm the result is no longer 503 and materials load. Browser `unload` policy warning is unrelated. Actual SAP material response remains unverified because the old in-memory SAP session was lost when the backend restarted; no SAP write occurred.
-- **Steps older than 2026-12-12 (`2026-12-26`):** 85 lines are removed from this list: they were about SAP BTP, about branches that are merged, or replaced by later entries. Full text: `git show a6f7e8c6:WORKSTATUS.md`, lines 193 to 277. Not one of the points below was checked again; these are the ones that may still be open:
-  - **Owner decisions:** E2E sign-in with a dedicated SAP test user (the mocked users have no SAP session, so the live browser suites get 401); whether the session encryption key gets its own secret instead of `LOCAL_AUTH_SECRET`.
-  - **SAP Basis:** a technical user of its own for the SM20/SM21 log reads; correct the function-group names in the role of the connection user (see `docs/deployment/rfc-production-readiness.md`); display rights on `TQ80`, `TQ80_T`, `T356`, `T356_T` for maintenance users.
-  - **Transports:** do not process TRs `0001000757`, `0001000760` and `0001000823` without a fresh READ-ONLY check.
-  - **Server, READ-ONLY:** `CAP_SCOPE_ROW_MODE` is not set to `shadow`; the CSP is enforced, not only reported; whether an old Goods Receipt table exists (`\dt *goodsreceipt*`). Keep the table: dropping it needs a written approval.
-  - **Roles, BLOCKED:** the comparison of the real user assignments with SAP and a full READ-ONLY sync with review of the `SCOPE_UNRESOLVED` warnings.
-  - **Grants:** on each database a SecurityAdmin checks that `MaintenanceUser` has `MaintenanceOrderService`.
+- `SAP_ALL` (H4, High): a new connection user with the small role, `docs/deployment/sap-connection-user-role.md`. Also the 6 technical users and 7 locked personal users that hold it.
+- Off-server copy of `/opt/sap/backups/*.age` every day (H5, N5): IT confirms.
+- `S_SERVICE` entries for the PFCG roles of users who should keep the apps: 35 role grants were removed on 2026-12-09.
+- Read rights: label tables for the warehouse roles (N2); `TQ80`, `TQ80_T`, `T356`, `T356_T` for maintenance users; `VBRK`, `VBRP`, `PRCD_ELEMENTS`, `KNVV` for users who create returns; org levels of `ZPP_PMREQ` and `Z_WM_STOCK_ENGG` (H6).
+- MIB label: install `Z_MM_MIB_LABEL_PDF` (BC-12). Incoterms on sales orders: system alias for `ZAPI_SALES_ORDER_SRV_0001`.
+- Role of the connection user: correct the function group names (`docs/deployment/rfc-production-readiness.md`); a user of its own for the SM20/SM21 reads. Do not process transports `0001000757`, `0001000760` and `0001000823` without a new READ-ONLY check.
+- Network team: packet loss between sapserver and the SAP host on 2026-12-26, 17:21 to 17:22.
+
+**4. Saving in SAP: WRITE, each needs a written "go" that names system and data**
+
+- One create per flow with read-back: purchase order, sales order (also without a typed price, A:2822), delivery with and without reference, customer return, maintenance order, notification. Watch there that Create turns off, and the duplicate protection (A:158, 161, 162).
+- Customer return through the BAPI route first in development; after that proof remove the old route and `CUSTOMER_RETURN_ROUTE` (R1-1).
+- Maintenance order actions: release, schedule, complete, cost center (also a company `2000` plant), operation, component, drawing with check-in and document status (A:1094), and what the app does when SAP does not confirm a save (A:90, 186). Handling units: pack and unpack.
+- The stored revoke reason of the 35 role grants is wrong; correcting it is a database write.
+
+**5. Checks without writing**
+
+- Sign in with a user who has fewer rights: what they see, plant limits and pattern limits, list totals (A:1812), invoice release outside the own sales organisation (A:2832), the priority list for a maintenance user, `roleRights` (NC-2).
+- With such a user also: list filters and customer defaults (A:618, 733, 1102), quarantine label filter (A:1967), notifications as a display-only user (A:3495). The comparison of all role assignments with SAP is BLOCKED.
+- Ended session, update page and shutdown (A:539); browser checks of audit fixes 5, 6, 7 and 9; login page, printing, downloads and phones (NC-3); the screens at 1,024 pixels by eye (NC-5); the dry-run E2E scripts with an SAP sign-in.
+- Own drawing approve or reject (A:153); a label for a receipt with several deliveries (A:2759); quarantine label with 17 batches whose retest date is after expiry; a second user keeps working after another signs out; one check with a real screen reader.
+- Server: rehearse a rollback (A:2015); `docker compose stop` during an SAP call (A:2518). Before the RFC pool is ever turned on: check it for connection leaks and after a long idle time.
+
+**6. Code, Low**
+
+- Maintenance order actions have no browser test with simulated answers.
+- Control keys, units and item categories are fixed in `MaintenanceOrderDetail.controller.js:41-57`, not read from SAP.
+- Small, not checked again: large files (A:1154); PM texts not in i18n and the inquiry create address (A:2162, 2199); display transaction for reconciliation (A:1192); decision 4 of the F4/F8 note (A:345); one Codex reply check after 2027-01-11 (A:1223); `ATINN` numbers if production uses another client (A:104); 10 red SAP round-trip routes, H-E (A:1209); parallel `USOBHASH` reads; effect of the 30 s timeout on slow reads; emphasis of Create on the purchase order list.
+- When there are thousands of returns: let SAP sort them. When `pacote` and `@sap/cds-dk` use `tar` 8: update them.
+- Mac only: the local `backend` container still runs code from before the AI removal (rebuild it); the image `saps4hana-mm-agent` is unused; the owner removes the AI keys from the local settings files and revokes them at the providers.
 
 ## Changes Log
+
+### 2026-12-29 11:53 IST — Next Steps checked point by point and shortened — PASS (documentation; committed on `stable`)
+
+- **REQUEST:** the owner asked to go through the old open points and close those already done.
+- **METHOD (READ-ONLY):** code and Git on this Mac; on the server the switches, crontab, backup names, table sizes and counts, in a read-only database session; user list and returns in the owner's Chrome. No user name was printed, nothing was changed.
+- **CLOSED, with proof:**
+  - "Commit", "push", "pull request" and "deploy" lines from 2026-12-15 to 2026-12-29: the ten commits named in them are in `main`, and `6ca03f27` runs on the server.
+  - All "deploy and try" lines of the browser check: tried on the server in the six checks of 2026-12-28 and 2026-12-29.
+  - Lock guard: the user list marks the connection user, the own user and 10 system or service users as protected.
+  - Apostrophe in code fields: every place that builds an address with a typed text now doubles it.
+  - `SelectDialog`, the limiter `S4_HTTP_MAX_CONCURRENT`, "per call" in the test comments and the return without a typed price are in the code.
+  - Returns tab "Other reasons": 87 returns, no error.
+  - Server: `ROLE_MAP_PATH`, `CAP_SCOPE_ROW_MODE` and `S4_RFC_POOL_ENABLED` are not set; lingering is on; backup and health check run from the crontab with an alert; no unencrypted old backup is left; no Goods Receipt table exists; no approval request is open.
+  - Write attempts: 5 rows, 2 confirmed and 3 rejected, none unclear.
+  - `MaintenanceUser` has `MaintenanceOrderService`. The last 3 days show 2,142 good and 6 failed role syncs, without a warning about unresolved limits or `USER_ADDR`.
+  - CI coverage and CI time: limits are met, the run on `main` took 221 s. `pg` 9 is not used.
+  - Lines replaced by later ones: EGM steps 1 and 2, H8, M2, PRs 58 to 70, session loss Phase 1, PostgreSQL, port 5100 checks, Select Material 503, slow local login.
+- **CORRECTION:** three points were listed as text only and are real settings on the server: the Content Security Policy only reports, a missing request key only warns, and the 12 `AIService` rows are still there. They are in the new list.
+- **KEPT, NOT CHECKED AGAIN:** the small points in group 6 and the points with an "A:" number in groups 2, 4 and 5. Nothing was dropped without a proof or a later line that replaces it.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT: the document, hygiene and coverage-matrix unit suites. **VALIDATION:** document, hygiene, coverage-matrix, deploy scope and secret scan suites 136 of 136; secret scan and `git diff --check` clean.
+- **NOT VERIFIED:** the points in groups 3 to 5 of the new list. **ASSUMPTIONS:** none. **ROLLBACK:** revert. **NEXT:** group 1 of the new list.
+
+### 2026-12-29 11:47 IST — Server check of release `6ca03f27` — PASS (display only)
+
+- **DEPLOYED:** pull requests #142, #143 and #144 merged; deploy job finished 2026-12-29 11:44 IST. The three containers run, the app is healthy, backups of 11:42 exist, no error in the log after the start.
+- **CHECKED (READ-ONLY, the owner's Chrome and sign-in; nothing saved, the saved theme not changed):** logo in all four themes; contrast of texts on 18 screens in `sap_horizon_dark`; unknown and real inquiry. All work.
+- **CI:** the run on `main` with the split browser tests is green and took 221 s including the deployment; the run before the split took 605 s.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT: the document, hygiene and coverage-matrix unit suites (documents only).
+- **NOT VERIFIED:** orders due for delivery with rows in the dark theme; saving on any screen; users with fewer rights. **ASSUMPTIONS:** none. **NEXT:** pull request with `6e7c7f64` (owner's approval).
+
+### 2026-12-29 11:36 IST — Create forms: plain text fields stop at the length SAP takes — PARTIAL (committed on `stable`, not deployed)
+
+- **FOUND:** after the server check of `44d3c001` the length limits of all create forms were compared. 14 fields took any number of characters: five on the return form, seven in the dialog "delivery without reference", and the item text of purchase order and sales order (the latter is hidden).
+- **CORRECTION to the log of that check:** the field Sales Organization on the sales order form already stops at four characters. The three 502 lines arose because the test script set the value past that limit; a user cannot type it.
+- **CHANGE:** `maxLength` on the 14 fields. Lengths: the same fields on the sales order form, `srv/sd/customer-return/service.cds` and the SAP metadata in `srv/external/` (item text and material 40, customer reference 35).
+- **NOT LIMITED ON PURPOSE:** fields with suggestions, because they also take a name to search for; number fields; the inquiry item text, because SAP metadata says 10 there and 40 for orders.
+- **TEST DECISION:** TEST ADDED (`uiConsistency.test.js`: every plain text field of a create form has a limit).
+- **VALIDATION:** the new test names exactly the 14 fields on the old pages and passes on the new. `npm run test:coverage` exit 0: 463 suites, 5,889 tests passed, 13 skipped (lines 98.63 %). Browser suite "Negative UI": 31 of 31. ESLint, UI5 lint, secret scan and `git diff --check` clean. Unit-only coverage was not measured again: no JavaScript of the app or the server changed.
+- **NOT VERIFIED:** on the server; what SAP did with a longer text before (refused or cut). **ASSUMPTIONS:** none. **ROLLBACK:** revert. **NEXT:** pull request into `development` (owner's approval).
 
 ### 2026-12-29 11:34 IST — CI split of the browser tests measured on GitHub — PASS (one run)
 
