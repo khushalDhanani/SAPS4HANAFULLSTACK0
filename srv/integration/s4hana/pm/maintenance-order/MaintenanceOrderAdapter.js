@@ -51,6 +51,9 @@ const PURCHASING_LISTS = new Map([
     ['purchasingOrganization', ['C_PurchasingOrgValueHelp', { PurchasingOrganization: 4, PurchasingOrganizationName: 20 }]],
     ['costElement', ['I_GLAccountStdVH', { GLAccount: 10, GLAccount_Text: 20 }]]
 ]);
+// The supplier list of the purchase order screens. SAP keeps a supplier once per company code.
+const SUPPLIER_VH = '/sap/opu/odata/sap/MM_PUR_PO_MAINT_V2_SRV/C_MM_SupplierValueHelp';
+const SUPPLIER_FIELDS = Object.freeze({ Supplier: 10, SupplierName: 80, CityName: 40 });
 
 /**
  * Purchasing fields of BAPI_ALM_ORDER_OPERATION for an external operation. Without them SAP refuses it
@@ -813,6 +816,7 @@ class MaintenanceOrderAdapter {
      * @param {string} field - key of PURCHASING_LISTS
      */
     async searchPurchasing(field, query = '') {
+        if (field === 'supplier') return this._searchSuppliers(query);
         const list = PURCHASING_LISTS.get(field);
         if (!list) throw Object.assign(new Error('Unknown purchasing list.'), { status: 400, $sanitize: false });
         const [set, lengths] = list;
@@ -824,6 +828,19 @@ class MaintenanceOrderAdapter {
         const shown = (value) => (field === 'costElement' ? _stripNumericZeros(value) : String(value || '').trim());
         const byCode = new Map((res?.data?.d?.results || []).map((r) => [shown(r[code]), String(r[name] || '').trim()]));
         return [...byCode].filter(([c]) => c).map(([c, n]) => ({ code: c, name: n }));
+    }
+
+    /** Suppliers whose number, name or city contains the text, with the city beside the name to tell equal names apart. */
+    async _searchSuppliers(query) {
+        const q = String(query || '').trim();
+        // SAP may tell capital from small letters in names, so the usual ways of writing the text are all asked for.
+        const lower = q.toLowerCase();
+        const terms = [...new Set([q, q.toUpperCase(), lower.replace(/(^|\s)\S/g, (c) => c.toUpperCase())])];
+        const filter = q ? `&$filter=${encodeURIComponent(terms.map((t) => searchFilter(t, SUPPLIER_FIELDS)).join(' or '))}` : '';
+        const res = await this.client.get(`${SUPPLIER_VH}?$select=${Object.keys(SUPPLIER_FIELDS).join(',')}&$top=100${filter}&$format=json`);
+        const text = (value) => String(value || '').trim();
+        const byCode = new Map((res?.data?.d?.results || []).map((r) => [_stripNumericZeros(r.Supplier), [text(r.SupplierName), text(r.CityName)].filter(Boolean).join(', ')]));
+        return [...byCode].filter(([code]) => code).map(([code, name]) => ({ code, name: name.slice(0, 100) }));
     }
 
     /**

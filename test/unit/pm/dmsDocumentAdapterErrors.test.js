@@ -92,7 +92,7 @@ describe('DmsDocumentAdapter — error paths', () => {
             const f = fakeRfc(answers);
             const err = await new DmsDocumentAdapter({ rfc: f.rfc }).checkInOriginalFile({ documentType: 'zpm', documentNumber: '7', fileName: 'a.pdf', contentBase64: CONTENT }).catch((e) => e);
             expect(err).toMatchObject({ status: 504, code: 'SAP_WRITE_NOT_CONFIRMED', $sanitize: false, documentNumber: '7' });
-            expect(err.message).toBe("SAP accepted the file for document ZPM 7, but the commit is NOT confirmed. Check the document's originals in SAP (CV03N) before uploading the drawing again.");
+            expect(err.message).toBe("SAP accepted the file for document ZPM 7, but the commit is NOT confirmed. Check the document's originals in SAP (CV03N) before uploading the document again.");
             expect(err.cause.message).toBe(cause);
             expect(f.names()).toEqual(['CVAPI_DOC_CHECKIN', 'BAPI_TRANSACTION_COMMIT']);
         });

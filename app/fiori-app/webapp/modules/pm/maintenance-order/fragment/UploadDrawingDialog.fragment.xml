@@ -24,6 +24,7 @@
 
                     <Label text="{i18n>maintOrderUiEquipment}" />
                     <Input id="pmDrawingEquipment" value="{pmOrderDetail>/drawingForm/equipment}" placeholder="{i18n>maintOrderUiOptionalEquipmentID}" maxLength="18" />
+                    <CheckBox id="pmDocumentLinkEquipment" text="{i18n>maintOrderDocumentLinkEquipment}" selected="{pmOrderDetail>/drawingForm/linkEquipment}" enabled="{= !!${pmOrderDetail>/drawingForm/equipment} }" />
 
                     <Label text="{i18n>maintOrderUiEquipmentTagNumber}" required="true" />
                     <Input value="{pmOrderDetail>/drawingForm/tagNumber}" placeholder="{i18n>maintOrderUiEGTAGPUMP101}" maxLength="40" />
@@ -35,7 +36,26 @@
                     <Input value="{pmOrderDetail>/drawingForm/revision}" placeholder="{i18n>maintOrderUiEGAOr01}" maxLength="10" />
 
                     <Label text="{i18n>maintOrderUiSupplier}" required="true" />
-                    <Input value="{pmOrderDetail>/drawingForm/supplier}" placeholder="{i18n>maintOrderUiSupplierNameOrCode}" maxLength="80" />
+                    <Input
+                        id="pmDocumentSupplier"
+                        value="{pmOrderDetail>/drawingForm/supplier}"
+                        description="{pmOrderDetail>/drawingSupplierName}"
+                        fieldWidth="40%"
+                        placeholder="{i18n>maintOrderUiSupplierNameOrCode}"
+                        maxLength="80"
+                        showValueHelp="true"
+                        valueHelpRequest=".onValueHelpDocumentSupplier"
+                        showSuggestion="true"
+                        filterSuggests="false"
+                        startSuggestion="2"
+                        suggest=".onSuggestDocumentSupplier"
+                        liveChange=".onLiveChangeDocumentSupplier"
+                        suggestionItemSelected=".onSelectDocumentSupplier"
+                        suggestionItems="{pmOrderDetail>/drawingSupplierSuggestions}">
+                        <suggestionItems>
+                            <core:ListItem key="{pmOrderDetail>code}" text="{pmOrderDetail>code}" additionalText="{pmOrderDetail>name}" />
+                        </suggestionItems>
+                    </Input>
 
                     <Label text="{i18n>maintOrderUiDescription}" />
                     <Input value="{pmOrderDetail>/drawingForm/description}" placeholder="{i18n>maintOrderUiDrawingDescription}" maxLength="255" />

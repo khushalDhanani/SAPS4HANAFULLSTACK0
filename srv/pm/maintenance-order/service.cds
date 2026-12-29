@@ -318,7 +318,7 @@ service MaintenanceOrderService @(path: '/odata/v4/maintenance-order') {
     ])
     function searchWorkCenters(query: String(40), plant: String(4))                             returns array of ValueHelpOption;
 
-    // Read-only: codes and names for materialGroup, purchasingGroup, purchasingOrganization or costElement.
+    // Read-only: codes and names for materialGroup, purchasingGroup, purchasingOrganization, costElement or supplier.
     @(requires: [
         'Viewer',
         'Admin',
@@ -452,6 +452,7 @@ service MaintenanceOrderService @(path: '/odata/v4/maintenance-order') {
     type UploadDrawingInput {
         maintenanceOrder : String(12);
         equipment        : String(18);
+        linkEquipment    : Boolean; // true = link the equipment too, so its other orders show the document
         tagNumber        : String(40);
         documentNumber   : String(40);
         revision         : String(10);
