@@ -355,7 +355,7 @@
                     type="Emphasized"
                     icon="sap-icon://accept"
                     press=".onSubmit"
-                    enabled="{= !${pmCreateNotifView>/busy} &amp;&amp; ${pmCreateNotifView>/canCreate} &amp;&amp; !${pmCreateNotifView>/typesBlocked} }"
+                    enabled="{= !${pmCreateNotifView>/busy} &amp;&amp; !${pmCreateNotifView>/submitBlocked} &amp;&amp; ${pmCreateNotifView>/canCreate} &amp;&amp; !${pmCreateNotifView>/typesBlocked} }"
                     tooltip="{= ${pmCreateNotifView>/canCreate} ? '' : ${i18n>createMaintNotifNoPermission} }">
                     <layoutData><OverflowToolbarLayoutData priority="NeverOverflow" /></layoutData>
                 </Button>

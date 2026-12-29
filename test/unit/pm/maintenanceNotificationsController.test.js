@@ -49,7 +49,7 @@ describe('MaintenanceNotifications controller unit tests', () => {
         mockODataClient = { get: jest.fn(), post: jest.fn() };
         mockAuthService = { canCreateMaintenanceNotification: jest.fn(() => true), getModel: jest.fn(() => null) };
         mockMessageToast = { show: jest.fn() };
-        mockMessageBox = { confirm: jest.fn(), Action: { OK: 'OK' } };
+        mockMessageBox = { confirm: jest.fn(), error: jest.fn(), Action: { OK: 'OK' } };
         mockFragment = { load: jest.fn(() => Promise.resolve({ open: jest.fn(), close: jest.fn(), destroy: jest.fn() })) };
         mockDateFormat = { getDateInstance: jest.fn(() => ({ format: () => '25-12-2026' })) };
 
@@ -176,6 +176,27 @@ describe('MaintenanceNotifications controller unit tests', () => {
 
         expect(model.getProperty('/selectedNotification')).toEqual(row);
         expect(mockFragment.load).toHaveBeenCalled();
+    });
+
+    test.each([
+        ['NOT confirmed', { status: 504, code: 'SAP_WRITE_NOT_CONFIRMED' }, true],
+        ['connection lost', {}, true],
+        ['refused by SAP', { status: 400 }, false]
+    ])('set in process and complete, %s: message box and fresh list only when unclear', async (_name, more, unclear) => {
+        const { controller, model } = createController();
+        controller._loadData = jest.fn();
+        mockMessageBox.confirm.mockImplementation((_text, options) => options.onClose('OK'));
+        mockODataClient.post.mockRejectedValue(Object.assign(new Error('E2E reason'), more));
+        model.setProperty('/selectedNotification', { notificationNumber: '10000001' });
+        for (const press of ['onSetInProcessFromDetail', 'onCompleteFromDetail']) {
+            controller._loadData.mockClear();
+            mockMessageBox.error.mockClear();
+            controller[press]();
+            await new Promise((resolve) => setImmediate(resolve));
+            expect(mockMessageBox.error.mock.calls).toEqual(unclear ? [['E2E reason']] : []);
+            expect(controller._loadData).toHaveBeenCalledTimes(unclear ? 1 : 0);
+        }
+        expect(model.getProperty('/errorMessage')).toBe(unclear ? '' : 'E2E reason');
     });
 
     test('formats priority, status, and date consistently with orders', () => {

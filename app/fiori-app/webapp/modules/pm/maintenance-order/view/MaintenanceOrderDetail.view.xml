@@ -218,7 +218,7 @@
                                             id="pmAddOperationBtn"
                                             text="{i18n>maintOrderUiAddOperation}"
                                             icon="sap-icon://add"
-                                            visible="{= ${auth>/perm/pmCreateOrder} === true }"
+                                            visible="{= ${auth>/perm/pmCreateOrder} === true &amp;&amp; ${pmOrderDetail>/order/systemStatusText}.indexOf('TECO') === -1 &amp;&amp; ${pmOrderDetail>/order/systemStatusText}.indexOf('CLSD') === -1 }"
                                             enabled="{= !!${pmOrderDetail>/order/maintenanceOrder} }"
                                             press=".onOpenAddOperation" />
                                     </OverflowToolbar>
@@ -271,7 +271,7 @@
                                             id="pmAddComponentBtn"
                                             text="{i18n>maintOrderUiAddComponent}"
                                             icon="sap-icon://add"
-                                            visible="{= ${auth>/perm/pmCreateOrder} === true }"
+                                            visible="{= ${auth>/perm/pmCreateOrder} === true &amp;&amp; ${pmOrderDetail>/order/systemStatusText}.indexOf('TECO') === -1 &amp;&amp; ${pmOrderDetail>/order/systemStatusText}.indexOf('CLSD') === -1 }"
                                             enabled="{= !!${pmOrderDetail>/order/maintenanceOrder} }"
                                             press=".onOpenAddComponent" />
                                     </OverflowToolbar>
