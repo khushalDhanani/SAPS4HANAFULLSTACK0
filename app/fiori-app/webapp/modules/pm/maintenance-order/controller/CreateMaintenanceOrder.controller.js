@@ -4,8 +4,9 @@ sap.ui.define([
     "sap/m/MessageToast",
     "saps4hana/fiori/modules/pm/PmValueHelp",
     "saps4hana/fiori/service/ODataClient",
-    "saps4hana/fiori/service/AuthService"
-], function (BaseController, JSONModel, MessageToast, PmValueHelp, ODataClient, AuthService) {
+    "saps4hana/fiori/service/AuthService",
+    "sap/m/MessageBox"
+], function (BaseController, JSONModel, MessageToast, PmValueHelp, ODataClient, AuthService, MessageBox) {
     "use strict";
 
     var BASE_PATH = "/odata/v4/maintenance-order";
@@ -119,13 +120,15 @@ sap.ui.define([
             var oModel = this.getView().getModel("pmCreateOrderView");
             oModel.setProperty("/canCreate", this._canCreateOrder());
             // The form keeps its data between visits: after a create (done or unconfirmed), that order must not be ready to send again.
-            if (oModel.getProperty("/submitBlocked")) { this.onResetForm(); }
-            oModel.setProperty("/errorText", "");
-            oModel.setProperty("/successText", "");
             var oComp = this.getOwnerComponent();
             var oPrefillModel = oComp && oComp.getModel ? oComp.getModel("pmPrefillOrderNotif") : null;
             var oPrefill = oPrefillModel && oPrefillModel.getData ? oPrefillModel.getData() : null;
-            if (oPrefill && oPrefill.code) {
+            var bPrefill = Boolean(oPrefill && oPrefill.code);
+            // A notification taken over is a new order too: with the old key the server would refuse it as a repeat.
+            if (bPrefill || oModel.getProperty("/submitBlocked")) { this.onResetForm(); }
+            oModel.setProperty("/errorText", "");
+            oModel.setProperty("/successText", "");
+            if (bPrefill) {
                 this._applyNotificationData(oPrefill);
                 oComp.setModel(null, "pmPrefillOrderNotif");
             }
@@ -452,7 +455,11 @@ sap.ui.define([
 
         onResetForm: function () {
             var oModel = this.getView().getModel("pmCreateOrderView");
+            oModel.setProperty("/busy", false); // a request still running belongs to the old form
             oModel.setProperty("/submitBlocked", false);
+            oModel.setProperty("/selectedEquipName", "");
+            oModel.setProperty("/selectedFlName", "");
+            oModel.setProperty("/selectedWorkCenterName", "");
             oModel.setProperty("/idempotencyKey", _newIdempotencyKey("pm-ord-"));
             oModel.setProperty("/form", emptyForm());
             oModel.setProperty("/validation", emptyValidation());
@@ -517,24 +524,32 @@ sap.ui.define([
             var pCreate = sIdemKey
                 ? ODataClient.post(BASE_PATH + "/createOrder", oBody, { "Idempotency-Key": sIdemKey })
                 : ODataClient.post(BASE_PATH + "/createOrder", oBody);
+            // A slow answer must not touch the form of the next order.
+            var fnSameForm = function () { return oModel.getProperty("/idempotencyKey") === sIdemKey; };
             pCreate.then(function (oRes) {
-                oModel.setProperty("/busy", false);
                 var sOrderNo = oRes && oRes.maintenanceOrder ? oRes.maintenanceOrder : "";
                 var sMsg = sOrderNo
                     ? this.getText("maintOrderUiOrderNumberCreated", [sOrderNo], "Maintenance Order {0} created successfully.")
                     : this.getText("maintOrderUiMaintenanceOrderCreatedSuccessfully", null, "Maintenance Order created successfully.");
+                var sLinked = String((oRes && oRes.maintenanceNotification) || "");
+                var sNotLinked = sNotif && sLinked.replace(/^0+/, "") !== sNotif.replace(/^0+/, "")
+                    ? this.getText("maintOrderNotifNotLinked", [sOrderNo, sNotif],
+                        "Order " + sOrderNo + " was created, but SAP does not show notification " + sNotif + " on it. Do not create the order again.")
+                    : "";
+                MessageToast.show(sMsg);
+                if (!fnSameForm()) {
+                    if (sNotLinked) { MessageBox.warning(sNotLinked); }
+                    return;
+                }
+                oModel.setProperty("/busy", false);
                 // The order exists: a second create would duplicate it, so submit stays off until the form is reset.
                 oModel.setProperty("/submitBlocked", true);
                 oModel.setProperty("/successText", sMsg + " " + this.getText("maintOrderResetForNext", [], "Press Reset to create another order."));
-                MessageToast.show(sMsg);
-                var sLinked = String((oRes && oRes.maintenanceNotification) || "");
-                if (sNotif && sLinked.replace(/^0+/, "") !== sNotif.replace(/^0+/, "")) {
-                    oModel.setProperty("/errorText", this.getText("maintOrderNotifNotLinked", [sOrderNo, sNotif],
-                        "Order " + sOrderNo + " was created, but SAP does not show notification " + sNotif + " on it. Do not create the order again."));
-                }
+                if (sNotLinked) { oModel.setProperty("/errorText", sNotLinked); }
             }.bind(this)).catch(function (oErr) {
-                oModel.setProperty("/busy", false);
                 var sMsg = (oErr && oErr.message) ? oErr.message : this.getText("maintOrderUiFailedToCreateMaintenanceOrder", null, "Failed to create Maintenance Order.");
+                if (!fnSameForm()) { MessageBox.error(sMsg); return; }
+                oModel.setProperty("/busy", false);
                 oModel.setProperty("/errorText", this.blockSubmitIfNotConfirmed(oModel, sMsg) || sMsg);
             }.bind(this));
         }

@@ -23,6 +23,8 @@ const NOT_CONFIRMED = {
 const CREATE_NOT_CONFIRMED = {
     ...NOT_CONFIRMED, message: `SAP may have saved notification ${NUMBER}, but it is NOT confirmed. Check it in SAP before creating it again.`
 };
+// transactionAttempt.js: the key was used before, for a request that is still running or for another content.
+const IN_PROGRESS = { status: 409, code: 'REQUEST_IN_PROGRESS', message: 'This request is still being processed. Check it in SAP before trying again.' };
 const CREATED = { success: true, notificationNumber: NUMBER, notificationType: 'M1', status: 'CREATED', message: `Notification ${NUMBER} created` };
 
 /** Opens the notification from the list and presses a button of its dialog up to and including OK. */
@@ -87,6 +89,20 @@ const canSend = (s) => ui(s, 'btnMaintNotifSubmit').isEnabled();
 const values = async (s) => [await input(s, 'inpMaintNotifDesc').inputValue(), await input(s, 'inpMaintNotifEquip').inputValue()];
 const reopen = async (s) => { await openHash(s, LIST); await openHash(s, CREATE); };
 
+/** What "Create notification" on the installed equipment page hands over. */
+const takeOver = (s, data) => s.page.evaluate((d) => window.sessionStorage.setItem('pmPrefillNotifEquip', JSON.stringify(d)), data);
+/** Changes the page without waiting for open requests, as a user does while SAP is slow. */
+async function goTo(s, hash) {
+    await s.page.evaluate((h) => { window.location.hash = `#/${h}`; }, hash);
+    await ui(s, hash === CREATE ? 'btnMaintNotifSubmit' : 'pmMaintNotifsPage').waitFor({ state: 'visible', timeout: 15000 });
+}
+/** Holds the answers that wait for net.gate; the result lets them go. */
+function holdAnswers(net) {
+    let release;
+    net.gate = new Promise((resolve) => { release = resolve; });
+    return release;
+}
+
 const createCases = [
     {
         name: 'Create: one request with a key, and the page opens empty the next time',
@@ -110,7 +126,7 @@ const createCases = [
             const errs = [];
             await fillIn(s);
             await send(s);
-            await s.page.evaluate(() => window.sessionStorage.setItem('pmPrefillNotifEquip', JSON.stringify({ plant: '1130', equipment: 'E2E-NEW' })));
+            await takeOver(s, { plant: '1130', equipment: 'E2E-NEW' });
             await openHash(s, CREATE);
             same(errs, 'text and equipment', await values(s), ['', 'E2E-NEW']);
             same(errs, 'plant', await input(s, 'inpMaintNotifPlant').inputValue(), '1130');
@@ -173,10 +189,84 @@ const createCases = [
         }
     },
     {
+        name: 'Create, connection lost, then start from another equipment: empty form and a new key',
+        answers: { createNotification: 'lost' },
+        run: async (s, net) => {
+            const errs = [];
+            await fillIn(s);
+            await send(s);
+            await pressBoxButton(s, 'Close');
+            await openHash(s, LIST);
+            await takeOver(s, { plant: '1130', equipment: 'E2E-NEW' });
+            await openHash(s, CREATE);
+            same(errs, 'text and equipment', await values(s), ['', 'E2E-NEW']);
+            await input(s, 'inpMaintNotifDesc').fill('E2E second');
+            await input(s, 'inpMaintNotifReportedBy').fill('E2E');
+            await input(s, 'inpMaintNotifReportedBy').press('Tab');
+            await send(s);
+            same(errs, 'equipment sent', net.writes.map((w) => w.body.equipment), ['E2E-EQ', 'E2E-NEW']);
+            same(errs, 'different keys', new Set(net.writes.map((w) => w.body.requestKey)).size, 2);
+            return errs;
+        }
+    },
+    {
+        name: 'Create, the same key is still being processed: Create is off',
+        answers: { createNotification: IN_PROGRESS },
+        run: async (s) => {
+            const errs = [];
+            await fillIn(s);
+            await send(s);
+            await errorBox(s, errs, /still being processed/);
+            await pressBoxButton(s, 'Close');
+            if (await canSend(s)) errs.push('Create is still on');
+            return errs;
+        }
+    },
+    {
+        name: 'Create, SAP answers after the next notification was started: the new input stays',
+        answers: { createNotification: (net) => net.gate.then(() => CREATED) },
+        run: async (s, net) => {
+            const errs = [];
+            const answer = holdAnswers(net);
+            await fillIn(s);
+            await ui(s, 'btnMaintNotifSubmit').click();
+            await goTo(s, LIST);
+            await takeOver(s, { plant: '1130', equipment: 'E2E-NEW' });
+            await goTo(s, CREATE);
+            await input(s, 'inpMaintNotifDesc').fill('E2E second');
+            await input(s, 'inpMaintNotifDesc').press('Tab');
+            answer();
+            await s.page.getByText(CREATED.message).first().waitFor({ timeout: 5000 });
+            await s.settle();
+            same(errs, 'text and equipment after the late answer', await values(s), ['E2E second', 'E2E-NEW']);
+            if (!s.page.url().endsWith(CREATE)) errs.push('the late answer left the page');
+            if (!(await canSend(s))) errs.push('Create is off for the new notification');
+            return errs;
+        }
+    },
+    {
+        name: 'Reset while the plant name is still being read: the name does not come back',
+        latePlant: true,
+        run: async (s, net) => {
+            const errs = [];
+            const answer = holdAnswers(net);
+            await goTo(s, LIST);
+            await takeOver(s, { plant: '1130', equipment: 'E2E-NEW' });
+            await goTo(s, CREATE);
+            await ui(s, 'btnMaintNotifReset').click();
+            const read = s.page.waitForResponse((r) => decodeURIComponent(r.url()).includes('/searchPlants('));
+            answer();
+            await read;
+            await s.settle();
+            if (await shown(s, 'pmNotifPlantInfo')) errs.push('the name of the plant is shown again');
+            return errs;
+        }
+    },
+    {
         name: 'Reset also clears the names of plant and equipment',
         run: async (s) => {
             const errs = [];
-            await s.page.evaluate(() => window.sessionStorage.setItem('pmPrefillNotifEquip', JSON.stringify({ equipment: 'E2E-NEW', equipmentName: 'E2E motor' })));
+            await takeOver(s, { equipment: 'E2E-NEW', equipmentName: 'E2E motor' });
             await reopen(s);
             if (!/E2E motor/.test(await ui(s, 'pmNotifEquipInfo').innerText())) errs.push('the name of the equipment was not shown first');
             await click(s, 'btnMaintNotifReset');
@@ -192,7 +282,8 @@ const READS = { list: { items: [ROW], totalCount: 1 }, getValueHelps: VALUE_HELP
 
 const verifyNotificationActions = (options) => runMockedCases({
     title: 'Changes on the maintenance notification screens', service: '/odata/v4/notification/', cases: [...listCases, ...createCases],
-    read: (name) => READS[name] || { value: [] },
+    read: (name, c, net) => (name === 'searchPlants' && c.latePlant && net.gate
+        ? net.gate.then(() => ({ value: [{ code: '1130', name: 'E2E plant' }] })) : READS[name] || { value: [] }),
     open: (s, c) => openHash(s, c.hash || LIST)
 }, options);
 

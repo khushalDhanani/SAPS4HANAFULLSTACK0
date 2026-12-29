@@ -138,7 +138,8 @@ describe('MaintenanceNotificationService handlers & NotificationAudit lifecycle'
         const replay = await tx.send('createNotification', {
             requestKey: key1,
             notificationType: 'M1',
-            description: 'Pump vibration'
+            description: 'Pump vibration',
+            plant: '1120'
         });
         expect(replay).toMatchObject({
             success: true,
@@ -184,7 +185,7 @@ describe('MaintenanceNotificationService handlers & NotificationAudit lifecycle'
             requestId: keyUncertain,
             notificationType: 'M1',
             description: 'Timeout test'
-        })).rejects.toMatchObject({ code: 409 });
+        })).rejects.toMatchObject({ status: 409, code: 'SAP_WRITE_NOT_CONFIRMED' });
 
         // Second retry: SAP read-back succeeds -> reconciled CREATED
         const reconciled = await tx.send('createNotification', {
