@@ -156,6 +156,20 @@ describe('SAP-free browser E2E PR gate', () => {
         expect(SHARDS.filter((s) => s.api)).toHaveLength(1);
         expect(new Set(SHARDS.map((s) => s.name)).size).toBe(SHARDS.length);
     });
+
+    it('splits the negative UI cases into parts that together run every case once', () => {
+        const { SHARDS, negativeUiCases } = require('../../e2e/negative/verifyNegativeUi.e2e');
+        const names = (part) => negativeUiCases('', part).map((c) => c.name);
+        const parts = SHARDS.map((s) => names(s.part));
+        expect(names().length).toBeGreaterThan(30);
+        expect(parts.flat().sort()).toEqual(names().sort());
+        expect(new Set(names()).size).toBe(names().length);
+        // Dealt out evenly: no part is empty or holds most of the cases.
+        const sizes = parts.map((p) => p.length);
+        expect(Math.max(...sizes) - Math.min(...sizes)).toBeLessThanOrEqual(1);
+        expect(new Set(SHARDS.map((s) => s.name)).size).toBe(SHARDS.length);
+        expect(RUNNERS[0]).toContain('...NEGATIVE_UI_SHARDS.map(');
+    });
 });
 
 describe('E2E failure evidence', () => {

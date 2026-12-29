@@ -8,6 +8,11 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Current Status
 
+- **CI split of the browser tests measured on GitHub (`2026-12-29 11:34 IST`) — PASS (one run):** pull request run 143 s, before 243 to 298 s. This replaces "not tried on GitHub" below. Details in the Changes Log.
+- **Unknown inquiry without the label "Open", BC-36 (`2026-12-29 11:30 IST`) — PARTIAL (committed on `stable`, not deployed).** Details in the Changes Log.
+- **Release `44d3c001` runs on the server (`2026-12-29 11:29 IST`) — PASS (display only):** the menu fix and the fixes BC-32 and BC-33 work there. One small rest of BC-34 is open as BC-36 (Low). Not deployed: logo (BC-35) and the CI split. Details in the Changes Log.
+- **Browser tests in CI split into three groups (`2026-12-29 11:18 IST`) — PARTIAL (committed on `stable`, not tried on GitHub):** the suite "Negative UI paths" runs in four parallel parts in its own job. Details in the Changes Log.
+- **Logo readable in the dark themes, BC-35 (`2026-12-29 11:09 IST`) — PARTIAL (committed on `stable`, not deployed);** sorting, filter windows and user list checked on the server without a fault. Details in the Changes Log.
 - **Faults BC-32, BC-33 and BC-34 fixed (`2026-12-29 11:02 IST`) — PARTIAL (committed on `stable`, not deployed):** a document that does not exist gives one clear message; no purchase order without data is shown as approved. Details in the Changes Log.
 - **Third browser check on the server (`2026-12-29 10:54 IST`) — PARTIAL (display only, `9f5c1f68`):** lists, details and "Back" work on six more screens. Three new faults, open: BC-32 (High), BC-33 and BC-34 (Low), all for documents that do not exist. Details in `egm-reviews/BROWSER_CHECK_2026-12-28.md`.
 - **Release `9f5c1f68` runs on the server (`2026-12-29 10:48 IST`) — PASS (display only):** deployed 2026-12-29 10:45 IST; question on leaving a create screen, count tiles and subtitles checked there. Only the menu fix (`b5bfb90f`) is not deployed. Details in the Changes Log.
@@ -133,6 +138,11 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Next Steps
 
+- **CI browser tests (`2026-12-29 11:34 IST`):** job times compared; nothing left to do. This replaces the line of 11:18 below.
+- **BC-36, next step (`2026-12-29 11:30 IST`):** pull request into `development` (owner's approval), then check it on the server.
+- **Server, next step (`2026-12-29 11:29 IST`):** the check of `44d3c001` is done. The owner decides on fixing BC-36; then pull request into `development` with the logo and the CI split. This replaces the lines below on missing documents and the menu fix.
+- **CI browser tests, next step (`2026-12-29 11:18 IST`):** pull request into `development` (owner's approval), then compare the job times on GitHub.
+- **Logo, next step (`2026-12-29 11:09 IST`):** pull request into `development` (owner's approval), then check it on the server.
 - **Missing documents, next step (`2026-12-29 11:02 IST`):** pull request into `development` together with the menu fix (owner's approval), then repeat the check on the server. This replaces the next line.
 - **Browser check, next step (`2026-12-29 10:54 IST`):** the owner decides on fixing BC-32, BC-33 and BC-34.
 - **Server, next step (`2026-12-29 10:48 IST`):** the check of `9f5c1f68` is done. Open: pull request with the menu fix into `development` (owner's approval). This replaces the server line below.
@@ -243,6 +253,49 @@ Entries that are not in this file any more are in Git history (last commit with 
   - **Grants:** on each database a SecurityAdmin checks that `MaintenanceUser` has `MaintenanceOrderService`.
 
 ## Changes Log
+
+### 2026-12-29 11:34 IST — CI split of the browser tests measured on GitHub — PASS (one run)
+
+- **CHECKED (read-only):** run `52459996389` (pull request #142, `7ac1ca40`), the first with three browser groups: all jobs green, 143 s from start to end. The four pull request runs before it took 243, 245, 294 and 298 s.
+- **JOBS:** `negative-ui` 114 s, `role-matrix` 104 s, `other` 76 s. Before the split `other` took 236 to 288 s in these runs. The longest job is now a Jest shard (116 s).
+- **CHANGE:** none, this entry only. **TEST DECISION:** EXISTING TEST SUFFICIENT: the document, hygiene and coverage-matrix unit suites.
+- **NOT VERIFIED:** stability over more runs; a run on `main` with the split. **ASSUMPTIONS:** none. **NEXT:** nothing for this item.
+
+### 2026-12-29 11:30 IST — BC-36: an inquiry that does not exist no longer shows the label "Open" — PARTIAL (committed on `stable`, not deployed)
+
+- **CAUSE:** the label turned every status except B and C into "Open", also a missing one.
+- **CHANGE:** `SalesInquiryDetail.view.xml`: the label shows only when an inquiry is loaded. The other detail pages were read; none has a header status that is made up without data.
+- **TEST DECISION:** TEST UPDATED (browser case B19 also refuses "Open").
+- **VALIDATION:** B19 fails on the old page ("the page also says Open") and passes on the new. `npm run test:coverage` exit 0: 463 suites, 5,888 tests passed, 13 skipped (lines 98.63 %). Browser suite "Negative UI": 31 of 31. ESLint, UI5 lint, secret scan and `git diff --check` clean. Unit-only coverage was not measured again: no JavaScript of the app or the server changed.
+- **NOT VERIFIED:** on the server. **ASSUMPTIONS:** none. **ROLLBACK:** revert. **NEXT:** pull request into `development` (owner's approval).
+
+### 2026-12-29 11:29 IST — Server check of release `44d3c001` — PASS (display only); new finding BC-36
+
+- **DEPLOYED:** pull requests #140 and #141 merged; deploy job finished 2026-12-29 11:25 IST. The three containers run, the app is healthy, backups of 11:23 exist, no error in the log after the start.
+- **CHECKED (READ-ONLY, the owner's Chrome and sign-in; nothing saved):** unknown purchase order, maintenance order, packing instruction and inquiry; a real purchase order and a real inquiry; leave question and menu mark on the sales order form. All work.
+- **FINDING:** BC-36 (Low): an inquiry that does not exist shows the label "Open" beside the title. Not fixed.
+- **LOG:** the "not found" lines and three 502 lines come from this check: the test word in the field Sales Organization is longer than SAP allows, and the read was refused.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT: the document, hygiene and coverage-matrix unit suites (documents only): 83 of 83 pass, secret scan clean.
+- **NOT VERIFIED:** saving on any screen; users with fewer rights. **ASSUMPTIONS:** none. **NEXT:** the owner decides on BC-36.
+
+### 2026-12-29 11:18 IST — CI: "Negative UI paths" runs in four parallel parts in its own job — PARTIAL (committed on `stable`, not tried on GitHub)
+
+- **REQUEST:** the owner asked for a shorter `Browser E2E other` job and approved the plan.
+- **CAUSE (four GitHub runs of 2026-12-29, `52458196853`, `52457402655`, `52454209493`, `52453570622`):** the job took 236 to 288 s. "Negative UI paths" ran its cases one after another for 200 to 245 s; every other suite of the job ended after 49 to 66 s. On 2026-12-22 the job took 85 s; the browser check cases came after that.
+- **CHANGE:** `verifyNegativeUi.e2e.js` deals its cases out to four parts, `runAllE2E.js` registers the parts, and `ci.yml` has a third group `negative-ui`. The case code and its waiting times are unchanged. The required check `browser-e2e-sap-free` keeps its name and waits for all groups. Three documents name three groups.
+- **TEST DECISION:** TEST ADDED (`e2eRunner.test.js`: every case runs in exactly one part, parts of equal size).
+- **VALIDATION (local, no SAP):** all three browser groups exit 0: `negative-ui` 31 of 31 cases in 62 s while `other` ran beside it (6 of 6 suites, 29 s), then `role-matrix` 3 of 3. The first browser run failed in every case: Playwright's browser build 1200 is not installed on this Mac; the runs above used the installed build 1260, set from outside the repository. `npm run test:coverage` exit 0: 463 suites, 5,888 tests passed, 13 skipped; lines 98.63 %, functions 98.26 %, statements 97.27 % and branches 85.83 % (the last two below 98 %, inside the limits of the repository). ESLint, secret scan and `git diff --check` clean.
+- **NOT VERIFIED:** the job times and the stability of the parts on GitHub (estimate: `negative-ui` 110 to 130 s, whole run about 2.5 minutes). Unit-only coverage was not measured again: no JavaScript of the app or the server changed.
+- **ASSUMPTIONS:** a GitHub machine runs four parts at once without unstable cases, as it does for the role matrix. **ROLLBACK:** revert. **NEXT:** pull request into `development` (owner's approval), then compare the job times on GitHub.
+
+### 2026-12-29 11:09 IST — Fourth browser check, and BC-35: the logo is readable in the dark themes — PARTIAL (committed on `stable`, not deployed)
+
+- **CHECKED (READ-ONLY, version `9f5c1f68`, the owner's Chrome and sign-in; nothing saved, locked or exported):** filter windows of maintenance orders, notifications and installed equipment; sorting, search and clearing of the user list; contrast of texts on 18 screens in `sap_fiori_3_dark`. All work.
+- **FAULT:** BC-35: in both dark themes the logo is black on dark. **CAUSE:** the field behind it took the theme's colour.
+- **CHANGE:** `style.css`: the field stays white. The logo file is not changed.
+- **TEST DECISION:** TEST ADDED (browser case B20, all four themes).
+- **VALIDATION:** B20 fails on the old style in both dark themes and passes on the new. `npm run test:coverage` exit 0: 463 suites, 5,887 tests passed, 13 skipped (lines 98.63 %). Browser suite "Negative UI": 31 of 31. ESLint, UI5 lint, secret scan and `git diff --check` clean. Unit-only coverage was not measured again: no JavaScript of the app or the server changed.
+- **NOT VERIFIED:** the logo on the server; contrast in `sap_horizon_dark` except the logo. **ASSUMPTIONS:** none. **ROLLBACK:** revert. **NEXT:** pull request into `development` (owner's approval).
 
 ### 2026-12-29 11:02 IST — BC-32, BC-33 and BC-34: a document that does not exist gives one clear message — PARTIAL (committed on `stable`, not deployed)
 
