@@ -133,6 +133,12 @@ describe('Link of a new document to the maintenance order', () => {
         await expect(create({ allowed: true, linkEquipment: true })).resolves.toEqual([ORDER, EQUIPMENT]);
     });
 
+    test.each([[true, [ORDER]], [false, []]])('without equipment, allowed %s: no equipment link is invented', async (allowed, links) => {
+        const { adapter, calls } = sap({ allowed });
+        await adapter.createDocumentInfoRecord({ maintenanceOrder: '4000056007', linkEquipment: true });
+        expect(calls[0].params.OBJECTLINKS).toEqual(links);
+    });
+
     test('is not sent when SAP does not allow it for ZPM (TDWO): the equipment is linked instead', async () => {
         await expect(create({ allowed: false })).resolves.toEqual([EQUIPMENT]);
         await expect(create({ allowed: false, linkEquipment: true })).resolves.toEqual([EQUIPMENT]);

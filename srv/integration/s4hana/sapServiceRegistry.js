@@ -287,7 +287,8 @@ const CAP_SERVICE_ENTITLEMENTS = Object.freeze({
       'BAPI_RESERVATION_CREATE1' // gate pass request (gatePass.js)
     ]),
     tables: Object.freeze(['JEST', 'TJ02T', 'TJ30T', 'T399X', 'T356_T', 'MAKT', 'MARA', 'MARC', 'RESB', 'EQST', 'TPST', 'STPO', 'T001L', 'CSKT',
-      'DRAD', 'DRAW', 'TDWO' // drawings linked in SAP (orderDocuments.js)
+      'DRAD', 'DRAW', 'TDWO', // drawings linked in SAP (orderDocuments.js)
+      'ASMD', 'ASMDT' // services for external operations (serviceLines.js)
     ])
   }),
   MaintenanceNotificationService: Object.freeze({

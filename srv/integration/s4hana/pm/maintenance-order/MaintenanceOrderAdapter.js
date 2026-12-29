@@ -11,6 +11,7 @@ const TtlCache = require('../../../../common/TtlCache');
 const { classifyBapiReturn } = require('../maintenance-notification/mapper');
 const { resolveFunctionalLocationInternal } = require('../resolveFunctionalLocation');
 const gatePass = require('./gatePass');
+const { serviceTables, searchServices } = require('./serviceLines');
 
 const SERVICE_PATH = '/sap/opu/odata/sap/API_MAINTENANCEORDER;v=2';
 const ENTITY_SET = 'MaintenanceOrder';
@@ -54,6 +55,17 @@ const PURCHASING_LISTS = new Map([
 // The supplier list of the purchase order screens. SAP keeps a supplier once per company code.
 const SUPPLIER_VH = '/sap/opu/odata/sap/MM_PUR_PO_MAINT_V2_SRV/C_MM_SupplierValueHelp';
 const SUPPLIER_FIELDS = Object.freeze({ Supplier: 10, SupplierName: 80, CityName: 40 });
+
+/** Purchasing fields of an external services operation (PM03): quantity and unit are the same on every one in SAP, the values are in its lines. */
+function _servicePurchasingFields(input) {
+    const code = (value) => String(value ?? '').trim().toUpperCase();
+    const fields = { MATL_GROUP: code(input.materialGroup), PUR_GROUP: code(input.purchasingGroup), PURCH_ORG: code(input.purchasingOrganization) };
+    if (Object.values(fields).some((v) => !v)) {
+        throw Object.assign(new Error('Material Group, Purchasing Group, and Purchasing Organization are required for external services.'), { status: 400, $sanitize: false });
+    }
+    const supplier = code(input.supplier);
+    return { ...fields, QUANTITY: 1, BASE_UOM: 'LE', ...(supplier ? { VENDOR_NO: /^\d+$/.test(supplier) ? supplier.padStart(10, '0') : supplier } : {}) };
+}
 
 /**
  * Purchasing fields of BAPI_ALM_ORDER_OPERATION for an external operation. Without them SAP refuses it
@@ -813,10 +825,11 @@ class MaintenanceOrderAdapter {
 
     /**
      * Searches one list for the purchasing data of an external operation (READ-ONLY), as the signed-in SAP user.
-     * @param {string} field - key of PURCHASING_LISTS
+     * @param {string} field - key of PURCHASING_LISTS, 'supplier' or 'service'
      */
     async searchPurchasing(field, query = '') {
         if (field === 'supplier') return this._searchSuppliers(query);
+        if (field === 'service') return searchServices(this.rfc || new RfcClient(), query);
         const list = PURCHASING_LISTS.get(field);
         if (!list) throw Object.assign(new Error('Unknown purchasing list.'), { status: 400, $sanitize: false });
         const [set, lengths] = list;
@@ -1364,14 +1377,13 @@ class MaintenanceOrderAdapter {
         if (!orderNo || !operation || !controlKey || !workCenter || !plant || !description) {
             throw Object.assign(new Error('Order, Operation, Control Key, Work Center, Plant, and Description are required.'), { status: 400, $sanitize: false });
         }
-        if (controlKey === 'PM03') {
-            throw Object.assign(new Error('External services (PM03) cannot be added here yet. Add this operation in SAP.'), { status: 400, $sanitize: false });
-        }
 
         const orderKey = /^\d+$/.test(orderNo) ? orderNo.padStart(12, '0') : orderNo;
+        const services = controlKey === 'PM03' ? serviceTables(input.serviceLines, orderKey, activity) : null;
         const bapiPayload = {
             IT_METHODS: [
                 { REFNUMBER: '000001', OBJECTTYPE: 'OPERATION', METHOD: 'CREATE', OBJECTKEY: `${orderKey}${activity}` },
+                ...(services ? services.methods : []),
                 { REFNUMBER: '000001', OBJECTTYPE: '', METHOD: 'SAVE', OBJECTKEY: orderKey }
             ],
             IT_OPERATION: [
@@ -1381,9 +1393,11 @@ class MaintenanceOrderAdapter {
                     WORK_CNTR: workCenter,
                     PLANT: plant,
                     DESCRIPTION: description.slice(0, 40),
-                    ...(controlKey === 'PM02' ? _purchasingFields(input) : {})
+                    ...(controlKey === 'PM02' ? _purchasingFields(input) : {}),
+                    ...(services ? _servicePurchasingFields(input) : {})
                 }
-            ]
+            ],
+            ...(services ? services.tables : {})
         };
         return this._maintainAndRefresh(orderNo, bapiPayload);
     }

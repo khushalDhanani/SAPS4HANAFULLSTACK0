@@ -16,6 +16,8 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 - **"Request Gate Pass" on the maintenance order (`2026-12-29 16:12 IST`) — PARTIAL (first version committed on `stable`, correction committed on `stable`; not deployed; one reservation proven in the SAP test system):** one 301 reservation to plant `1520` for the chosen parts from one sending plant. Do not release `794668f5` without the correction. The dialog is proven with simulated SAP answers only. Details in the Changes Log.
 
+- **`PM03`, external services with service lines, can be added (`2026-12-29 17:42 IST`) — PARTIAL (create proven in the SAP test system; not committed, not deployed):** Details in the Changes Log.
+
 - **External operation `PM02` can be added with its purchasing data (`2026-12-29 15:34 IST`) — PARTIAL (proven in the SAP test system; not committed, not deployed):** `PM03` (external services) is refused with a clear message. Details in the Changes Log.
 
 - **Release `3e10f310` runs on the server (`2026-12-29 15:09 IST`) — PARTIAL:** it holds the maintenance order changes and BC-41, BC-42. Version, health, log and pages were checked READ-ONLY; a real component in SAP was not. Details in the Changes Log.
@@ -212,6 +214,59 @@ Checked and shortened on 2026-12-29 11:53 IST. A closed point and its proof are 
 - Mac only: the local `backend` container still runs code from before the AI removal (rebuild it); the image `saps4hana-mm-agent` is unused; the owner removes the AI keys from the local settings files and revokes them at the providers.
 
 ## Changes Log
+
+### 2026-12-29 17:42 IST — `PM03`: external services with service lines can be added (PARTIAL)
+
+- **SAP, WRITE (written "go" for up to 4 tries, owner's sign-in, `DS4` client 220):** the first corrected try was saved. **READ-BACK:** operation `0030` on order `4000058197`, `PM03`, 3.00 INR, two service lines, G/L account `609120` found by SAP for service `3000203`, purchase requisition `10046477`. Before that, SAP's texts were read READ-ONLY; they have no more rules for these lines.
+- **CHANGED, server:** `addOperation` sends one outline and up to 50 service lines for `PM03` (new `serviceLines.js`); wrong or missing values are refused before SAP. `searchPurchasing` knows `service` (tables `ASMD`, `ASMDT`, READ-ONLY, new in `sapServiceRegistry.js`). Input `supplier` and `serviceLines` in `service.cds`. No database change.
+- **CHANGED, dialog "Add Operation":** `PM03` shows material group, purchasing group and organization, an optional supplier with search, and a table of service lines. A service brings its text and unit, SAP finds its account; a line with only a text gets `609000`. The refusal of `PM03` and its text are removed.
+- **TEST DECISION:** TEST ADDED and TEST UPDATED — `maintenanceOrderExternalOperation.test.js`, `maintenanceOrderService.test.js`, `verifyMaintenanceActions.e2e.js`.
+- **TOOLS:** `cds-mcp` and `ui5-mcp` failed earlier today; existing patterns used, `cds compile` and `ui5lint` run.
+- **VALIDATION:** full Jest 468 of 468 suites, 6,096 passed, 13 skipped; unit-only line coverage 98.12 %; SAP-free browser run without a failure, 145 cases passed; `npm run lint`, `ui5lint`, `npm run scan:secrets` and `git diff --check` clean. The performance tests were not run.
+- **NOT VERIFIED:** `PM03` from the page itself in real SAP, `PM03` with a supplier, and whether maintenance users may read `ASMD` and `ASMDT` (without that right the search shows SAP's reason, a text line still works). Not committed, not deployed. **ROLLBACK:** `git revert`; the test operation stays in SAP.
+- **NEXT:** the owner tries the dialog in the local app; commit on approval. Purchasing ignores requisition `10046477`.
+
+### 2026-12-29 17:29 IST — IW32 shows no document on order 4000058197: second inspection, plan waits for approval (BLOCKED)
+
+- **REQUEST:** repeat the analysis from the start (find, inspect, validate, plan) and stop before implementing.
+- **VERDICT, CONFIRMED:** not working. All four uploads (`KCDTEST29DEC-01`, `KCDTEST29DEC-02`, `5000000010`, `5000000011`) are in SAP with their file, linked to equipment `10002374` only. Cause: `TDWO` does not allow `PMAUFK` for `ZPM`.
+- **ATTACHMENT LIST (GOS):** switched off in the app and empty for this order; 16 attachments exist on other orders. `SO 444` is probably caused by the storage category `SOFFDB`, which was moved to another content repository on 2026-01-28 (INFERRED).
+- **SAP, READ-ONLY (owner's sign-in, `DS4`, client 220):** details in `docs/abap/system-metadata.md`.
+- **PLAN:** allow `PMAUFK` for `ZPM` (SAP team, screen number to be confirmed); link one existing document by hand and check IW32; then one upload from the app with a written "go". No app code change is needed for the link.
+- **CHANGED:** `docs/abap/system-metadata.md`, this file, and a test for an upload without equipment. No app code, no SAP change. **TEST DECISION:** TEST ADDED — `maintenanceOrderSapDrawings.test.js`.
+- **VALIDATION:** `npx jest test/unit/pm test/unit/tools/docsIndex test/unit/tools/repoHygiene`: 34/34 suites, 510 passed; ESLint on `test/unit/pm` and `git diff --check` clean. The full suites were not repeated: only a test and documents changed.
+- **FINDING:** without equipment, and while SAP does not allow the order link, a new document gets no link at all; the app warns, but its text says that the equipment is linked.
+- **NEXT:** the owner approved the plan. The SAP team allows `PMAUFK` for `ZPM`; then a read-only check.
+
+### 2026-12-29 17:36 IST — `PM03` test create, third send: SAP refuses the service lines as sent (In Progress)
+
+- **SAP, READ-ONLY:** the lock list (`ENQUEUE_READ`) showed no lock on order `4000058197` at 17:33 and right before the third send.
+- **SAP, WRITE (new written "go", owner's sign-in, `DS4` client 220):** sent once, refused and rolled back: `11 254` "Please enter a package number", `SRV 007` "The field PRICE_UNIT is customised as Hidden mode", `IWO_BAPI2 113`. **READ-BACK:** operation `0030` is not on the order. Three sends in total, nothing created.
+- **CONFIRMED:** `PRICE_UNIT` must not be sent with a service line. **UNKNOWN:** why SAP misses a package number: a follow-up of the first error, or an outline that is described wrongly.
+- **FILES:** `WORKSTATUS.md` only. **TEST DECISION:** TEST NOT POSSIBLE — no code changed yet.
+- **NEXT:** READ-ONLY: SAP's documentation of the outline and line tables; then a corrected send with a new written "go". **ROLLBACK:** none needed.
+
+### 2026-12-29 17:32 IST — `PM03` test create, second send: the order is still locked (Blocked)
+
+- **SAP, WRITE (new written "go", owner's sign-in, `DS4` client 220):** the same operation was sent once more after the owner had closed the order. SAP gave the same answer, `IWO_BAPI 124`, and the call was rolled back. **READ-BACK:** operation `0030` is not on the order. Two sends in total, nothing created.
+- **UNKNOWN:** who or what holds the lock. A READ-ONLY check of the lock list is prepared outside the repository and tried on a simulated SAP only.
+- **FILES:** `WORKSTATUS.md` only. **TEST DECISION:** TEST NOT POSSIBLE — no code changed yet.
+- **NEXT:** the owner runs the lock check; no third send before the cause is known, and only with a new written "go". **ROLLBACK:** none needed.
+
+### 2026-12-29 17:30 IST — `PM03` test create: SAP refused it, the order was locked (Blocked)
+
+- **SAP, WRITE (owner's written "go" and sign-in, `DS4` client 220):** one `PM03` operation with two service lines for order `4000058197`. The first run stopped before sending, because the typed system did not match the client role. The second run was sent once; SAP answered `IWO_BAPI 124`, "Order 4000058197 is locked and cannot be changed". The call was rolled back.
+- **READ-BACK:** operation `0030` is not on the order, and there are no service lines for it. Whether SAP accepts service lines is still not known: it refused before that.
+- **FILES:** `WORKSTATUS.md` only. **TEST DECISION:** TEST NOT POSSIBLE — no code changed yet.
+- **NEXT:** the order is closed wherever it is open for change; then one new send with a new written "go". **ROLLBACK:** none needed.
+
+### 2026-12-29 17:27 IST — `PM03` external services: second READ-ONLY check, design proposed (In Progress)
+
+- **SAP, READ-ONLY (owner's sign-in, `DS4`):** how service lines are created according to SAP's documentation, which fields real lines fill, and where services can be searched. Facts in `docs/abap/system-metadata.md`, "external operations". Nothing was written to SAP.
+- **FILES:** `docs/abap/system-metadata.md`, `WORKSTATUS.md`. No code changed; `PM03` is still refused in the app.
+- **TEST DECISION:** TEST NOT POSSIBLE — no code changed yet; documentation tests: 7 of 7 pass.
+- **OPEN:** a create with service lines is not proven; whether SAP finds the G/L account itself when a service number is given; whether maintenance users may read `ASMD` and `ASMDT`.
+- **NEXT:** the owner's approval of the design, then one test create with a written "go", then the build. **ROLLBACK:** none needed.
 
 ### 2026-12-29 17:16 IST — Upload Document: search for the supplier (PARTIAL)
 
