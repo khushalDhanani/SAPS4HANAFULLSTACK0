@@ -8,6 +8,8 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Current Status
 
+- **CI skips duplicate runs for an unchanged file tree (`2026-12-29 18:00 IST`) — PARTIAL (local, not committed, not tried on GitHub):** `tested` / `mark-tested` reuse a passing `ci-passed-<tree>` marker (1-day retention, same repository only, skipped on `workflow_dispatch`). Details in the Changes Log.
+
 - **HTTP fallback sync no longer postpones the RFC full sync (`2026-12-29 16:09 IST`) — PARTIAL (committed on `stable`, not deployed):** a user unlocked in SAP could stay blocked in the app. Details in the Changes Log.
 
 - **Maintenance order: "Documents" instead of "Drawings", uploads for one order only, supplier search (`2026-12-29 17:16 IST`) — PARTIAL (committed on `stable`, not deployed):** IW32 shows no uploaded document yet, because SAP does not allow `PMAUFK` for `ZPM` (BLOCKED, SAP administrator). The supplier search is not tried with real SAP. Details in the Changes Log.
@@ -214,6 +216,14 @@ Checked and shortened on 2026-12-29 11:53 IST. A closed point and its proof are 
 - Mac only: the local `backend` container still runs code from before the AI removal (rebuild it); the image `saps4hana-mm-agent` is unused; the owner removes the AI keys from the local settings files and revokes them at the providers.
 
 ## Changes Log
+
+### 2026-12-29 18:00 IST — CI skips duplicate runs for an unchanged file tree (PARTIAL)
+
+- **CHANGED:** `.github/workflows/ci.yml` adds `tested` (checks for a non-expired `ci-passed-<tree>` artifact from this repository via `gh api`, skipping `workflow_dispatch`) and `mark-tested` (uploads `ci-passed-<tree>` with `retention-days: 1` only after a full passing run). `jest-shard`, `checks`, `ui5-build`, `docker-image` and `e2e-shard` run only when `needs.tested.outputs.skip != 'true'`. `ci` (including the branch-flow guard) and `browser-e2e-sap-free` still run as required checks, and `deploy-sapserver` uses `!cancelled()` with explicit gate checks so `ui5-build`/`docker-image` may be skipped only when `skip == 'true'`. Updated `test/unit/tools/e2eRunner.test.js`, `test/unit/tools/deployScope.test.js`, `test/unit/tools/dockerConfig.test.js` and `docs/deployment/docker.md`.
+- **TEST DECISION:** TEST UPDATED — `e2eRunner.test.js`, `deployScope.test.js`, `dockerConfig.test.js`.
+- **VALIDATION:** `npx jest test/unit/tools/e2eRunner.test.js test/unit/tools/deployScope.test.js test/unit/tools/dockerConfig.test.js test/unit/tools/docsIndex.test.js test/unit/tools/repoHygiene.test.js --no-coverage`: 5/5 suites, 84/84 passed; ESLint on the 3 modified test files, YAML parse of `.github/workflows/ci.yml` and `git diff --check` clean. Full Jest suite and live GitHub Actions runs not executed.
+- **NOT VERIFIED:** live GitHub Actions execution (PR into `development`, PR into `main`, push to `main`). CodeQL duplicate runs were not changed. Not committed, not pushed.
+- **NEXT:** run CI workflow unit tests, lint, docs/hygiene tests and `git diff --check`; commit on approval and observe the next release's GitHub Actions runs.
 
 ### 2026-12-29 17:42 IST — `PM03`: external services with service lines can be added (PARTIAL)
 

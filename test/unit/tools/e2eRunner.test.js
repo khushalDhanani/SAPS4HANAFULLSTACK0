@@ -64,7 +64,8 @@ describe('SAP-free browser E2E PR gate', () => {
         expect(ci.on.push.branches).toEqual(['main']);
         // development has no push run, so the pull requests into and out of it must run the gates.
         expect(ci.on.pull_request.branches).toEqual(expect.arrayContaining(['main', 'development']));
-        expect(job.if).toBeUndefined();
+        expect(job.needs).toBe('tested');
+        expect(job.if).toBe("needs.tested.outputs.skip != 'true'");
         expect(job.environment).toBeUndefined();
         expect(JSON.stringify(job)).not.toMatch(/secrets\.|S4_|ALLOW_LIVE_SAP/);
         expect(job.steps.map((s) => s.run)).toContain('npm run test:e2e:sap-free -- --only=${{ matrix.only }}');
@@ -85,16 +86,21 @@ describe('SAP-free browser E2E PR gate', () => {
 
     it('fails the required browser check unless every group passed, and never skips it', () => {
         expect(gate.name).toBe('Browser E2E, SAP-free suites (PR gate)');
-        expect(gate.needs).toBe('e2e-shard');
+        expect(gate.needs).toEqual(['tested', 'e2e-shard']);
         expect(gate.if).toBe('${{ always() }}');
-        expect(gate.steps[0]).toMatchObject({ if: "needs.e2e-shard.result != 'success'" });
+        expect(gate.steps[0]).toMatchObject({ if: "needs.tested.outputs.skip != 'true' && needs.e2e-shard.result != 'success'" });
         expect(gate.steps[0].run).toContain('exit 1');
     });
 
     it('starts the gates in parallel and deploys only after all of them', () => {
-        for (const name of ['jest-shard', 'checks', 'ui5-build', 'docker-image', 'e2e-shard', 'deploy-scope']) expect(ci.jobs[name].needs).toBeUndefined();
+        expect(ci.jobs.tested.needs).toBeUndefined();
+        expect(ci.jobs['deploy-scope'].needs).toBeUndefined();
+        for (const name of ['jest-shard', 'checks', 'ui5-build', 'docker-image', 'e2e-shard']) {
+            expect(ci.jobs[name].needs).toBe('tested');
+            expect(ci.jobs[name].if).toBe("needs.tested.outputs.skip != 'true'");
+        }
         // deploy-scope: a push deploys only when runtime files changed (test/unit/tools/deployScope.test.js).
-        expect(ci.jobs['deploy-sapserver'].needs).toEqual(['ci', 'ui5-build', 'docker-image', 'browser-e2e-sap-free', 'deploy-scope']);
+        expect(ci.jobs['deploy-sapserver'].needs).toEqual(['tested', 'ci', 'ui5-build', 'docker-image', 'browser-e2e-sap-free', 'deploy-scope']);
         const shard = ci.jobs['jest-shard'];
         // test:coverage leaves the performance suite out, so its own step must stay
         const checks = ci.jobs.checks.steps.map((s) => s.run || '');
@@ -115,9 +121,9 @@ describe('SAP-free browser E2E PR gate', () => {
         const merge = ci.jobs.ci;
         // The branch ruleset requires this name; a skipped job would count as passed, so it must run and fail itself.
         expect(merge.name).toBe('Build, Test & Validate');
-        expect(merge.needs).toEqual(['jest-shard', 'checks']);
+        expect(merge.needs).toEqual(['tested', 'jest-shard', 'checks']);
         expect(merge.if).toBe('${{ !cancelled() }}');
-        expect(merge.steps[0]).toMatchObject({ if: "needs.jest-shard.result != 'success' || needs.checks.result != 'success'" });
+        expect(merge.steps[0]).toMatchObject({ if: "needs.tested.outputs.skip != 'true' && (needs.jest-shard.result != 'success' || needs.checks.result != 'success')" });
         expect(merge.steps[0].run).toContain('exit 1');
         const check = merge.steps.map((s) => s.run || '').find((r) => r.includes('tools/ci/check-coverage.js'));
         expect(shard.outputs).toEqual({ total: '${{ strategy.job-total }}' });
@@ -148,6 +154,24 @@ describe('SAP-free browser E2E PR gate', () => {
 
     it('bounds every job with a timeout', () => {
         for (const [name, configured] of Object.entries(ci.jobs)) expect([name, configured['timeout-minutes'] > 0]).toEqual([name, true]);
+    });
+
+    it('reuses a passed run only for the same repository tree and never on manual dispatch', () => {
+        const tested = ci.jobs.tested;
+        const mark = ci.jobs['mark-tested'];
+        expect(tested.permissions).toEqual({ contents: 'read', actions: 'read' });
+        const findRun = tested.steps[0].run;
+        expect(findRun).toContain('workflow_dispatch');
+        expect(findRun).toContain('.workflow_run.head_repository_id == .workflow_run.repository_id');
+        expect(findRun).toContain('ci-passed-$tree');
+        expect(mark.needs).toEqual(['tested', 'ci', 'ui5-build', 'docker-image', 'browser-e2e-sap-free']);
+        // No always() or !cancelled(): a skipped or failed gate must not publish a marker.
+        expect(mark.if).toBe("needs.tested.outputs.tree != ''");
+        expect(mark.steps.find((s) => s.uses === 'actions/upload-artifact@v6').with).toMatchObject({
+            name: 'ci-passed-${{ needs.tested.outputs.tree }}',
+            'retention-days': 1,
+            'if-no-files-found': 'error'
+        });
     });
 
     it('splits the role matrix into shards that together cover every UI user once, with the API checks once', () => {
