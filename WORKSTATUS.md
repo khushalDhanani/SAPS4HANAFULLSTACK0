@@ -8,6 +8,7 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Current Status
 
+- **Secret scan finds SAP user names in tables (`2026-12-29 10:25 IST`) — PARTIAL (committed on `stable`; CI pending):** `npm run scan:secrets`, which CI also runs, now reads the user columns of Markdown tables. Details in the Changes Log.
 - **Real names out of the test data (`2026-12-29 10:22 IST`) — PARTIAL (committed on `stable`; Git history is open):** company and person names in tests and one code comment are replaced with invented ones, and the SAP users in `docs/abap/system-metadata.md` with neutral labels. Details in the Changes Log.
 - **Tile subtitles are no longer cut off (`2026-12-29 10:12 IST`) — PARTIAL (committed on `stable`, not deployed):** they wrap to a second line on the dashboard and the list screens. This closes BC-26 in the code. Details in the Changes Log.
 - **Password expiry email with 60 days checked (`2026-12-29 10:08 IST`) — PASS (read-only):** the first daily email after the change went out on 2026-12-29 at 10:00 for 236 users, without an error. Details in the Changes Log.
@@ -125,6 +126,7 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Next Steps
 
+- **Secret scan, next step (`2026-12-29 10:25 IST`):** pull request into `development` (owner's approval); CI then runs the new check.
 - **Real names, next step (`2026-12-29 10:22 IST`):** pull requests into `development` and `main` (owner's approval); the owner decides whether to make the public repository private, because the Git history keeps the old names.
 - **Tile subtitles, next step (`2026-12-29 10:12 IST`):** they go out with the tile fix and the create screen fixes by pull request (owner's approval); then check the tiles on the server.
 - **Password expiry email (`2026-12-29 10:08 IST`):** the check planned for 2026-12-29 after 10:00 is done; nothing is left to do.
@@ -229,6 +231,16 @@ Entries that are not in this file any more are in Git history (last commit with 
   - **Grants:** on each database a SecurityAdmin checks that `MaintenanceUser` has `MaintenanceOrderService`.
 
 ## Changes Log
+
+### 2026-12-29 10:25 IST — Secret scan finds SAP user names in Markdown tables — PARTIAL (committed on `stable`; CI pending)
+
+- **CAUSE:** the rule "Real name in an SAP user field" knows only a field name followed by a colon or equals sign and a quoted name. A table with a user column passed it, so the list in the metadata document stayed unnoticed after the change of 2026-11-02.
+- **CHANGE:** `tools/scan-secrets.js` reads Markdown tables: a value in a column USNAM, ERNAM, AENAM, BNAME or UNAME must be a neutral label or one of the names the old rule accepts. The report gives file and line, never the name.
+- **ALSO CHECKED, no change needed:** private network addresses in tests are sample values; no host name of the SAP system was found. Technical SAP texts in error messages were seen only in a development run; CAP replaces the text of 5xx errors in production.
+- **LIMIT:** names in running text, in columns with another heading and in test files are still not found.
+- **TEST DECISION:** TEST ADDED (`scanSecrets.test.js`).
+- **VALIDATION:** the new check reports 177 lines on the document as of `4cc69654` and none on the current one. The first full run had one failing test: the scan reported this log entry, because it quoted the form the old rule looks for; the entry was reworded. Second run: `npm run test:coverage` exit 0, 463 suites, 5,880 tests passed, 13 skipped. ESLint, secret scan and `git diff --check` clean.
+- **ASSUMPTIONS:** none. **ROLLBACK:** revert. **NEXT:** pull request into `development` (owner's approval).
 
 ### 2026-12-29 10:23 IST — SAP users in the metadata document replaced with neutral labels — PARTIAL (committed on `stable`; Git history is open)
 
