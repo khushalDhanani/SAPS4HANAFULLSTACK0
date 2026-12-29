@@ -13,6 +13,8 @@ const { resolveFunctionalLocationInternal } = require('../resolveFunctionalLocat
 
 const SERVICE_PATH = '/sap/opu/odata/sap/API_MAINTENANCEORDER;v=2';
 const ENTITY_SET = 'MaintenanceOrder';
+// The status codes (REL, TECO, ...) are texts in the logon language, and the app compares the English ones.
+const JSON_IN_ENGLISH = '$format=json&sap-language=EN';
 const PLANT_VH_BASE = '/sap/opu/odata/sap/EAM_ORDER_MONITOR/I_Plant';
 const PLANT_VH_URL = `${PLANT_VH_BASE}?$select=Plant,PlantName&$format=json`;
 const WORK_CENTER_VH_BASE = '/sap/opu/odata/sap/EAM_ORDER_MONITOR/C_PMWorkCenterVH';
@@ -214,6 +216,9 @@ function _splitStatusCodes(raw) {
 
 // SAP short texts of the order statuses (TJ02T, READ-ONLY 2026-12-21): locked is LKD (I0043), deletion flag DLFL (I0076).
 const STATUS_LIFECYCLE_ORDER = ['DLT', 'DLFL', 'LKD', 'CLSD', 'TECO', 'REL', 'CRTD'];
+
+// In these statuses an order takes no component, released or not.
+const NO_COMPONENT_STATUSES = ['DLT', 'DLFL', 'LKD', 'CLSD', 'TECO'];
 
 function _statusStateForCode(code) {
     if (code === 'DLT' || code === 'DLFL' || code === 'LKD') return 'Error';
@@ -459,7 +464,7 @@ class MaintenanceOrderAdapter {
             `$top=${top}`,
             `$skip=${skip}`,
             `$inlinecount=allpages`,
-            `$format=json`
+            JSON_IN_ENGLISH
         ];
         if (filter) qsParts.push(`$filter=${encodeURIComponent(filter)}`);
 
@@ -486,7 +491,7 @@ class MaintenanceOrderAdapter {
 
     async _readOrders(parts) {
         try {
-            const res = await this.client.get(`${SERVICE_PATH}/${ENTITY_SET}?${parts.join('&')}&$format=json`);
+            const res = await this.client.get(`${SERVICE_PATH}/${ENTITY_SET}?${parts.join('&')}&${JSON_IN_ENGLISH}`);
             return res?.data?.d || {};
         } catch (err) {
             throw _toAdapterError(err, 'list by status');
@@ -596,7 +601,7 @@ class MaintenanceOrderAdapter {
     }
 
     /**
-     * Reads full Maintenance Order detail (header + operations + partners) from API_MAINTENANCEORDER;v=2.
+     * Reads full Maintenance Order detail (header + operations + components) from API_MAINTENANCEORDER;v=2.
      */
     async getDetail(maintenanceOrder) {
         const orderNo = String(maintenanceOrder || '').trim().replace(/^0+/, '');
@@ -604,7 +609,7 @@ class MaintenanceOrderAdapter {
             throw Object.assign(new Error('Maintenance Order number is required.'), { status: 400, $sanitize: false });
         }
         const safeKey = encodeURIComponent(orderNo.replace(/'/g, "''"));
-        const url = `${SERVICE_PATH}/${ENTITY_SET}('${safeKey}')?$expand=to_MaintenanceOrderOperation/to_MaintOrderOpComponent_2,to_MaintenanceOrderPartner&$format=json`;
+        const url = `${SERVICE_PATH}/${ENTITY_SET}('${safeKey}')?$expand=to_MaintenanceOrderOperation/to_MaintOrderOpComponent_2&${JSON_IN_ENGLISH}`;
         const notFound = () => Object.assign(new Error(`Maintenance Order ${orderNo} not found.`), { status: 404, $sanitize: false });
         let res;
         try {
@@ -653,20 +658,16 @@ class MaintenanceOrderAdapter {
                 price: c.MaintOrderOpComponentPrice !== undefined ? `${c.MaintOrderOpComponentPrice} ${c.MaintOrdOpComponentCurrency || ''}`.trim() : ''
             }));
         });
-        const partners = (raw.to_MaintenanceOrderPartner && Array.isArray(raw.to_MaintenanceOrderPartner.results))
-            ? raw.to_MaintenanceOrderPartner.results.map((p) => ({
-                partnerFunction: String(p.PartnerFunction || p.MaintOrderPartnerFunction || '').trim(),
-                partner: String(p.Partner || p.BusinessPartner || '').trim(),
-                name: String(p.PartnerName || p.FullName || '').trim()
-            }))
-            : [];
+        const statusCodes = _splitStatusCodes(formatted.systemStatusText);
+        const isReleased = statusCodes.includes('REL');
         return {
             ...enriched,
+            isReleased,
+            componentsAllowed: isReleased && !NO_COMPONENT_STATUSES.some((code) => statusCodes.includes(code)),
             costCenter: _stripNumericZeros(raw.CostCenter),
             controllingArea: String(raw.ControllingArea || '').trim(),
             operations: ops,
-            components,
-            partners
+            components
         };
     }
 
@@ -1001,95 +1002,29 @@ class MaintenanceOrderAdapter {
     }
 
     /**
-     * Filters candidate 18-char MATNR codes to PM_PLANT_MATERIAL_TYPES via MARA and captures their base unit (MEINS).
-     */
-    async _filterAllowedPlantTypes(rfc, matnrs) {
-        const allowed = [];
-        const unitMap = new Map();
-        const typeSet = new Set(PM_PLANT_MATERIAL_TYPES);
-        for (let i = 0; i < matnrs.length && allowed.length < 25; i += 25) {
-            const chunk = matnrs.slice(i, i + 25);
-            const maraRows = await rfc.readTable('MARA', ['MATNR', 'MEINS', 'MTART'], this._matnrInWhere(chunk), chunk.length);
-            for (const mr of maraRows) {
-                const key = String(mr.MATNR || '').trim();
-                const mtart = String(mr.MTART || '').trim().toUpperCase();
-                if (!key || !typeSet.has(mtart) || allowed.includes(key)) continue;
-                allowed.push(key);
-                const meins = String(mr.MEINS || '').trim();
-                if (meins) unitMap.set(key, meins);
-                if (allowed.length >= 25) break;
-            }
-        }
-        return { allowed, unitMap };
-    }
-
-    /**
-     * Searches materials assigned to a specific plant (MARC, LVORM blank) with MTART in PM_PLANT_MATERIAL_TYPES,
-     * intersected with MAKT (SPRAS = 'E').
+     * Searches the materials of a plant (MARC, not deletion-flagged) with a type in PM_PLANT_MATERIAL_TYPES. RFC_READ_TABLE
+     * reads one table at a time, so the lists are read whole and the 25 are cut after all conditions
+     * (live 2026-12-29: 9,812 materials of the type, 13,451 in plant 1110, single reads of at most 0.8 s).
      */
     async _searchPlantMaterials(rfc, q, plant) {
-        const plantWhere = [`WERKS = '${plant}'`];
-        let matchedMatnrs = [];
-        const existingTextMap = new Map();
-        let unitMap = new Map();
-
-        if (q) {
-            const match = containsWhere(q, [['MATNR', 40], ['MAKTG', 40]]);
-            if (!match) return [];
-            const maktRows = await rfc.readTable('MAKT', ['MATNR', 'MAKTX'], ["SPRAS = 'E'", ...match], 200);
-            if (!maktRows.length) return [];
-            const candidates = maktRows.map((r) => String(r.MATNR || '').trim()).filter(Boolean);
-            for (const r of maktRows) {
-                const key = String(r.MATNR || '').trim();
-                if (key) existingTextMap.set(key, String(r.MAKTX || '').trim());
-            }
-            const plantActive = [];
-            for (let i = 0; i < candidates.length; i += 20) {
-                const chunk = candidates.slice(i, i + 20);
-                const inLines = this._matnrInWhere(chunk);
-                const marcRows = await rfc.readTable('MARC', ['MATNR', 'LVORM'], [...plantWhere, 'AND ' + inLines[0], ...inLines.slice(1)], chunk.length);
-                for (const mr of marcRows) {
-                    if (String(mr.LVORM || '').trim()) continue;
-                    const key = String(mr.MATNR || '').trim();
-                    if (key && !plantActive.includes(key)) plantActive.push(key);
-                }
-            }
-            if (!plantActive.length) return [];
-            ({ allowed: matchedMatnrs, unitMap } = await this._filterAllowedPlantTypes(rfc, plantActive));
-        } else {
-            const marcRows = await rfc.readTable('MARC', ['MATNR', 'LVORM'], plantWhere, 300);
-            const active = [...new Set(
-                marcRows
-                    .filter((r) => !String(r.LVORM || '').trim())
-                    .map((r) => String(r.MATNR || '').trim())
-                    .filter(Boolean)
-            )];
-            if (!active.length) return [];
-            ({ allowed: matchedMatnrs, unitMap } = await this._filterAllowedPlantTypes(rfc, active));
-        }
-
-        if (!matchedMatnrs.length) return [];
-        const missingText = matchedMatnrs.filter((m) => !existingTextMap.has(m));
-        const textMap = new Map(existingTextMap);
-        if (missingText.length) {
-            try {
-                const inLines = this._matnrInWhere(missingText);
-                const maktRows = await rfc.readTable('MAKT', ['MATNR', 'MAKTX'], ["SPRAS = 'E'", 'AND ' + inLines[0], ...inLines.slice(1)], missingText.length);
-                for (const r of maktRows) {
-                    const key = String(r.MATNR || '').trim();
-                    if (key && r.MAKTX) textMap.set(key, String(r.MAKTX).trim());
-                }
-            } catch (err) {
-                LOG.warn(`searchMaterials MAKT lookup skipped: ${err?.message || err}`);
-            }
-        }
-        return matchedMatnrs.map((matnr) => {
+        const match = q && containsWhere(q, [['MATNR', 40], ['MAKTG', 40]]);
+        const numbers = async (table, where) => (await rfc.readTable(table, ['MATNR'], where)).map((r) => String(r.MATNR || '').trim()).filter(Boolean);
+        // One after the other: with an outdated password, parallel reads would each count as a failed sign-in in SAP.
+        const ofType = await numbers('MARA', PM_PLANT_MATERIAL_TYPES.map((type, i) => `${i ? 'OR ' : ''}MTART = '${type}'`));
+        const inPlant = await numbers('MARC', [`WERKS = '${plant}'`, "AND LVORM = ' '"]);
+        const byText = match ? await numbers('MAKT', ["SPRAS = 'E'", ...match]) : [];
+        const here = new Set(inPlant);
+        const named = new Set(byText);
+        // MAKT has no row for a material without an English text, so the number is compared here.
+        const shown = ofType.filter((matnr) => here.has(matnr) && (!q || matnr.includes(q) || named.has(matnr))).slice(0, 25);
+        const { textMap, unitMap } = await this._enrichMaterials(rfc, shown);
+        return shown.map((matnr) => {
             const code = /^\d+$/.test(matnr) ? matnr.replace(/^0+/, '') : matnr;
             const item = { code, name: textMap.get(matnr) || '', plant, source: `Plant ${plant}` };
             const unit = unitMap.get(matnr);
             if (unit) item.unit = unit;
             return item;
-        }).filter((r) => r.code);
+        });
     }
 
     /**
@@ -1097,7 +1032,7 @@ class MaintenanceOrderAdapter {
      * - When `scope === 'ORDER'` (or omitted with `maintenanceOrder`): returns existing order components/reservations
      *   (RESB) and Equipment/FL BOM items (EQST/TPST -> STPO).
      * - When `scope === 'PLANT'` (or `plant` provided without `maintenanceOrder`): returns materials extended to
-     *   that plant (MARC, not deletion-flagged) enriched with MAKT/MARA.
+     *   that plant (MARC, not deletion-flagged) enriched with MAKT/MARA. Without a plant it is refused.
      * - With no `plant` and no `maintenanceOrder`: falls back to legacy global MAKT search for backward compatibility.
      */
     async searchMaterials(query = '', plant = '', maintenanceOrder = '', scope = '') {
@@ -1113,8 +1048,9 @@ class MaintenanceOrderAdapter {
         if (mode === 'ORDER' && orderNo) {
             return this._searchOrderLinkedMaterials(rfc, q, rawPlant, orderNo);
         }
-        if (mode === 'PLANT' && rawPlant) {
-            return this._searchPlantMaterials(rfc, q, rawPlant);
+        if (mode === 'PLANT') {
+            if (!rawPlant) throw Object.assign(new Error('Select a plant before searching plant materials.'), { status: 400, $sanitize: false });
+            return rfc.withSharedConnection((shared) => this._searchPlantMaterials(shared, q, rawPlant));
         }
 
         const where = ["SPRAS = 'E'"];
@@ -1286,7 +1222,7 @@ class MaintenanceOrderAdapter {
 
         let row = null;
         try {
-            const url = `${SERVICE_PATH}/${ENTITY_SET}?$select=${SELECT_FIELDS}&$filter=${encodeURIComponent(`MaintenanceOrder eq ${odataString(orderNo)}`)}&$top=1&$format=json`;
+            const url = `${SERVICE_PATH}/${ENTITY_SET}?$select=${SELECT_FIELDS}&$filter=${encodeURIComponent(`MaintenanceOrder eq ${odataString(orderNo)}`)}&$top=1&${JSON_IN_ENGLISH}`;
             const res = await this.client.get(url);
             const results = res && res.data && res.data.d && Array.isArray(res.data.d.results) ? res.data.d.results : [];
             row = results.length ? _formatRow(results[0]) : null;

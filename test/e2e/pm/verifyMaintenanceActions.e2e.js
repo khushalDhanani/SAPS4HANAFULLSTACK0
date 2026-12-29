@@ -27,12 +27,18 @@ const NOT_RELOADED = {
     message: `SAP saved the change to maintenance order ${ORDER}, but the order could not be reloaded. Check it in SAP before making the change again.`
 };
 
+// As the server derives them from the whole status codes.
+const statusFields = (codes) => ({
+    isReleased: codes.includes('REL'),
+    componentsAllowed: codes.includes('REL') && !['TECO', 'CLSD', 'LKD', 'DLFL'].some((c) => codes.includes(c)),
+    statusState: codes.includes('LKD') || codes.includes('DLFL') ? 'Error' : codes.includes('TECO') ? 'Success' : codes.includes('REL') ? 'Information' : codes.includes('CRTD') ? 'Warning' : 'None'
+});
 const order = (status = 'CRTD', more = {}) => ({
     maintenanceOrder: ORDER, maintenanceOrderType: 'PM01', maintenanceOrderDesc: 'E2E pump', maintenanceNotification: NOTIFICATION,
-    maintenancePlanningPlant: '1120', maintenancePlant: '1120', mainWorkCenter: 'MECH', systemStatusText: status, statusLabel: status,
+    maintenancePlanningPlant: '1120', maintenancePlant: '1120', mainWorkCenter: 'MECH', systemStatusText: status, statusLabel: status || 'No Status', ...statusFields(status.split(' ')),
     costCenter: '', controllingArea: '1000',
     operations: [{ operation: '0010', controlKey: 'PM01', workCenter: 'MECH', plant: '1120', description: 'Check pump', status }],
-    components: [], partners: [], ...more
+    components: [], ...more
 });
 
 const drawing = (status) => ({
@@ -199,7 +205,8 @@ const CASES = [
     },
     {
         name: 'Component: a missing material is refused here, then one request with the quantity as a number',
-        answers: { addComponent: order('CRTD', { components: [component10] }) },
+        order: order('REL'),
+        answers: { addComponent: order('REL', { components: [component10] }) },
         run: async (s, net) => {
             const errs = [];
             await click(s, 'pmAddComponentBtn');
@@ -219,6 +226,7 @@ const CASES = [
     },
     {
         name: 'Component refused by SAP: the reason is in the dialog and the input stays',
+        order: order('REL'),
         answers: { addComponent: REFUSED },
         run: async (s, net) => {
             const errs = [];
@@ -233,16 +241,116 @@ const CASES = [
         }
     },
     {
-        name: 'A completed order offers no change',
-        order: order('TECO'),
+        name: 'Component: off until the order is released, then on without a new read',
+        answers: { releaseOrder: order('REL') },
+        run: async (s, net) => {
+            const errs = [];
+            same(errs, 'Add Component before', await ui(s, 'pmAddComponentBtn').isEnabled(), false);
+            same(errs, 'Add Operation before', await ui(s, 'pmAddOperationBtn').isEnabled(), true);
+            if (!/Release the order first/.test(await ui(s, 'pmAddComponentReason').innerText())) errs.push('the reason is not shown');
+            const reads = net.reads.getDetail;
+            await click(s, 'pmOrderReleaseBtn');
+            await pressBoxButton(s, 'OK');
+            same(errs, 'reads of the order', net.reads.getDetail, reads);
+            same(errs, 'reason after', await shown(s, 'pmAddComponentReason'), false);
+            await click(s, 'pmAddComponentBtn');
+            same(errs, 'dialog', await shown(s, 'pmAddComponentDialog'), true);
+            return errs;
+        }
+    },
+    ...[
+        ['PREL without REL is not released', 'CRTD MANC PREL', true, 'Release the order first', 'Warning'],
+        ['a locked order gives its status as the reason', 'REL LKD', false, 'REL LKD', 'Error'],
+        ['an order without a status says so', '', true, 'The order status could not be read', 'None']
+    ].map(([name, codes, release, reason, state]) => ({
+        name: `Component: ${name}`,
+        order: order(codes),
+        run: async (s) => {
+            const errs = [];
+            same(errs, 'Release offered', await shown(s, 'pmOrderReleaseBtn'), release);
+            same(errs, 'Add Component', await ui(s, 'pmAddComponentBtn').isEnabled(), false);
+            const text = await ui(s, 'pmAddComponentReason').innerText();
+            if (!text.includes(reason)) errs.push(`reason "${text}", expected "${reason}"`);
+            const css = await ui(s, 'pmOrderDetailStatus').getAttribute('class');
+            if (!css.split(' ').includes(`sapMObjStatus${state}`)) errs.push(`status colour "${css}", expected ${state}`);
+            return errs;
+        }
+    })),
+    {
+        name: 'Component: the material search starts in "Plant Materials", says when it shows only the first 25, needs a plant, and takes a suggestion',
+        order: order('REL'),
+        materials: Array.from({ length: 25 }, (_, i) => ({ code: `E2E-${i}`, name: 'Bearing', plant: '1120', source: 'Plant 1120', unit: 'KG' })),
+        run: async (s, net) => {
+            const errs = [];
+            const urls = [];
+            s.page.on('request', (r) => { if (r.url().includes('/searchMaterials(')) urls.push(decodeURIComponent(r.url())); });
+            await click(s, 'pmAddComponentBtn');
+            const sources = (await ui(s, 'pmAddCompMaterialScope').innerText()).trim().split(/\s*\n\s*/);
+            same(errs, 'sources', sources, ['Plant Materials', 'Order & BOM']);
+            await ui(s, 'pmAddCompMaterial').locator('[id$="-vhi"]').click();
+            await s.settle();
+            const list = s.page.locator('.sapMDialog').last();
+            if (!/first 25/.test(await list.innerText())) errs.push('the title does not name the first 25');
+            if (urls.length !== 1 || !/scope='PLANT'/.test(urls[0])) errs.push(`requests: ${urls.join(' ')}`);
+            await list.getByText('E2E-3', { exact: true }).click();
+            await s.settle();
+            same(errs, 'material', await input(s, 'pmAddCompMaterial').inputValue(), 'E2E-3');
+            await input(s, 'pmAddCompPlant').fill('');
+            await s.settle();
+            await ui(s, 'pmAddCompMaterial').locator('[id$="-vhi"]').click();
+            await s.settle();
+            same(errs, 'requests without a plant', net.reads.searchMaterials, 1);
+            if (!await s.page.getByText('Select a plant first').first().isVisible()) errs.push('the plant is not asked for');
+            await input(s, 'pmAddCompPlant').fill('1120');
+            await input(s, 'pmAddCompPlant').press('Tab');
+            await s.settle();
+            same(errs, 'field is red with a plant', await ui(s, 'pmAddCompMaterial').locator('.sapMInputBaseContentWrapperError').count(), 0);
+            await input(s, 'pmAddCompMaterial').fill('');
+            await input(s, 'pmAddCompUnit').fill('');
+            await input(s, 'pmAddCompMaterial').pressSequentially('BEA');
+            await s.page.waitForTimeout(400);
+            await s.settle();
+            await s.page.locator('.sapMSuggestionsPopover, .sapMSuggestionPopup').getByText('E2E-7', { exact: true }).first().click();
+            await s.settle();
+            same(errs, 'suggestion chosen', [await input(s, 'pmAddCompMaterial').inputValue(), await input(s, 'pmAddCompUnit').inputValue()], ['E2E-7', 'KG']);
+            return errs;
+        }
+    },
+    {
+        name: 'Component: a failed material search says why in the window and at the field, until the field is emptied',
+        order: order('REL'),
+        materialError: { status: 400, code: 'E2E', message: 'MARA cannot be read' },
+        run: async (s) => {
+            const errs = [];
+            const red = () => ui(s, 'pmAddCompMaterial').locator('.sapMInputBaseContentWrapperError').count();
+            await click(s, 'pmAddComponentBtn');
+            await ui(s, 'pmAddCompMaterial').locator('[id$="-vhi"]').click();
+            await s.settle();
+            const list = s.page.locator('.sapMDialog').last();
+            if (!/MARA cannot be read/.test(await list.innerText())) errs.push('the reason is not in the window');
+            await list.getByRole('button', { name: 'Cancel', exact: true }).click();
+            await s.settle();
+            await input(s, 'pmAddCompMaterial').pressSequentially('BEA');
+            await s.page.waitForTimeout(400);
+            await s.settle();
+            same(errs, 'field is red after the failure', await red(), 1);
+            await input(s, 'pmAddCompMaterial').fill('');
+            await s.settle();
+            same(errs, 'field is red when empty', await red(), 0);
+            return errs;
+        }
+    },
+    ...['TECO', 'TECO DLFL'].map((codes) => ({
+        name: `A completed order (${codes}) offers no change, and there is no Partners section`,
+        order: order(codes),
         run: async (s) => {
             const open = [];
-            for (const id of ['pmOrderReleaseBtn', 'pmOrderScheduleBtn', 'pmOrderTecoBtn', 'pmOrderCostCenterBtn', 'pmAddOperationBtn', 'pmAddComponentBtn']) {
+            for (const id of ['pmOrderReleaseBtn', 'pmOrderScheduleBtn', 'pmOrderTecoBtn', 'pmOrderCostCenterBtn', 'pmAddOperationBtn', 'pmAddComponentBtn', 'pmAddComponentReason', 'pmOrderPartnersSection']) {
                 if (await shown(s, id)) open.push(id);
             }
             return open.length ? [`still offered: ${open.join(', ')}`] : [];
         }
-    },
+    })),
     {
         name: 'Drawing upload: no file is refused here, a file is sent once with a key, an unattached one gives a warning',
         answers: { uploadDrawing: { ...drawing('PENDING'), orderAttached: false } },
@@ -323,6 +431,7 @@ const CASES = [
 
 const read = (name, c, net) => {
     if (name === 'getDetail') return net.order;
+    if (name === 'searchMaterials') return c.materialError ? { failed: c.materialError } : { value: c.materials || [] };
     return { value: name === 'listDrawings' ? c.drawings || [] : [] };
 };
 

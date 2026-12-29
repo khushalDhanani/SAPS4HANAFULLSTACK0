@@ -25,7 +25,7 @@ const json = (status, body) => ({
 });
 
 /**
- * Answers the whole service: GET from read(name, c, net), POST from c.answers[name], which is a result,
+ * Answers the whole service: GET from read(name, c, net), which is a result or { failed: { status, code, message } }, POST from c.answers[name], which is a result,
  * { status, code, message } for an error, or 'lost' for a dropped connection. A POST without an answer fails the case.
  * An answer may be a function of net, and it and read() may return a promise, to answer late.
  */
@@ -35,7 +35,8 @@ async function mockService(page, { service, read }, c, net) {
         const name = decodeURIComponent(new URL(req.url()).pathname).slice(service.length).split('(')[0];
         if (req.method() === 'GET') {
             net.reads[name] = (net.reads[name] || 0) + 1;
-            return route.fulfill(json(200, await read(name, c, net)));
+            const got = await read(name, c, net);
+            return route.fulfill(got.failed ? json(got.failed.status, { error: got.failed }) : json(200, got));
         }
         net.writes.push({ action: name, body: req.postDataJSON(), key: req.headers()['idempotency-key'] });
         let answer = (c.answers || {})[name];

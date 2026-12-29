@@ -103,7 +103,10 @@ describe.each([
 ])('%s', (flow, url, body, changed, proto, method, number) => {
   const key = (suffix) => `test-add-${flow}-${suffix}`;
   let sap;
-  beforeEach(() => { sap = jest.spyOn(proto, method).mockResolvedValue({}); });
+  beforeEach(() => {
+    sap = jest.spyOn(proto, method).mockResolvedValue({});
+    jest.spyOn(MaintenanceOrderAdapter.prototype, 'getDetail').mockResolvedValue({ systemStatusText: 'REL', componentsAllowed: true });
+  });
 
   test('saved: a repeat and a changed repeat are told so and do not reach SAP', async () => {
     expect((await post(url, body, key('again'))).status).toBe(200);
@@ -141,6 +144,24 @@ describe.each([
     expect((await post(url, changed, key('refused'))).status).toBe(200);
     expect(sap).toHaveBeenCalledTimes(2);
   });
+});
+
+test('a component refused because of the order status may be sent with the same key once the order is released', async () => {
+  const sap = jest.spyOn(MaintenanceOrderAdapter.prototype, 'addComponent').mockResolvedValue({});
+  const detail = jest.spyOn(MaintenanceOrderAdapter.prototype, 'getDetail');
+  const send = () => post(`${PM}/addComponent`, { input: COMPONENT }, 'test-add-component-release');
+  detail.mockResolvedValue({ systemStatusText: 'CRTD', statusState: 'Warning', statusLabel: 'Created', componentsAllowed: false });
+  expect(await send()).toMatchObject({ status: 409, message: expect.stringContaining('Release the order first') });
+  detail.mockRejectedValue(Object.assign(new Error('gateway timeout'), { status: 504 }));
+  expect(await send()).toMatchObject({ status: 503, message: expect.stringContaining('NOT posted') });
+  expect(await attempt('test-add-component-release')).toMatchObject({ status: 'REJECTED', documentNumber: '' });
+  expect(sap).not.toHaveBeenCalled();
+  detail.mockResolvedValue({ systemStatusText: 'REL', componentsAllowed: true });
+  expect((await send()).status).toBe(200);
+  // Saved already, so the order status no longer matters.
+  detail.mockResolvedValue({ systemStatusText: 'TECO', statusState: 'Success', statusLabel: 'Technically completed', componentsAllowed: false });
+  expect(await send()).toMatchObject({ status: 409, code: 'REQUEST_ALREADY_SAVED' });
+  expect(sap).toHaveBeenCalledTimes(1);
 });
 
 test('a repeated packing instruction answers with its id for navigation, or only the number when SAP cannot be read', async () => {

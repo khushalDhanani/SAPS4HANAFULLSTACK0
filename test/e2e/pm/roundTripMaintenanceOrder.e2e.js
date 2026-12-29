@@ -83,8 +83,7 @@ async function roundTripMaintenanceOrder({ baseUrl }) {
                     maintPriority: '2',
                     systemStatusText: 'TECO',
                     operations: [{ operation: '0010', controlKey: 'PM01', workCenter: 'MECH', plant: '1120', description: 'Inspect pump' }],
-                    components: [{ operation: '0010', component: '0010', product: '7000000001', description: 'Bearing', requiredQuantity: '1 NOS', plant: '1120', storageLocation: 'HS01' }],
-                    partners: []
+                    components: [{ operation: '0010', component: '0010', product: '7000000001', description: 'Bearing', requiredQuantity: '1 NOS', plant: '1120', storageLocation: 'HS01' }]
                 })
             });
         });
