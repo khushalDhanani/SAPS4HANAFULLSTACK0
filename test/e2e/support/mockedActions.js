@@ -27,17 +27,19 @@ const json = (status, body) => ({
 /**
  * Answers the whole service: GET from read(name, c, net), POST from c.answers[name], which is a result,
  * { status, code, message } for an error, or 'lost' for a dropped connection. A POST without an answer fails the case.
+ * An answer may be a function of net, and it and read() may return a promise, to answer late.
  */
 async function mockService(page, { service, read }, c, net) {
-    await page.route((url) => url.pathname.startsWith(service) && !url.pathname.endsWith('$metadata'), (route) => {
+    await page.route((url) => url.pathname.startsWith(service) && !url.pathname.endsWith('$metadata'), async (route) => {
         const req = route.request();
         const name = decodeURIComponent(new URL(req.url()).pathname).slice(service.length).split('(')[0];
         if (req.method() === 'GET') {
             net.reads[name] = (net.reads[name] || 0) + 1;
-            return route.fulfill(json(200, read(name, c, net)));
+            return route.fulfill(json(200, await read(name, c, net)));
         }
         net.writes.push({ action: name, body: req.postDataJSON(), key: req.headers()['idempotency-key'] });
-        const answer = (c.answers || {})[name];
+        let answer = (c.answers || {})[name];
+        if (typeof answer === 'function') answer = await answer(net);
         if (answer === 'lost') return route.abort('connectionreset');
         if (!answer) { net.unexpected.push(name); return route.fulfill(json(500, { error: { code: '500', message: `not mocked: ${name}` } })); }
         return route.fulfill(answer.code ? json(answer.status, { error: { code: answer.code, message: answer.message } }) : json(200, answer));

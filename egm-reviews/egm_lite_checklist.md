@@ -7,7 +7,8 @@
 
 **Spec review:** 8 findings of a fresh reviewer, all accepted and worked in below.
 
-**Result:** all points done on 2026-12-29, committed on `stable`, not deployed. After the fixes: 5,904 unit and integration tests passed, 13 skipped; 15 of 15 browser
+**Result:** all points done on 2026-12-29, live on the server since then (release `d85c7b6a`). The review of the finished diff
+found six more points, see "Second round". After the fixes: 5,904 unit and integration tests passed, 13 skipped; 15 of 15 browser
 suites without SAP passed; the server check S1 passed. F2b: no other create form has the fault. Proof: `WORKSTATUS.md`, Changes Log.
 
 **Audit result:** 5,893 unit and integration tests passed, 13 skipped (live SAP tests and one local certificate check); 14 of 14
@@ -57,7 +58,29 @@ browser suites without SAP passed; lint, UI5 lint, secret scan, accessibility an
 ## Check on the server, READ-ONLY
 
 - [x] **S1** Field lengths on the create screens of release `5d1514a7`, in the owner's Chrome. Nothing is saved. If
-  Chrome is not available: NOT VERIFIED. This release does not hold F1 to F5, BC-37 and BC-38; their server check stays open.
+  Chrome is not available: NOT VERIFIED. That release did not hold F1 to F5, BC-37 and BC-38; they were
+  checked on `d85c7b6a` (`BROWSER_CHECK_2026-12-28.md`, seventh check).
+
+## Second round: findings of the diff review
+
+Baseline: commit `536c45e8`, clean working tree. A fresh reviewer gave 6 findings, all accepted.
+
+**Result:** all points done on 2026-12-29, not committed. 5,921 unit and integration tests passed, 13 skipped; 15 of 15 browser suites
+without SAP passed. G7: operation, component and drawing send one key per dialog; a repeated cost center sets the same value; the role
+screens write only the app's own database. No fault found there by reading the code.
+
+- [x] **G1 (High) A notification can get lost.** After a lost connection the form keeps its key. An equipment taken over then goes out with
+  the old key, and the server answers with the first notification as if it were the new one. Server: a known key with other content is
+  refused (409, "Nothing was saved this time"). Screen: a takeover starts an empty form with a new key; that refusal turns Create off.
+- [x] **G2 (Low) Unclear 409 answers.** `srv/pm/maintenance-notification/service.js` uses the wording of `transactionAttempt.js`, so the form
+  turns Create off.
+- [x] **G3 (Low) Late answer.** An answer changes the form only if the form still has the key that was sent.
+- [x] **G4 (Low) Plant name after Reset.** A late plant lookup writes the name only if the plant is still in the form.
+- [x] **G5 (Low) Maintenance order form.** Reset clears the names of equipment, functional location and work center. The rules of G1 (screen)
+  and G3 apply there too; its server already refuses a reused key.
+- [x] **G6 (Low) Records.** This file, the BC table and the branch text in `docs/deployment/docker.md`.
+- [x] **G7 Check.** Dialogs for operation, component, cost center and drawing, and the role screens: second send after a success.
+- [x] **G8 Tests.** Unit, integration and browser cases that fail before the fix; then the full run.
 
 ## Not in this checklist, with the reason
 

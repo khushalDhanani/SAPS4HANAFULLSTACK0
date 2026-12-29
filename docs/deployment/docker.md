@@ -210,8 +210,9 @@ Keep the backup from step 3 until normal use is verified.
   `development`.
 - Every commit, push, merge and branch deletion below needs the owner's approval (`AGENTS.md`, "Approval gates").
 - Use merge commits, not squash. Never force-push, never commit directly to `main` or `development`.
-- After each merge into `main`, `development` is one merge commit behind, and GitHub blocks the next release as out of
-  date. Before new work, bring `stable` up to date: merge `origin/development` and `origin/main` into it.
+- After each merge into `main`, `development` is one merge commit behind. GitHub can show the next release as behind
+  while its checks run; on 2026-12-29 it could be merged normally once they had passed. `development` cannot be updated
+  directly, only by pull request. Before new work, bring `stable` up to date: merge `origin/development` and `origin/main` into it.
 - Dependabot opens security updates against `main`. Change their base branch to `development`, then close and reopen
   the pull request to run the checks again.
 - Never delete `main`, `development` or `stable`. Delete any other branch once its pull request is merged, never one

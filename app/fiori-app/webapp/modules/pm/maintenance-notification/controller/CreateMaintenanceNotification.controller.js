@@ -157,7 +157,9 @@ sap.ui.define([
             var oModel = this.getView().getModel("pmCreateNotifView");
             this._syncCreatePermission();
             // The form keeps its data between visits: after a create (done or unconfirmed), that notification must not be ready to send again.
-            if (oModel.getProperty("/submitBlocked")) { this.onResetForm(); }
+            // An equipment taken over is a new notification too: with the old key the server would take it for a repeat.
+            var oPrefill = this._takePrefill();
+            if (oPrefill || oModel.getProperty("/submitBlocked")) { this.onResetForm(); }
             oModel.setProperty("/errorText", "");
             oModel.setProperty("/validation", emptyValidation());
 
@@ -168,33 +170,7 @@ sap.ui.define([
                 oModel.setProperty("/form/malfunctionStartTime", localTimeNow());
             }
 
-            try {
-                if (typeof window !== "undefined" && window.sessionStorage) {
-                    var sPrefill = window.sessionStorage.getItem("pmPrefillNotifEquip");
-                    if (sPrefill) {
-                        window.sessionStorage.removeItem("pmPrefillNotifEquip");
-                        var oPrefill = JSON.parse(sPrefill);
-                        if (oPrefill.plant) {
-                            oModel.setProperty("/form/plant", oPrefill.plant);
-                            this._lastPlant = String(oPrefill.plant).trim().toUpperCase();
-                            ODataClient.get("/odata/v4/notification/searchPlants(query=" + PmListState.encodeODataString(oPrefill.plant) + ")")
-                                .then(function (res) {
-                                    var aRows = (res && Array.isArray(res.value)) ? res.value : (Array.isArray(res) ? res : []);
-                                    var oP = aRows.find(function (r) { return String(r.code || "").toUpperCase() === String(oPrefill.plant).trim().toUpperCase(); });
-                                    if (oP && oP.name) { oModel.setProperty("/selectedPlantName", oP.code + " — " + oP.name); }
-                                }).catch(function () {});
-                        }
-                        if (oPrefill.equipment) { oModel.setProperty("/form/equipment", oPrefill.equipment); }
-                        if (oPrefill.equipmentName) { oModel.setProperty("/selectedEquipName", oPrefill.equipment + " — " + oPrefill.equipmentName); }
-                        if (oPrefill.functionalLocation) { oModel.setProperty("/form/functionalLocation", oPrefill.functionalLocation); }
-                        if (oPrefill.functionalLocationName) {
-                            oModel.setProperty("/equipmentFlInfo", oPrefill.functionalLocation + " — " + oPrefill.functionalLocationName);
-                        } else if (oPrefill.functionalLocation) {
-                            oModel.setProperty("/equipmentFlInfo", this.getText("maintNotifUiInstalledAtFunctionalLocation", [oPrefill.functionalLocation], "Installed at Functional Location: {0}"));
-                        }
-                    }
-                }
-            } catch (_e) { /* ignore storage errors */ }
+            if (oPrefill) { this._applyPrefill(oPrefill); }
 
             var sUser = this._getLoggedInUsername();
             if (sUser && !oModel.getProperty("/form/reportedBy")) {
@@ -212,6 +188,43 @@ sap.ui.define([
             }
 
             this._loadValueHelps();
+        },
+
+        /** @returns {object|null} the equipment handed over by the installed equipment page; it is handed over once */
+        _takePrefill: function () {
+            try {
+                var sPrefill = window.sessionStorage.getItem("pmPrefillNotifEquip");
+                window.sessionStorage.removeItem("pmPrefillNotifEquip");
+                return sPrefill ? JSON.parse(sPrefill) : null;
+            } catch (_e) {
+                return null; // no storage, or not readable
+            }
+        },
+
+        _applyPrefill: function (oPrefill) {
+            var oModel = this.getView().getModel("pmCreateNotifView");
+            if (oPrefill.plant) {
+                var sPlant = String(oPrefill.plant).trim().toUpperCase();
+                oModel.setProperty("/form/plant", oPrefill.plant);
+                this._lastPlant = sPlant;
+                ODataClient.get("/odata/v4/notification/searchPlants(query=" + PmListState.encodeODataString(oPrefill.plant) + ")")
+                    .then(function (res) {
+                        var aRows = (res && Array.isArray(res.value)) ? res.value : (Array.isArray(res) ? res : []);
+                        var oP = aRows.find(function (r) { return String(r.code || "").toUpperCase() === sPlant; });
+                        // The form may have been reset meanwhile.
+                        if (oP && oP.name && String(oModel.getProperty("/form/plant") || "").trim().toUpperCase() === sPlant) {
+                            oModel.setProperty("/selectedPlantName", oP.code + " — " + oP.name);
+                        }
+                    }).catch(function () {});
+            }
+            if (oPrefill.equipment) { oModel.setProperty("/form/equipment", oPrefill.equipment); }
+            if (oPrefill.equipmentName) { oModel.setProperty("/selectedEquipName", oPrefill.equipment + " — " + oPrefill.equipmentName); }
+            if (oPrefill.functionalLocation) { oModel.setProperty("/form/functionalLocation", oPrefill.functionalLocation); }
+            if (oPrefill.functionalLocationName) {
+                oModel.setProperty("/equipmentFlInfo", oPrefill.functionalLocation + " — " + oPrefill.functionalLocationName);
+            } else if (oPrefill.functionalLocation) {
+                oModel.setProperty("/equipmentFlInfo", this.getText("maintNotifUiInstalledAtFunctionalLocation", [oPrefill.functionalLocation], "Installed at Functional Location: {0}"));
+            }
         },
 
         _loadValueHelps: function () {
@@ -762,6 +775,7 @@ sap.ui.define([
             }
             this._lastPlant = "";
             oModel.setProperty("/form", oForm);
+            oModel.setProperty("/busy", false); // a request still running belongs to the old form
             oModel.setProperty("/submitBlocked", false);
             oModel.setProperty("/selectedPlantName", "");
             oModel.setProperty("/selectedEquipName", "");
@@ -865,16 +879,19 @@ sap.ui.define([
             };
 
             var that = this;
+            // A slow answer must not touch the form of the next notification.
+            var fnSameForm = function () { return oModel.getProperty("/form/requestKey") === oPayload.requestKey; };
             return ODataClient.post("/odata/v4/notification/createNotification", oPayload)
                 .then(function (res) {
                     var oResult = res && res.value ? res.value : res;
                     var sNum = oResult && oResult.notificationNumber ? String(oResult.notificationNumber) : "";
                     var sMsg = (oResult && oResult.message) || that.getText("maintNotifUiNotificationCreatedInSAPS4HANA", [sNum], "Notification {0} created in SAP S/4HANA.");
+                    MessageToast.show(sMsg, { closeOnBrowserNavigation: false });
+                    if (!fnSameForm()) { return; }
                     oModel.setProperty("/createdNumber", sNum);
                     oModel.setProperty("/successText", sMsg);
                     // The notification exists: a second create would duplicate it. Opening the page again starts a new form.
                     oModel.setProperty("/submitBlocked", true);
-                    MessageToast.show(sMsg, { closeOnBrowserNavigation: false });
                     that.getOwnerComponent().getRouter().navTo("maintenanceNotifications");
                 })
                 .catch(function (err) {
@@ -882,12 +899,16 @@ sap.ui.define([
                     var sErr = (err && err.status === 403 && !bSapForbidden)
                         ? that._noPermissionMessage()
                         : ((err && err.message) || that.getText("maintNotifUiFailedToCreateMaintenanceNotificationInSAPS", null, "Failed to create maintenance notification in SAP S/4HANA."));
-                    sErr = that.blockSubmitIfNotConfirmed(oModel, sErr) || sErr;
-                    oModel.setProperty("/errorText", sErr);
+                    if (fnSameForm()) {
+                        sErr = that.blockSubmitIfNotConfirmed(oModel, sErr) || sErr;
+                        // This form's key belongs to a saved notification, so only a new form can send again.
+                        if (err && err.code === "REQUEST_ALREADY_SAVED") { oModel.setProperty("/submitBlocked", true); }
+                        oModel.setProperty("/errorText", sErr);
+                    }
                     MessageBox.error(sErr);
                 })
                 .finally(function () {
-                    oModel.setProperty("/busy", false);
+                    if (fnSameForm()) { oModel.setProperty("/busy", false); }
                 });
         }
     });

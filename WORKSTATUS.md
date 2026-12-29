@@ -8,6 +8,7 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Current Status
 
+- **Review of the notification fixes: a notification could get lost, BC-41, and late answers changed the next form, BC-42, both fixed (`2026-12-29 12:57 IST`) — PARTIAL (not committed, not deployed):** release `d85c7b6a` on the server still has BC-41. Until the next release: after a connection error check SAP, then press Reset. Details in the Changes Log.
 - **Release `d85c7b6a` runs on the server (`2026-12-29 12:36 IST`) — PASS (display only):** BC-38 and BC-40 work there; the code of BC-37 and BC-39 is there, its unclear SAP answer was not provoked. Details in the Changes Log.
 - **Audit finished; a created notification could be sent a second time, BC-40, and unclear notification changes, BC-39, fixed (`2026-12-29 12:18 IST`) — PARTIAL (committed on `stable`, not deployed):** 14 of 14 new browser cases pass with simulated answers. The field lengths work on the server (release `5d1514a7`). Details in the Changes Log.
 - **BC-37 and BC-38 on the maintenance order page fixed, with a new browser test (`2026-12-29 12:04 IST`) — PARTIAL (committed on `stable`, not deployed):** 16 of 16 cases pass with simulated answers. Nothing was sent to SAP.
@@ -148,7 +149,7 @@ Checked and shortened on 2026-12-29 11:53 IST. A closed point and its proof are 
 
 **1. Ready, needs only the owner's approval**
 
-- Nothing in the code waits for a release: `d85c7b6a` runs on the server (2026-12-29).
+- Release with the fixes of BC-41 (High) and BC-42; `d85c7b6a` runs on the server (2026-12-29).
 
 **2. Owner decides**
 
@@ -197,6 +198,19 @@ Checked and shortened on 2026-12-29 11:53 IST. A closed point and its proof are 
 - Mac only: the local `backend` container still runs code from before the AI removal (rebuild it); the image `saps4hana-mm-agent` is unused; the owner removes the AI keys from the local settings files and revokes them at the providers.
 
 ## Changes Log
+
+### 2026-12-29 12:57 IST — Notifications: no lost notification (BC-41), late answers (BC-42) — PARTIAL (not committed, not deployed)
+
+- **REASON:** an independent review of the diff behind BC-37 to BC-40 gave 6 findings, all accepted; the owner asked to fix them (`egm-reviews/egm_lite_checklist.md`, second round).
+- **CHANGE BC-41 (High), server:** `srv/pm/maintenance-notification/service.js`: a request key that was used for a notification with another type, description, plant, equipment or functional location is refused (409, "Nothing was saved this time"). Before, the first notification was reported as the new one. The two other 409 answers now use the wording of `transactionAttempt.js`, so the form turns Create off.
+- **CHANGE BC-41, screen:** `CreateMaintenanceNotification.controller.js` and `CreateMaintenanceOrder.controller.js`: an equipment or a notification taken over starts an empty form with a new key.
+- **CHANGE BC-42 (Low):** an answer changes the form only while the form still has the key that was sent; otherwise only the message is shown. A late plant lookup no longer brings the plant name back after Reset. Reset of the maintenance order form also clears the names of equipment, functional location and work center.
+- **DOCUMENTS:** the wrong sentence about blocked releases in `docs/deployment/docker.md`, "Branch flow", is corrected; BC-37 to BC-40 are marked as on the server.
+- **CHECKED, no fault (by reading the code):** second send in the dialogs for operation, component, cost center and drawing, and in the role screens.
+- **KNOWN LIMIT:** the record of a request holds no long text, priority, reporter or dates. If only those are changed after a lost connection and the form is sent again, the server still answers with the first notification and its number. A comparison needs a new database column.
+- **TEST DECISION:** TEST ADDED: 4 browser cases for the notification form and 1 for the order form, 6 integration cases, 10 unit cases; `createMaintenanceOrderController.test.js` was split from `maintenanceOrderDetailController.test.js`. TEST UPDATED: two older notification tests expected the old texts and codes, one of them repeated a request without its plant. Before the fix 9 unit, 7 integration and 3 browser cases failed. The browser case of the order form was written after the fix; its unit cases failed before it.
+- **VALIDATION:** full unit and integration suite with coverage 465 suites, 5,921 passed, 13 skipped (live SAP tests and one local certificate check), lines 98.63 %; all 15 browser suites without SAP pass; accessibility 4 of 4, performance 3 of 3; ESLint and UI5 lint clean. A first coverage run failed on one of the older tests above, corrected and run again.
+- **NOT VERIFIED:** real SAP answers and the server. **ASSUMPTIONS:** the simulated answers use the texts and codes of the server code. **ROLLBACK:** revert; no database change. **NEXT:** commit and push when the owner approves, then the release.
 
 ### 2026-12-29 12:36 IST — Release `d85c7b6a` deployed and checked on the server — PASS (display only)
 

@@ -66,6 +66,32 @@ describe('Integration: MaintenanceNotificationService idempotency, reconciliatio
         expect(mockCreate).toHaveBeenCalledTimes(1);
     });
 
+    test.each([
+        ['equipment', 'EQ2'], ['functionalLocation', 'FL2'], ['plant', '1130'], ['description', 'Another fault'], ['notificationType', 'I1']
+    ])('refuses a used requestKey when the %s differs, instead of reporting the first notification as the new one', async (field, value) => {
+        mockCreate.mockResolvedValue({ success: true, notificationNumber: '000010000777', notificationType: 'M1', status: 'CREATED', message: 'ok', sapMessages: [] });
+        const send = (data) => srv.tx({ user: new cds.User({ id: 'khushal', roles: ['Admin'] }) }).send('createNotification', data);
+        const data = { requestKey: 'req-other-1', notificationType: 'M1', description: 'Motor', plant: '1120', equipment: 'EQ1', functionalLocation: 'FL1' };
+        await send(data);
+        await expect(send({ ...data, [field]: value })).rejects.toMatchObject({
+            code: 'REQUEST_ALREADY_SAVED', message: expect.stringMatching(/already saved in SAP \(10000777\)\. Nothing was saved this time/)
+        });
+        expect(mockCreate).toHaveBeenCalledTimes(1);
+        expect(await cds.db.run(cds.ql.SELECT.one.from(AUDIT_ENTITY).where({ requestKey: 'req-other-1' }))).toMatchObject({ status: 'CREATED', equipment: 'EQ1' });
+    });
+
+    test('an unclear first send: another content is refused after SAP shows the first one, and stays unclear while SAP does not', async () => {
+        mockCreate.mockRejectedValueOnce(Object.assign(new Error('Commit timed out'), { status: 504, code: 'RFC_TIMEOUT', uncertainCommit: true, candidateNumber: '000010000888' }));
+        const send = (equipment) => srv.tx({ user: new cds.User({ id: 'khushal', roles: ['Admin'] }) })
+            .send('createNotification', { requestKey: 'req-other-2', notificationType: 'M1', description: 'Motor', plant: '1120', equipment });
+        await expect(send('EQ1')).rejects.toThrow(/NOT confirmed/);
+        mockGetDetail.mockResolvedValueOnce(null);
+        await expect(send('EQ1')).rejects.toMatchObject({ code: 'SAP_WRITE_NOT_CONFIRMED', message: expect.stringMatching(/NOT confirmed \(notification 10000888\)/) });
+        mockGetDetail.mockResolvedValue({ notificationNumber: '000010000888', notificationType: 'M1' });
+        await expect(send('EQ2')).rejects.toMatchObject({ code: 'REQUEST_ALREADY_SAVED' });
+        expect(mockCreate).toHaveBeenCalledTimes(1);
+    });
+
     test('records UNCERTAIN_TIMEOUT on commit timeout and reconciles via BAPI_ALM_NOTIF_GET_DETAIL on retry', async () => {
         const timeoutErr = Object.assign(new Error('Commit timed out'), {
             status: 504,
@@ -166,7 +192,7 @@ describe('Integration: MaintenanceNotificationService idempotency, reconciliatio
         await expect(
             srv.tx({ user: new cds.User({ id: 'khushal', roles: ['Admin'] }) })
                 .send('createNotification', { requestKey: 'req-conc-1', notificationType: 'M1', description: 'Concurrent 1' })
-        ).rejects.toThrow(/already in progress/);
+        ).rejects.toMatchObject({ code: 'REQUEST_IN_PROGRESS', message: expect.stringMatching(/still being processed\. Check it in SAP before/) });
 
         releaseFirst();
         const [r1, r2] = await Promise.all([p1, p2]);
