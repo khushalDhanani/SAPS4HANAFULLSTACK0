@@ -71,8 +71,9 @@ describe('Integration: MaintenanceOrderService', () => {
         expect(mockOrder.addOperation).not.toHaveBeenCalled();
         expect(mockOrder.addComponent).not.toHaveBeenCalled();
         mockOrder.getDetail.mockResolvedValue({ maintenancePlanningPlant: '1120', maintenancePlant: '1120' });
-        await send('addOperation', { input: { ...op, plant: '1120' } }, maint);
-        expect(mockOrder.addOperation).toHaveBeenCalledWith(expect.objectContaining({ plant: '1120' }));
+        const serviceLines = [{ service: '3000203', shortText: 'Pipeline', quantity: 2, unit: 'NOS', price: 10.5 }];
+        await send('addOperation', { input: { ...op, plant: '1120', serviceLines } }, maint);
+        expect(mockOrder.addOperation).toHaveBeenCalledWith(expect.objectContaining({ plant: '1120', serviceLines: [expect.objectContaining(serviceLines[0])] }));
     });
 
     describe.each([

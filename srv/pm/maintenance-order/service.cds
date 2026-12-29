@@ -161,6 +161,15 @@ service MaintenanceOrderService @(path: '/odata/v4/maintenance-order') {
     ])
     action   createOrder(input: CreateMaintenanceOrderInput)                                    returns MaintenanceOrderItem;
 
+    type ServiceLineInput {
+        service   : String(18); // empty for a line with only a text
+        shortText : String(40);
+        quantity  : Decimal(13, 3);
+        unit      : String(3);
+        price     : Decimal(11, 2);
+        glAccount : String(10); // required without a service; otherwise SAP takes the account of the service
+    };
+
     type AddOperationInput {
         maintenanceOrder       : String(12);
         operation              : String(4);
@@ -168,7 +177,8 @@ service MaintenanceOrderService @(path: '/odata/v4/maintenance-order') {
         workCenter             : String(8);
         plant                  : String(4);
         description            : String(40);
-        // Only for an external operation (PM02); price and currency are optional.
+        // Only for external operations. PM02 and PM03: material group, purchasing group and organization.
+        // PM02: the fields down to currency, price and currency optional. PM03: supplier (optional) and serviceLines.
         materialGroup          : String(9);
         purchasingGroup        : String(3);
         purchasingOrganization : String(4);
@@ -177,6 +187,8 @@ service MaintenanceOrderService @(path: '/odata/v4/maintenance-order') {
         unit                   : String(3);
         price                  : Decimal(11, 2);
         currency               : String(5);
+        supplier               : String(10);
+        serviceLines           : array of ServiceLineInput;
     };
 
     type GatePassItem {
@@ -318,7 +330,7 @@ service MaintenanceOrderService @(path: '/odata/v4/maintenance-order') {
     ])
     function searchWorkCenters(query: String(40), plant: String(4))                             returns array of ValueHelpOption;
 
-    // Read-only: codes and names for materialGroup, purchasingGroup, purchasingOrganization, costElement or supplier.
+    // Read-only: codes and names for materialGroup, purchasingGroup, purchasingOrganization, costElement, supplier or service (with its unit).
     @(requires: [
         'Viewer',
         'Admin',

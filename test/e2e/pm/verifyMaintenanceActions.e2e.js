@@ -167,7 +167,7 @@ const CASES = [
         }
     },
     {
-        name: 'External operation: PM02 shows the purchasing fields with proposals and names, and sends them once; PM03 is refused here',
+        name: 'External operation: PM02 shows the purchasing fields with proposals and names, and sends them once',
         answers: { addOperation: order('CRTD', { operations: [...order().operations, { ...operation20, controlKey: 'PM02' }] }) },
         run: async (s, net) => {
             const errs = [];
@@ -175,9 +175,6 @@ const CASES = [
             await click(s, 'pmAddOperationBtn');
             same(errs, 'purchasing group with PM01', await shown(s, 'pmAddOpPurchGroup'), false);
             await input(s, 'pmAddOpDesc').fill('New seal');
-            await key('PM03');
-            await click(s, 'pmAddOpSubmitBtn');
-            same(errs, 'requests with PM03', net.writes.length, 0);
             await key('PM02');
             same(errs, 'proposals', await Promise.all(['MaterialGroup', 'PurchGroup', 'PurchOrg', 'CostElement', 'Qty', 'Unit', 'Price'].map((f) => input(s, `pmAddOp${f}`).inputValue())),
                 ['SERV', '', 'AE01', '609000', '1', '', '']);
@@ -199,6 +196,47 @@ const CASES = [
             if (await shown(s, 'pmAddOperationDialog')) errs.push('the dialog is still open');
             await click(s, 'pmAddOperationBtn');
             same(errs, 'purchasing group in a new dialog', await shown(s, 'pmAddOpPurchGroup'), false);
+            return errs;
+        }
+    },
+    {
+        name: 'External services: PM03 shows service lines, a service brings its text and unit, and both lines are sent once',
+        answers: { addOperation: order('CRTD', { operations: [...order().operations, { ...operation20, controlKey: 'PM03' }] }) },
+        run: async (s, net) => {
+            const errs = [];
+            const table = ui(s, 'pmAddOpServiceLines');
+            const cell = (row, column) => table.locator('tbody tr.sapMLIB').nth(row).locator('input').nth(column);
+            const fill = async (row, column, value) => { await cell(row, column).fill(value); await cell(row, column).press('Tab'); };
+            await click(s, 'pmAddOperationBtn');
+            same(errs, 'service lines with PM01', await shown(s, 'pmAddOpServiceLines'), false);
+            await input(s, 'pmAddOpDesc').fill('Piping work');
+            await input(s, 'pmAddOpCtrlKey').fill('PM03');
+            await input(s, 'pmAddOpCtrlKey').press('Tab');
+            await s.settle();
+            same(errs, 'cost element with PM03', await shown(s, 'pmAddOpCostElement'), false);
+            await input(s, 'pmAddOpPurchGroup').fill('131');
+            await input(s, 'pmAddOpPurchGroup').press('Tab');
+            await click(s, 'pmAddOpSubmitBtn');
+            same(errs, 'requests with an empty line', net.writes.length, 0);
+            await cell(0, 0).press('F4');
+            await s.page.getByText('E2E Pipeline').last().click();
+            await s.settle();
+            same(errs, 'line of the service', await Promise.all([0, 1, 3, 5].map((c) => cell(0, c).inputValue())), ['3000203', 'E2E Pipeline', 'M3', '']);
+            await fill(0, 4, '12.5');
+            await click(s, 'pmAddOpAddLineBtn');
+            await fill(1, 1, 'Cleaning');
+            await fill(1, 2, '2');
+            await fill(1, 4, '3');
+            await click(s, 'pmAddOpSubmitBtn');
+            same(errs, 'requests', net.writes.map((w) => w.body), [{ input: {
+                maintenanceOrder: ORDER, operation: '0020', controlKey: 'PM03', workCenter: 'MECH', plant: '1120', description: 'Piping work',
+                materialGroup: 'SERV', purchasingGroup: '131', purchasingOrganization: 'AE01',
+                serviceLines: [
+                    { service: '3000203', shortText: 'E2E Pipeline', quantity: 1, unit: 'M3', price: 12.5, glAccount: '' },
+                    { service: '', shortText: 'Cleaning', quantity: 2, unit: 'NOS', price: 3, glAccount: '609000' }
+                ]
+            } }]);
+            if (await shown(s, 'pmAddOperationDialog')) errs.push('the dialog is still open');
             return errs;
         }
     },
@@ -570,7 +608,7 @@ const read = (name, c, net) => {
     if (name === 'listSapDrawings') return c.sapDrawings || { value: [] };
     if (name === 'searchPlants' && c.gatePass) return { value: [{ code: '1120', name: 'Main plant' }] };
     if (name === 'searchStorageLocations') return { value: [{ code: 'FB01', name: 'Fabrication' }, { code: 'MT01', name: 'Maintenance' }] };
-    if (name === 'searchPurchasing') return { value: [{ code: 'SERV', name: 'Services' }, { code: '131', name: 'Buyer A' }, { code: '10300001', name: 'E2E Acme Pumps, Surat' }] };
+    if (name === 'searchPurchasing') return { value: [{ code: 'SERV', name: 'Services' }, { code: '131', name: 'Buyer A' }, { code: '10300001', name: 'E2E Acme Pumps, Surat' }, { code: '3000203', name: 'E2E Pipeline', unit: 'M3' }] };
     return { value: name === 'listDrawings' ? c.drawings || [] : [] };
 };
 

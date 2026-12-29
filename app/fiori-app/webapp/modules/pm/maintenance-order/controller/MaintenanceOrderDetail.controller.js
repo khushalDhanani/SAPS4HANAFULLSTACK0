@@ -65,7 +65,8 @@ sap.ui.define([
                     { code: "H", name: "Hour" },
                     { code: "EA", name: "Each" },
                     { code: "LE", name: "Activity unit" },
-                    { code: "NOS", name: "Numbers" }
+                    { code: "NOS", name: "Numbers" },
+                    { code: "M3", name: "Cubic meter" }
                 ],
                 itemCategories: [
                     { code: "L", name: "Stock item" },

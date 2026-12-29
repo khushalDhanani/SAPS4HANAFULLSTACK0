@@ -5,17 +5,22 @@ sap.ui.define([
 ], function (MessageToast, PmValueHelp, ODataClient) {
     "use strict";
 
-    // Purchasing fields of an external operation.
-    var FIELDS = ["materialGroup", "purchasingGroup", "purchasingOrganization", "costElement"];
+    // Purchasing fields of external services (PM03) and of an external operation (PM02).
+    var SERVICE_FIELDS = ["materialGroup", "purchasingGroup", "purchasingOrganization"];
+    var FIELDS = SERVICE_FIELDS.concat("costElement");
+    // Every service line in SAP that has only a text uses this account.
+    var TEXT_LINE = { unit: "NOS", glAccount: "609000" };
 
     function trimmed(vValue) { return String(vValue || "").trim(); }
+    function isKey(sControlKey, sKey) { return trimmed(sControlKey).toUpperCase() === sKey; }
+    function newServiceLine() { return Object.assign({ service: "", shortText: "", quantity: "1", price: "" }, TEXT_LINE); }
 
     function search(sField, sQuery) {
         return ODataClient.get("/odata/v4/maintenance-order/searchPurchasing(field='" + sField + "',query='" + encodeURIComponent(trimmed(sQuery).replace(/'/g, "''")) + "')")
             .then(function (vRes) { return Array.isArray(vRes) ? vRes : (vRes && vRes.value) || []; });
     }
 
-    /** Part of the maintenance order page: the fields an external operation (PM02) needs in the "Add Operation" dialog. */
+    /** Part of the maintenance order page: the fields external operations (PM02, PM03) need in the "Add Operation" dialog. */
     return {
         /** Proposals by the owner (2026-12-29): on nearly all external operations in SAP. The user can change them. */
         _initExternalOperation: function (oForm) {
@@ -24,19 +29,19 @@ sap.ui.define([
             oModel.setProperty("/purchasingSuggestions", {});
             return Object.assign(oForm, {
                 materialGroup: "SERV", purchasingGroup: "", purchasingOrganization: "AE01", costElement: "609000",
-                quantity: "1", unit: "", price: "", currency: "INR"
+                quantity: "1", unit: "", price: "", currency: "INR",
+                supplier: "", serviceLines: [newServiceLine()]
             });
         },
 
-        isExternalOperation: function (sControlKey) { return trimmed(sControlKey).toUpperCase() === "PM02"; },
-        formatControlKeyState: function (sControlKey) { return trimmed(sControlKey).toUpperCase() === "PM03" ? "Error" : "None"; },
+        isExternalOperation: function (sControlKey) { return isKey(sControlKey, "PM02"); },
+        isExternalService: function (sControlKey) { return isKey(sControlKey, "PM03"); },
+        isPurchased: function (sControlKey) { return isKey(sControlKey, "PM02") || isKey(sControlKey, "PM03"); },
+        formatAddOperationWidth: function (sControlKey) { return isKey(sControlKey, "PM03") ? "72rem" : "32rem"; },
 
         /** What the operation needs beside its own fields, or null after telling the user what is missing. */
         _readPurchasing: function (oForm) {
-            if (this.formatControlKeyState(oForm.controlKey) === "Error") {
-                MessageToast.show(this.getText("maintOrderUiExternalServiceNotPossible", null, "External services (PM03) cannot be added here yet. Add this operation in SAP."));
-                return null;
-            }
+            if (this.isExternalService(oForm.controlKey)) { return this._readServices(oForm); }
             if (!this.isExternalOperation(oForm.controlKey)) { return {}; }
             var oData = { quantity: Number(oForm.quantity), unit: trimmed(oForm.unit) };
             FIELDS.forEach(function (sField) { oData[sField] = trimmed(oForm[sField]); });
@@ -55,11 +60,77 @@ sap.ui.define([
             return oData;
         },
 
+        _readServices: function (oForm) {
+            var oData = {};
+            SERVICE_FIELDS.forEach(function (sField) { oData[sField] = trimmed(oForm[sField]); });
+            if (Object.values(oData).some(function (v) { return !v; })) {
+                MessageToast.show(this.getText("maintOrderUiServiceFieldsAreRequired", null, "Material Group, Purchasing Group, and Purchasing Organization are required."));
+                return null;
+            }
+            if (trimmed(oForm.supplier)) { oData.supplier = trimmed(oForm.supplier); }
+            oData.serviceLines = (oForm.serviceLines || []).map(function (oLine) {
+                return {
+                    service: trimmed(oLine.service), shortText: trimmed(oLine.shortText), quantity: Number(oLine.quantity),
+                    unit: trimmed(oLine.unit), price: Number(oLine.price), glAccount: trimmed(oLine.glAccount)
+                };
+            });
+            var iWrong = oData.serviceLines.findIndex(function (o) {
+                return !o.shortText || !o.unit || !(o.quantity > 0) || !(o.price > 0) || !(o.service || o.glAccount);
+            });
+            if (iWrong !== -1 || !oData.serviceLines.length) {
+                MessageToast.show(this.getText("maintOrderUiServiceLineIncomplete", [Math.max(iWrong, 0) + 1],
+                    "Service line " + (Math.max(iWrong, 0) + 1) + ": enter a text, a quantity, a unit and a price, and a G/L account if no service is chosen."));
+                return null;
+            }
+            return oData;
+        },
+
+        onAddServiceLine: function () {
+            var oModel = this.getView().getModel("pmOrderDetail");
+            oModel.setProperty("/opForm/serviceLines", (oModel.getProperty("/opForm/serviceLines") || []).concat(newServiceLine()));
+        },
+        onRemoveServiceLine: function (oEvent) {
+            var oModel = this.getView().getModel("pmOrderDetail");
+            var oLine = oEvent.getSource().getBindingContext("pmOrderDetail").getObject();
+            oModel.setProperty("/opForm/serviceLines", oModel.getProperty("/opForm/serviceLines").filter(function (o) { return o !== oLine; }));
+        },
+        /** Text, unit and account belong to the service: SAP finds the account itself. */
+        _setService: function (sPath, oService) {
+            var oModel = this.getView().getModel("pmOrderDetail");
+            oModel.setProperty(sPath + "/service", oService.code);
+            oModel.setProperty(sPath + "/shortText", oService.name);
+            oModel.setProperty(sPath + "/unit", oService.unit || TEXT_LINE.unit);
+            oModel.setProperty(sPath + "/glAccount", "");
+        },
+        onLiveChangeService: function (oEvent) {
+            var oModel = this.getView().getModel("pmOrderDetail");
+            var sPath = oEvent.getSource().getBindingContext("pmOrderDetail").getPath() + "/glAccount";
+            var sAccount = oModel.getProperty(sPath);
+            if (trimmed(oEvent.getParameter("value"))) {
+                if (sAccount === TEXT_LINE.glAccount) { oModel.setProperty(sPath, ""); }
+            } else if (!sAccount) { oModel.setProperty(sPath, TEXT_LINE.glAccount); }
+        },
+        onSelectService: function (oEvent) {
+            var oItem = oEvent.getParameter("selectedItem");
+            if (oItem) { this._setService(oEvent.getSource().getBindingContext("pmOrderDetail").getPath(), oItem.getBindingContext("pmOrderDetail").getObject()); }
+        },
+        /** Value help of one field in a service line; the field names the list to search. */
+        onValueHelpServiceLine: function (oEvent) {
+            var sField = oEvent.getSource().data("field");
+            var sPath = oEvent.getSource().getBindingContext("pmOrderDetail").getPath();
+            search(sField, "").then(function (aList) {
+                PmValueHelp.openTableSelectDialog(this.getView(), this._purchasingTitle(sField), aList, function (oSel) {
+                    if (sField === "service") { this._setService(sPath, oSel); } else { this.getView().getModel("pmOrderDetail").setProperty(sPath + "/glAccount", oSel.code); }
+                }.bind(this), search.bind(null, sField));
+            }.bind(this)).catch(function (oErr) { MessageToast.show(oErr.message); });
+        },
+
         /** Reads the names of the codes that have none yet, for example the proposed ones. */
         onControlKeyChange: function () {
             var oModel = this.getView().getModel("pmOrderDetail");
-            if (!this.isExternalOperation(oModel.getProperty("/opForm/controlKey"))) { return; }
-            FIELDS.forEach(function (sField) {
+            var sControlKey = oModel.getProperty("/opForm/controlKey");
+            if (!this.isPurchased(sControlKey)) { return; }
+            (this.isExternalService(sControlKey) ? SERVICE_FIELDS : FIELDS).forEach(function (sField) {
                 var sCode = trimmed(oModel.getProperty("/opForm/" + sField));
                 if (!sCode || oModel.getProperty("/opNames/" + sField)) { return; }
                 search(sField, sCode).then(function (aList) {
@@ -74,7 +145,9 @@ sap.ui.define([
                 materialGroup: this.getText("maintOrderUiSelectMaterialGroup", null, "Select Material Group"),
                 purchasingGroup: this.getText("maintOrderUiSelectPurchasingGroup", null, "Select Purchasing Group"),
                 purchasingOrganization: this.getText("maintOrderUiSelectPurchasingOrg", null, "Select Purchasing Organization"),
-                costElement: this.getText("maintOrderUiSelectCostElement", null, "Select Cost Element")
+                costElement: this.getText("maintOrderUiSelectCostElement", null, "Select Cost Element"),
+                supplier: this.getText("maintOrderUiSelectSupplier", null, "Select Supplier"),
+                service: this.getText("maintOrderUiSelectService", null, "Select Service")
             }[sField];
         },
         _setPurchasing: function (sField, sCode, sName) {

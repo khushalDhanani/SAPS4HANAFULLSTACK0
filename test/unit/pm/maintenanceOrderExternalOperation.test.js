@@ -50,10 +50,62 @@ describe('MaintenanceOrderAdapter: external operation (PM02)', () => {
         expect(rfc.session).not.toHaveBeenCalled();
     });
 
-    test('refuses external services (PM03) with a clear message, before calling SAP', async () => {
+    const SERVICES = {
+        ...INTERNAL, controlKey: 'pm03', materialGroup: 'serv', purchasingGroup: '131', purchasingOrganization: 'ae01', supplier: '10300001',
+        serviceLines: [{ service: '3000203', shortText: 'Pipeline', quantity: 1, unit: 'nos', price: 1 }, { shortText: 'Text line', quantity: '2.5', unit: 'NOS', price: '10.5', glAccount: '609000' }]
+    };
+
+    test('external services (PM03) go with one outline and their lines, as proven in SAP on 2026-12-29', async () => {
+        const { adapter, call } = setup();
+        await adapter.addOperation(SERVICES);
+        const key = '0000040000010020';
+        const line = { ACTIVITY: '0020', OUTLINE: '0000000001' };
+        expect(call.mock.calls[0][1]).toEqual({
+            IT_METHODS: [
+                { REFNUMBER: '000001', OBJECTTYPE: 'OPERATION', METHOD: 'CREATE', OBJECTKEY: key },
+                { REFNUMBER: '000001', OBJECTTYPE: 'SERVICEOUTLINE', METHOD: 'CREATE', OBJECTKEY: key },
+                { REFNUMBER: '000001', OBJECTTYPE: 'SERVICELINE', METHOD: 'CREATE', OBJECTKEY: key },
+                { REFNUMBER: '000002', OBJECTTYPE: 'SERVICELINE', METHOD: 'CREATE', OBJECTKEY: key },
+                { REFNUMBER: '000001', OBJECTTYPE: '', METHOD: 'SAVE', OBJECTKEY: '000004000001' }
+            ],
+            IT_OPERATION: [{ ...BASE, CONTROL_KEY: 'PM03', MATL_GROUP: 'SERV', PUR_GROUP: '131', PURCH_ORG: 'AE01', QUANTITY: 1, BASE_UOM: 'LE', VENDOR_NO: '0010300001' }],
+            IT_SERVICEOUTLINE: [line],
+            // No PRICE_UNIT: SAP refuses it (SRV 007). No account for a service: SAP takes the one of the service.
+            IT_SERVICELINES: [
+                { ...line, SRV_LINE: '0000000010', SERVICE: '000000000003000203', SHORT_TEXT: 'Pipeline', QUANTITY: 1, UOM: 'NOS', GROSS_PRICE: '1.00' },
+                { ...line, SRV_LINE: '0000000020', SHORT_TEXT: 'Text line', QUANTITY: 2.5, UOM: 'NOS', GROSS_PRICE: '10.50', GL_ACCOUNT: '0000609000' }
+            ]
+        });
+        const other = setup();
+        await other.adapter.addOperation({ ...SERVICES, supplier: ' ' });
+        expect(sent(other.call)).not.toHaveProperty('VENDOR_NO');
+    });
+
+    const line1 = SERVICES.serviceLines[0];
+    test.each([
+        ['lines', { serviceLines: [] }, /1 to 50/], ['a list of lines', { serviceLines: undefined }, /1 to 50/], ['fewer than 51 lines', { serviceLines: Array(51).fill(line1) }, /1 to 50/],
+        ['purchasing group', { purchasingGroup: '' }, /Purchasing Group/],
+        ['text', { serviceLines: [line1, { ...line1, shortText: ' ' }] }, /line 2/], ['unit', { serviceLines: [{ ...line1, unit: '' }] }, /line 1/],
+        ['quantity', { serviceLines: [{ ...line1, quantity: 0 }] }, /quantity/], ['quantity with three decimals', { serviceLines: [{ ...line1, quantity: 1.0005 }] }, /quantity/],
+        ['price', { serviceLines: [{ ...line1, price: undefined }] }, /price/], ['price with two decimals', { serviceLines: [{ ...line1, price: 1.005 }] }, /price/],
+        ['service or account', { serviceLines: [{ ...line1, service: '' }] }, /G\/L account/], ['readable line', { serviceLines: [null] }, /line 1/]
+    ])('refuses PM03 without %s, before calling SAP', async (_name, change, message) => {
         const { adapter, rfc } = setup();
-        await expect(adapter.addOperation({ ...EXTERNAL, controlKey: 'pm03' })).rejects.toMatchObject({ status: 400, message: expect.stringMatching(/PM03.*Add this operation in SAP/) });
+        await expect(adapter.addOperation({ ...SERVICES, ...change })).rejects.toMatchObject({ status: 400, message: expect.stringMatching(message) });
         expect(rfc.session).not.toHaveBeenCalled();
+    });
+
+    test('searches services by number and text, with their unit and without deleted ones', async () => {
+        const { adapter, rfc } = setup();
+        const master = [['000000000003000203', '', 'NOS'], ['000000000003000010', '', 'M3'], ['000000000003000011', 'X', 'NOS'], ['ZTEXT', '', 'EA']];
+        rfc.readTable = jest.fn(async (table) => (table === 'ASMD'
+            ? master.map(([ASNUM, LVORM, MEINS]) => ({ ASNUM, LVORM, MEINS }))
+            : [{ ASNUM: '000000000003000203', ASKTX: 'Pipeline Fabrication' }, { ASNUM: '000000000003000010', ASKTX: 'Excavation' }]));
+        await expect(adapter.searchPurchasing('service')).resolves.toEqual([
+            { code: '3000010', name: 'Excavation', unit: 'M3' }, { code: '3000203', name: 'Pipeline Fabrication', unit: 'NOS' }, { code: 'ZTEXT', name: '', unit: 'EA' }
+        ]);
+        await expect(adapter.searchPurchasing('service', ' FABRI ')).resolves.toMatchObject([{ code: '3000203' }]);
+        await expect(adapter.searchPurchasing('service', '30000')).resolves.toMatchObject([{ code: '3000010' }]);
     });
 
     test.each([
@@ -142,10 +194,11 @@ describe('Add Operation dialog: external operation', () => {
         });
     });
 
-    test('the purchasing fields belong to PM02 only, and PM03 is marked as not possible', () => {
+    test('PM02 and PM03 show the purchasing fields, only PM03 the service lines', () => {
         const { c } = open();
         expect(['PM02', ' pm02 ', 'PM01', 'PM03', '', undefined].map((k) => c.isExternalOperation(k))).toEqual([true, true, false, false, false, false]);
-        expect(['pm03', 'PM02', undefined].map((k) => c.formatControlKeyState(k))).toEqual(['Error', 'None', 'None']);
+        expect(['PM02', 'pm03', 'PM01', undefined].map((k) => [c.isPurchased(k), c.isExternalService(k), c.formatAddOperationWidth(k)]))
+            .toEqual([[true, false, '32rem'], [true, true, '72rem'], [false, false, '32rem'], [false, false, '32rem']]);
     });
 
     test('PM02 sends numbers and leaves out an empty price; PM01 sends no purchasing data', async () => {
@@ -174,12 +227,60 @@ describe('Add Operation dialog: external operation', () => {
         ['no purchasing group', { controlKey: 'PM02', unit: 'H' }, /purchasing group/i],
         ['no quantity', { controlKey: 'PM02', unit: 'H', purchasingGroup: '131', quantity: '0' }, /quantity/i],
         ['a price of 0', { controlKey: 'PM02', unit: 'H', purchasingGroup: '131', price: '0' }, /price/i],
-        ['PM03', { controlKey: 'PM03' }, /PM03/]
+        ['PM03 without a purchasing group', { controlKey: 'PM03' }, /purchasing group/i],
+        ['PM03 without a text', { controlKey: 'PM03', purchasingGroup: '131' }, /line 1/i],
+        ['PM03 without lines', { controlKey: 'PM03', purchasingGroup: '131', serviceLines: [] }, /line 1/i]
     ])('%s sends nothing and says why', (_name, form, text) => {
         const { c } = open(form);
         c.onSubmitAddOperation();
         expect(client.post).not.toHaveBeenCalled();
         expect(toast.show).toHaveBeenCalledWith(expect.stringMatching(text));
+    });
+
+    test('PM03: a picked service brings text, unit and no account; a text line keeps the proposed account; both are sent', async () => {
+        const { c, data } = open({ controlKey: 'PM03', purchasingGroup: '131', supplier: '10300001' });
+        const form = data['/opForm'];
+        expect(form.serviceLines).toEqual([{ service: '', shortText: '', quantity: '1', price: '', unit: 'NOS', glAccount: '609000' }]);
+        const at = (i, field, params) => ({ ...source(field, params), getSource: () => ({ data: () => field, getBindingContext: () => ({ getPath: () => `/opForm/serviceLines/${i}`, getObject: () => form.serviceLines[i] }) }) });
+        const model = c.getView().getModel();
+        model.getProperty = (p) => p.split('/').slice(2).reduce((o, k) => o?.[k], form);
+        model.setProperty = (p, v) => { const keys = p.split('/').slice(2); const last = keys.pop(); if (last) keys.reduce((o, k) => o[k], form)[last] = v; };
+
+        c.onLiveChangeService(at(0, 'service', { value: '3' }));
+        expect(form.serviceLines[0].glAccount).toBe('');
+        c.onLiveChangeService(at(0, 'service', { value: '' }));
+        expect(form.serviceLines[0].glAccount).toBe('609000');
+        c.onSelectService(at(0, 'service', {}));
+        c.onSelectService(at(0, 'service', { selectedItem: { getBindingContext: () => ({ getObject: () => ({ code: '3000203', name: 'Pipeline', unit: 'M3' }) }) } }));
+        expect(form.serviceLines[0]).toMatchObject({ service: '3000203', shortText: 'Pipeline', unit: 'M3', glAccount: '' });
+
+        c.onAddServiceLine();
+        c.onAddServiceLine();
+        c.onRemoveServiceLine(at(2));
+        expect(form.serviceLines).toHaveLength(2);
+        client.get.mockResolvedValue([{ code: '609040', name: 'Repairs' }]);
+        c.onValueHelpServiceLine(at(1, 'costElement'));
+        c.onValueHelpServiceLine(at(0, 'service'));
+        await settle();
+        const [account, service] = valueHelp.openTableSelectDialog.mock.calls;
+        account[3]({ code: '609040' });
+        service[3]({ code: '3000001', name: 'Other', unit: '' });
+        expect([account[1], service[1], form.serviceLines[1].glAccount]).toEqual(['Select Cost Element', 'Select Service', '609040']);
+        expect(form.serviceLines[0]).toMatchObject({ service: '3000001', unit: 'NOS' });
+
+        Object.assign(form.serviceLines[0], { price: '5' });
+        Object.assign(form.serviceLines[1], { shortText: ' Cleaning ', quantity: '2', price: '7.5' });
+        expect(c._readPurchasing(form)).toEqual({
+            materialGroup: 'SERV', purchasingGroup: '131', purchasingOrganization: 'AE01', supplier: '10300001',
+            serviceLines: [
+                { service: '3000001', shortText: 'Other', quantity: 1, unit: 'NOS', price: 5, glAccount: '' },
+                { service: '', shortText: 'Cleaning', quantity: 2, unit: 'NOS', price: 7.5, glAccount: '609040' }
+            ]
+        });
+        client.get.mockRejectedValue(new Error('no access to ASMD'));
+        c.onValueHelpServiceLine(at(0, 'service'));
+        await settle();
+        expect(toast.show).toHaveBeenLastCalledWith('no access to ASMD');
     });
 
     test('choosing PM02 reads the names of the proposed codes; a failed or late answer changes nothing', async () => {
