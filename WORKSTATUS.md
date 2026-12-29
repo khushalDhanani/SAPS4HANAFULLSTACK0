@@ -8,6 +8,8 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Current Status
 
+- **Release `9f5c1f68` runs on the server (`2026-12-29 10:48 IST`) — PASS (display only):** deployed 2026-12-29 10:45 IST; question on leaving a create screen, count tiles and subtitles checked there. Only the menu fix (`b5bfb90f`) is not deployed. Details in the Changes Log.
+- **Fixes BC-05, BC-07 and BC-16 work on the server (`2026-12-29 10:42 IST`) — PASS (display only, `871d3364`).** Details in the Changes Log.
 - **Fixes BC-26 and BC-28 to BC-31 work on the server (`2026-12-29 10:40 IST`) — PASS (display only, `871d3364`):** `node-forge` 1.5.0 is deployed and SAP reads work with it. Details in the Changes Log.
 - **Second release of the day (`2026-12-29 10:40 IST`) — PARTIAL (merged, deployment not confirmed):** PR #138 and #139 are merged by the owner; `main` is `9f5c1f68` with the create screen, tile, subtitle, name and secret scan changes. This replaces "not deployed" for them once the deployment has run. The menu fix below is not in it.
 - **Menu marks the right entry after "Cancel" in the leave question (`2026-12-29 10:31 IST`) — PARTIAL (committed on `stable`, not deployed).** Details in the Changes Log.
@@ -129,6 +131,7 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Next Steps
 
+- **Server, next step (`2026-12-29 10:48 IST`):** the check of `9f5c1f68` is done. Open: pull request with the menu fix into `development` (owner's approval). This replaces the server line below.
 - **Server, next step (`2026-12-29 10:40 IST`):** after the deployment of `9f5c1f68`, check the tiles, the subtitles and the question on leaving a create screen on the server (display only).
 - **Menu mark, next step (`2026-12-29 10:31 IST`):** pull request into `development` (owner's approval), then check it on the server.
 - **Secret scan, next step (`2026-12-29 10:25 IST`):** pull request into `development` (owner's approval); CI then runs the new check.
@@ -236,6 +239,24 @@ Entries that are not in this file any more are in Git history (last commit with 
   - **Grants:** on each database a SecurityAdmin checks that `MaintenanceUser` has `MaintenanceOrderService`.
 
 ## Changes Log
+
+### 2026-12-29 10:48 IST — Deployment of `9f5c1f68` checked on the server — PASS (display only)
+
+- **CHECKED (READ-ONLY, server log and the owner's Chrome and sign-in; nothing saved):** the deployment job ended with success at 10:45 IST, the backend is healthy, backups are of 10:44.
+- **RESULT:** Leaving a filled purchase order form asks first, from the menu and with browser Back. "Cancel" keeps the input, "OK" leaves, and the form is empty when opened again. The sales order form opened twice without the error `Invalid path: /`; an untouched form closes without a question. Invoices, returns and plant maintenance show all digits and no cut-off subtitle at 1,280 and 375 pixels.
+- **CONFIRMED FAULT:** after "Cancel" the menu marks "Overview" although the form is open. The fix `b5bfb90f` is on `stable` and not in this release.
+- **LOG:** two purchase order reads at 10:45 IST were refused with the request to enter the SAP password again. This is the intended behaviour after a restart; no other error.
+- **NOT VERIFIED:** the question on the sales inquiry, sales order and customer return forms with input on the server (tested locally by B17); the message list of the sales order after "Create" with missing entries; the browser's own question on closing the tab.
+- **TEST DECISION:** TEST NOT POSSIBLE — a check of the running server without a code change.
+- **ASSUMPTIONS:** none. **NEXT:** pull request with the menu fix into `development` (owner's approval).
+
+### 2026-12-29 10:42 IST — BC-05, BC-07 and BC-16 checked on the server — PASS (display only)
+
+- **CHECKED (READ-ONLY, version `871d3364`, the owner's Chrome and sign-in; nothing saved, no label PDF requested from SAP):** the three fixes the previous entry names as not verified.
+- **RESULT:** BC-05: "Preview Labels" shows "The SAP label PDF is switched off on this server until it has been proven. Use the 4x6 labels instead." `QUAR_LABEL_SAP_PDF_ENABLED` is not set on the server, so the request stops before SAP. BC-07: in a frame 1,024 pixels wide the invoice table ends at 992 pixels; the remaining columns move below the row and the action buttons are visible. BC-16: a list of 86 documents disappears when another plant is entered with a period over 31 days; the message names the limit.
+- **NOT VERIFIED:** the second release `9f5c1f68`; its CI was still running at 10:42 IST and the server still had `871d3364`.
+- **TEST DECISION:** TEST NOT POSSIBLE — a check of the running server without a code change.
+- **ASSUMPTIONS:** none. **NEXT:** check the server after the deployment of `9f5c1f68` (display only).
 
 ### 2026-12-29 10:40 IST — Deployment of `871d3364` checked on the server — PASS (display only)
 
