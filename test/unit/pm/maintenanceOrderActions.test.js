@@ -21,7 +21,7 @@ const calledFunctions = (call) => call.mock.calls.map(([fm]) => fm);
 const lastUrl = (client) => decodeURIComponent(client.get.mock.calls.at(-1)[0]);
 
 describe('MaintenanceOrderAdapter.getDetail', () => {
-    test('maps header, operations, components and partners, without leading zeros', async () => {
+    test('maps header, operations and components, without leading zeros, and reads no partners', async () => {
         const { adapter, client } = setup({
             detail: {
                 MaintenanceOrder: ORDER_KEY, MaintenancePlant: '1120', CostCenter: '0000101120', ControllingArea: '1000',
@@ -39,17 +39,35 @@ describe('MaintenanceOrderAdapter.getDetail', () => {
         });
         const out = await adapter.getDetail(ORDER_KEY);
         expect(client.get.mock.calls[0][0]).toContain(`MaintenanceOrder('${ORDER}')`);
+        expect(client.get.mock.calls[0][0]).not.toContain('Partner');
+        expect(client.get.mock.calls[0][0]).toContain('&sap-language=EN');
         expect(out).toMatchObject({ maintenanceOrder: ORDER, costCenter: '101120', controllingArea: '1000' });
         expect(out.operations).toEqual([expect.objectContaining({ operation: '0010', workCenter: 'MECH', duration: '2.0 H', actualWork: '1.5' })]);
         expect(out.components).toEqual([expect.objectContaining({
             operation: '0010', product: 'SEAL-1', requiredQuantity: '3 EA', withdrawnQuantity: '1 EA', price: '10.00 INR'
         })]);
-        expect(out.partners).toEqual([{ partnerFunction: 'VW', partner: '77', name: 'Planner' }]);
+        expect(out).not.toHaveProperty('partners');
     });
 
-    test('an order without operations, components or partners gives empty lists', async () => {
+    test('an order without operations or components gives empty lists', async () => {
         const out = await setup().adapter.getDetail(ORDER);
-        expect(out).toMatchObject({ operations: [], components: [], partners: [] });
+        expect(out).toMatchObject({ operations: [], components: [] });
+    });
+
+    test.each([
+        ['REL  MANC NMAT', true, true],
+        ['CRTD MANC PREL', false, false],
+        ['CRTD', false, false],
+        ['TECO', false, false],
+        ['CLSD', false, false],
+        ['REL TECO', true, false],
+        ['REL CLSD', true, false],
+        ['REL LKD', true, false],
+        ['REL DLFL', true, false],
+        ['', false, false]
+    ])('status "%s": released %s, components allowed %s', async (SystemStatusText, isReleased, componentsAllowed) => {
+        const out = await setup({ detail: { MaintenanceOrder: ORDER_KEY, SystemStatusText } }).adapter.getDetail(ORDER);
+        expect(out).toMatchObject({ isReleased, componentsAllowed });
     });
 
     test('an operation without quantities shows them empty, not "undefined"', async () => {

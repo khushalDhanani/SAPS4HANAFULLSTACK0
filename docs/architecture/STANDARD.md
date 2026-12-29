@@ -9,7 +9,7 @@ Every form or dialog input field that represents an **SAP code, key, or master/c
 1. **Value Help (`showValueHelp="true"`):**
    - Opens a searchable `sap.m.TableSelectDialog` (`valueHelpRequest`) with code and name columns; layout in Section 6.
 2. **Live Typeahead Suggestions (`showSuggestion="true"`):**
-   - Binds `suggestionItems` (`<core:ListItem key="{...}" text="{...}" additionalText="{...}" />`) with `startSuggestion="0"` (for small/static lists) or `startSuggestion="1"` + debounced `suggest` handler + `filterSuggests="false"` (for live SAP searches).
+   - Binds `suggestionItems` (`<core:ListItem key="{...}" text="{...}" additionalText="{...}" />`) with `startSuggestion="0"` (for small/static lists) or `startSuggestion="1"` + debounced `suggest` handler + `filterSuggests="false"` (for live SAP searches). Exception: "Plant Materials" in the "Add Component" dialog searches from 3 characters, because each search reads whole lists from SAP.
 3. **Auto-Fill & Cross-Field Filtering:**
    - Selecting a Plant must filter dependent value helps (Work Center, Storage Location, Equipment, Functional Location, and `T399X` Order Types).
    - Selecting a reference document (e.g., IW21 Notification) or Equipment must auto-fill known header fields (Description, Plant, Technical Object, Priority).
@@ -19,7 +19,7 @@ Every form or dialog input field that represents an **SAP code, key, or master/c
 ## 2. Object Page Layout Standard
 
 - Use `sap.uxap.ObjectPageLayout` with `ObjectPageDynamicHeaderTitle` (Breadcrumbs, Title + `ObjectStatus`, Back/Refresh actions) and `headerContent` summary attributes.
-- Keep **Operations**, **Components**, and **Partners** as **separate `ObjectPageSection`s** so each appears in the Object Page anchor bar with its own item count and toolbar actions.
+- Keep **Operations** and **Components** as **separate `ObjectPageSection`s** so each appears in the Object Page anchor bar with its own item count and toolbar actions.
 
 ## 3. SAP Number & ID Display Standard (ALPHA Conversion)
 

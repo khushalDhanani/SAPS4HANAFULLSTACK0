@@ -8,7 +8,9 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Current Status
 
-- **Review of the notification fixes: a notification could get lost, BC-41, and late answers changed the next form, BC-42, both fixed (`2026-12-29 12:57 IST`) — PARTIAL (not committed, not deployed):** release `d85c7b6a` on the server still has BC-41. Until the next release: after a connection error check SAP, then press Reset. Details in the Changes Log.
+- **Maintenance order: components only after release, Partners removed, "Plant Materials" is the default (`2026-12-29 14:43 IST`) — PARTIAL (committed on `stable`, not deployed):** proven with simulated SAP answers; the reads behind the material search were measured in SAP, READ-ONLY. Details in the Changes Log.
+
+- **Review of the notification fixes: a notification could get lost, BC-41, and late answers changed the next form, BC-42, both fixed (`2026-12-29 12:57 IST`) — PARTIAL (committed in `e1eb74ac`, in `main` with PR #150; server state not checked):** release `d85c7b6a` still has BC-41. Until the next release: after a connection error check SAP, then press Reset. Details in the Changes Log.
 - **Release `d85c7b6a` runs on the server (`2026-12-29 12:36 IST`) — PASS (display only):** BC-38 and BC-40 work there; the code of BC-37 and BC-39 is there, its unclear SAP answer was not provoked. Details in the Changes Log.
 - **Audit finished; a created notification could be sent a second time, BC-40, and unclear notification changes, BC-39, fixed (`2026-12-29 12:18 IST`) — PARTIAL (committed on `stable`, not deployed):** 14 of 14 new browser cases pass with simulated answers. The field lengths work on the server (release `5d1514a7`). Details in the Changes Log.
 - **BC-37 and BC-38 on the maintenance order page fixed, with a new browser test (`2026-12-29 12:04 IST`) — PARTIAL (committed on `stable`, not deployed):** 16 of 16 cases pass with simulated answers. Nothing was sent to SAP.
@@ -149,7 +151,8 @@ Checked and shortened on 2026-12-29 11:53 IST. A closed point and its proof are 
 
 **1. Ready, needs only the owner's approval**
 
-- Release with the fixes of BC-41 (High) and BC-42; `d85c7b6a` runs on the server (2026-12-29).
+- Push and release the maintenance order changes of 2026-12-29 (Partners removed, components locked until release, "Plant Materials" as the default); committed on `stable`.
+- Check that `e1eb74ac` (BC-41, BC-42; in `main`, PR #150) runs on the server; the last checked release is `d85c7b6a`.
 
 **2. Owner decides**
 
@@ -198,6 +201,67 @@ Checked and shortened on 2026-12-29 11:53 IST. A closed point and its proof are 
 - Mac only: the local `backend` container still runs code from before the AI removal (rebuild it); the image `saps4hana-mm-agent` is unused; the owner removes the AI keys from the local settings files and revokes them at the providers.
 
 ## Changes Log
+
+### 2026-12-29 14:52 IST — Maintenance order: six fixes from the second review, material search — PARTIAL (committed on `stable`, not deployed)
+
+- **REASON:** the independent review of the material search gave 6 findings, all accepted (checklist G1 to G6).
+- **CHANGE G1, server:** `MaintenanceOrderAdapter.searchMaterials`: a "Plant Materials" search reads its tables one after the other over one shared SAP connection and stops at the first failure. Before, three parallel sign-ins could lock an SAP user whose password had changed, and took three of the 10 slots.
+- **CHANGE G2 to G4, screen:** choosing a material, any change of the plant and emptying the material field drop a waiting or running search and its message. G4 was seen in the browser before the fix: the empty field stayed red.
+- **CORRECTION of the 14:43 entry:** it said that late answers no longer fill the list after a change of the plant. That held only for a chosen plant, not for a typed one; now it holds for both. The known limit named there is gone.
+- **CHANGE G5, G6:** tests for the branches that had none; `docs/e2e-coverage-matrix.md` counts only the cases of the order page.
+- **TEST DECISION:** TEST ADDED: 1 adapter case, 7 dialog cases, 1 browser case with a failing search. TEST UPDATED: the simulated SAP refuses parallel reads; the browser case of the search also takes a suggestion.
+- **NOT VERIFIED:** the time of a whole search one read after the other; the single reads measured on 2026-12-29 add up to about 1.5 s, the limit is 3 s. Also the server. **ASSUMPTIONS:** none beyond the 14:43 entry. **ROLLBACK:** revert; no database change. **NEXT:** push and release when the owner approves.
+- **VALIDATION:** full unit and integration suite with coverage 465 suites, 5,970 passed, 13 skipped, lines 98.63 %; unit tests alone lines 98.13 %; all 15 browser suites without SAP pass; accessibility 4 of 4; ESLint, UI5 lint, secret scan and `git diff --check` clean.
+
+### 2026-12-29 14:43 IST — Maintenance order: "Plant Materials" is the default material source — PARTIAL (committed on `stable`, not deployed)
+
+- **REASON:** owner's plan of 2026-12-29, item 3 (checklist M1 to M7). It was blocked until the measurement below.
+- **MEASURED IN SAP, READ-ONLY, by the owner on 2026-12-29:** 9,812 materials of type `ZCON`; 13,451 materials in plant 1110 not flagged for deletion; whole searches (no text, `A`, `BEARING`) 0.3 to 0.4 s, the limit was 3 s. Of 57,859 orders none has `PREL` without `REL`; the longest status line has 39 of 40 characters, so there is no sign that SAP cuts it. SAP accepted `sap-language=EN`.
+- **CHANGE, server:** `MaintenanceOrderAdapter._searchPlantMaterials` reads the whole lists of the type and of the plant and cuts to 25 only after all conditions. Before, it looked at the first 300 plant rows or 200 text matches, so valid materials were missed. A material without an English text is found by its number. "Plant Materials" without a plant is refused with 400; before, it searched all plants and types.
+- **CHANGE, screen:** the "Add Component" dialog starts with "Plant Materials". Suggestions there start at 3 characters (exception added to `docs/architecture/STANDARD.md`). A missing plant is asked for, a failed search shows its reason, and the search window says when it shows only the first 25. Late answers no longer fill the list after a change of source, plant or dialog. Four new texts in both i18n files.
+- **BEYOND THE CHECKLIST:** choosing a plant also clears the message "Select a plant first" and the old suggestions.
+- **KNOWN LIMIT:** a plant that is typed, not chosen, does not clear that message until the next material search.
+- **TEST DECISION:** TEST ADDED: 10 adapter cases with a simulated SAP that applies the row limit (5 failed before the change), 7 dialog cases, 1 browser case. TEST UPDATED: two older plant cases replaced by these.
+- **NOT VERIFIED:** the new search through the app in SAP; other plants than 1110; whether normal maintenance users may read `MARA` and `MARC` (without the right they now see an error); the server. **ASSUMPTIONS:** the owner's SAP user is typical for the times. **ROLLBACK:** revert; no database change. **NEXT:** push and release when the owner approves.
+- **VALIDATION:** full unit and integration suite with coverage 465 suites, 5,962 passed, 13 skipped, lines 98.63 %; unit tests alone lines 98.13 %; all 15 browser suites without SAP pass, the maintenance order page with 23 cases; accessibility 4 of 4; ESLint, UI5 lint, secret scan and `git diff --check` clean.
+
+### 2026-12-29 14:38 IST — Maintenance order: three fixes from the independent review — PARTIAL (committed on `stable`, not deployed)
+
+- **REASON:** the review of the release lock and the Partners removal gave 3 findings, all accepted (checklist F1 to F3).
+- **CHANGE F1:** the status codes are texts in the SAP logon language, and only the RFC reads asked for English. With another language a released order could have counted as not released, so that no component could be added. `MaintenanceOrderAdapter.js` now sends `sap-language=EN` with every read of the status text: list, status scan, detail, read-back after create.
+- **CHANGE F2:** `MaintenanceOrderDetail.view.xml`: a completed or closed order that is also locked or flagged for deletion no longer shows a reason beside the hidden "Add Component" button.
+- **CHANGE F3:** the browser cases check the colour of the header status.
+- **TEST DECISION:** TEST ADDED: browser case `TECO DLFL`. TEST UPDATED: the adapter tests of the four reads expect the language; three browser cases check the colour.
+- **NOT VERIFIED:** that SAP translates this text per user and follows the parameter; needs a READ-ONLY check with an SAP user whose logon language is not English. Also the server. **ASSUMPTIONS:** the SAP Gateway accepts `sap-language=EN`; the measurement script (M1) sends it too. **ROLLBACK:** revert; no database change. **NEXT:** push and release when the owner approves.
+- **VALIDATION:** full unit and integration suite with coverage 465 suites, 5,947 passed, 13 skipped, lines 98.63 %; unit tests alone lines 98.12 %; all 15 browser suites without SAP pass; accessibility 4 of 4; ESLint, UI5 lint, secret scan and `git diff --check` clean.
+
+### 2026-12-29 14:31 IST — Maintenance order: components only after release — PARTIAL (committed on `stable`, not deployed)
+
+- **REASON:** owner's plan of 2026-12-29, item 1 (`egm-reviews/egm_lite_checklist.md`, L1 to L5). "Add Component" was open before the release, and the search for `REL` also matched `PREL`.
+- **CHANGE, server:** `MaintenanceOrderAdapter.getDetail` and `srv/pm/maintenance-order/service.cds`: new fields `isReleased` and `componentsAllowed`, from whole status codes. `srv/pm/maintenance-order/service.js`: `addComponent` reads the order status first, for administrators too. Not released, completed, closed, locked or flagged for deletion: 409. Status not readable: 503. In each case nothing is posted, and the same request may be sent again after the release.
+- **CHANGE, screen:** `MaintenanceOrderDetail.view.xml` and its controller: "Add Component" is off until the release, with the reason beside it; "Release" and the header colour use the server's fields. `MaintenanceOrders.controller.js`: `PREL` no longer has the colour of a released order. Two new texts in both i18n files.
+- **EFFECT:** nobody can plan parts in this app before the release. "Add Operation" stays open.
+- **ERROR FOUND AND FIXED DURING THE WORK:** a stray backslash in the new header colour binding raised a page error; the browser suites found it, lint and unit tests did not.
+- **TOOLS:** `cds-mcp search_model` failed ("Failed to compile CDS model") and the `ui5-mcp` API lookup failed; used instead: the CDS files with `npx cds compile srv/` (exit 0), and controls already used in the app with UI5 lint.
+- **TEST DECISION:** TEST ADDED: 10 adapter cases, 9 handler cases, 1 integration case (same key after release), 3 cases of the reason text, 1 view case, 4 browser cases. TEST UPDATED: simulated orders carry the new fields; the two component cases start from a released order.
+- **NOT VERIFIED:** a real component in SAP; whether SAP cuts a long status line; the server. **ASSUMPTIONS:** simulated answers match the adapter. **ROLLBACK:** revert; no database change. **NEXT:** push and release when the owner approves; after deployment one live test on a released order with the owner's written "go".
+- **VALIDATION:** full unit and integration suite with coverage 465 suites, 5,947 passed, 13 skipped, lines 98.63 %; unit tests alone lines 98.12 %; then, after the fix of the backslash, 1,032 unit tests of the screens, maintenance and tools again; all 15 browser suites without SAP pass; accessibility 4 of 4; ESLint, UI5 lint, secret scan and `git diff --check` clean. The browser build that the installed Playwright 1.57.0 expects is missing on this Mac, so the suites ran with the newer installed build 1260, set outside the repository.
+
+### 2026-12-29 14:31 IST — Maintenance order: Partners removed — PARTIAL (committed on `stable`, not deployed)
+
+- **REASON:** owner's plan of 2026-12-29, item 5 (checklist P1 to P6).
+- **CHANGE:** the Partners section, the partner read from SAP, the CDS type `MaintenanceOrderPartnerItem`, the field `partners` and five texts are gone. Partner data in SAP is untouched. The supplier of a drawing upload starts empty and stays mandatory; before, it was the first partner or the order creator. `docs/architecture/STANDARD.md` and `docs/e2e-coverage-matrix.md` no longer name Partners.
+- **TEST DECISION:** TEST UPDATED: adapter (no partner in the request or the answer), controller (supplier starts empty), browser case (section is gone).
+- **NOT VERIFIED:** the server. **ASSUMPTIONS:** none. **ROLLBACK:** revert; no database change. **NEXT:** push and release when the owner approves.
+- **VALIDATION:** same run as the entry above.
+
+### 2026-12-29 14:31 IST — Maintenance order plan: checklist, two reviews, and what waits — BLOCKED (items 2, 3 and 4)
+
+- **WHAT:** the owner's plan with 5 items became `egm-reviews/egm_lite_checklist.md`; two independent reviews gave 18 findings, 17 worked in, 1 contested there. Items 1 and 5 have their own entries.
+- **ITEM 3, "Plant Materials" as the default, BLOCKED:** no code changed. Each whole search must take at most 3 seconds in SAP. The measurement script is READ-ONLY, lies outside the repository and was tried only against a simulated SAP. The owner runs it with their own SAP sign-in.
+- **ITEM 2, external service operation, BLOCKED:** needs the exact error text, control key, order number and plant.
+- **ITEM 4, gate pass with movement type 301, BLOCKED:** needs the owner's answers on plants, items and what the gate pass is.
+- **TEST DECISION:** TEST NOT POSSIBLE for items 2, 3 and 4: the inputs above are missing. No SAP call was made. **NEXT:** the owner runs the measurement.
 
 ### 2026-12-29 12:57 IST — Notifications: no lost notification (BC-41), late answers (BC-42) — PARTIAL (not committed, not deployed)
 

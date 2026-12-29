@@ -33,6 +33,11 @@ test('maintenance order: every action that changes the order needs the loaded or
   for (const button of buttons) expect(emptyTexts(button, 'enabled').map((e) => e.value)).toEqual([false]);
 });
 
+test('maintenance order: no reason beside "Add Component" before the order is loaded', () => {
+  const [reason] = view('modules/pm/maintenance-order/view/MaintenanceOrderDetail.view.xml').match(/<ObjectStatus\b[^>]*id="pmAddComponentReason"(?:"[^"]*"|[^">])*>/);
+  expect(emptyTexts(reason, 'visible').map((e) => e.value)).toEqual([false]);
+});
+
 test('dashboard: a tile whose figure is missing or could not be read does not show 0', () => {
   const tiles = view('view/Dashboard.view.xml').match(/<NumericContent\b(?:"[^"]*"|[^">])*>/g);
   expect(tiles.length).toBeGreaterThan(0);

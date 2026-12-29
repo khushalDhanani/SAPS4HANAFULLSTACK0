@@ -30,7 +30,7 @@ describe('MaintenanceOrderDetail: errors of order changes', () => {
         };
         const model = { getProperty: (p) => data[p], setProperty: (p, v) => { data[p] = v; } };
         const c = new Controller();
-        Object.assign(c, { _orderId: '4000001', getView: () => ({ getModel: () => model }), getText: (_k, _a, f) => f, blockSubmitIfNotConfirmed: realBlockSubmit(), newIdempotencyKey: realNewIdempotencyKey(), _loadDetail: jest.fn().mockResolvedValue(true) });
+        Object.assign(c, { _orderId: '4000001', _suggestTimers: {}, _suggestSeq: {}, getView: () => ({ getModel: () => model }), getText: (_k, _a, f) => f, blockSubmitIfNotConfirmed: realBlockSubmit(), newIdempotencyKey: realNewIdempotencyKey(), _loadDetail: jest.fn().mockResolvedValue(true) });
         const { WriteKeys, closingChangeError, openUnlocked } = realWriteKeys(box);
         Object.assign(c, { closingChangeError, openUnlocked, _oWriteKeys: new WriteKeys(c.newIdempotencyKey.bind(c, 'pm-add-')) });
         return { c, data };
@@ -188,6 +188,22 @@ describe('MaintenanceOrderDetail: errors of order changes', () => {
         expect(confirmText.includes('Notification 10050929 will be completed')).toBe(named);
     });
 
+    test.each([
+        ['CRTD', 'Warning', 'Created', 'Release the order first'],
+        ['REL LKD', 'Error', 'Locked', 'Locked'],
+        ['', 'None', 'No Status', 'The order status could not be read']
+    ])('reason beside "Add Component" for status "%s"', (codes, state, label, reason) => {
+        expect(open().c.formatAddComponentReason(codes, state, label)).toBe(reason);
+    });
+
+    test('upload: the supplier starts empty, the order creator is not taken for it', () => {
+        const { c, data } = open();
+        Object.assign(c, { _oUploadDrawingDialog: { open: jest.fn() } });
+        data['/order'] = { maintenanceOrder: '4000001', createdByUser: 'E2EUSER' };
+        c.onOpenUploadDrawing();
+        expect(data['/drawingForm']).toMatchObject({ maintenanceOrder: '4000001', supplier: '' });
+    });
+
     test('a drawing that could not be attached to the order gives a warning, not plain success', async () => {
         const { c, data } = open();
         Object.assign(c, { _loadDrawings: jest.fn() });
@@ -208,7 +224,7 @@ describe('MaintenanceOrderDetail: errors of order changes', () => {
         const { c, data } = open();
         Object.assign(c, { _loadDrawings: jest.fn(), _oUploadDrawingDialog: { open: jest.fn(), close: jest.fn() } });
         const upload = async (error) => {
-            data['/drawingForm'].contentBase64 = 'QQ==';
+            Object.assign(data['/drawingForm'], { supplier: 'S', contentBase64: 'QQ==' });
             client.post.mockRejectedValue(new Error(error));
             c.onConfirmUploadDrawing();
             await settle();
@@ -228,5 +244,130 @@ describe('MaintenanceOrderDetail: errors of order changes', () => {
         expect(second).toBe(first);
         expect(reopened).not.toBe(first);
         expect(client.post.mock.calls[0][1].input).not.toHaveProperty('idempotencyKey');
+    });
+
+    describe('search for a material of a component', () => {
+        beforeEach(() => jest.useFakeTimers({ doNotFake: ['setImmediate'] }));
+        afterEach(() => jest.useRealTimers());
+        const dialog = (plant = '1110') => {
+            const { c, data } = open();
+            Object.assign(c, { _oAddCompDlg: Promise.resolve({ open: jest.fn(), close: jest.fn() }), _oMaterialVhDialog: { open: jest.fn(), setBusy: jest.fn() } });
+            data['/order'] = { operations: [], maintenancePlant: plant };
+            c._openAddComponent();
+            data['/compForm/plant'] = plant;
+            const type = async (suggestValue) => {
+                c.onSuggestMaterial({ getParameter: () => suggestValue });
+                jest.advanceTimersByTime(200);
+                await settle();
+            };
+            const source = (key) => c.onMaterialScopeChange({ getParameter: () => ({ getKey: () => key }) });
+            return { c, data, type, source };
+        };
+
+        test('starts with "Plant Materials" and searches from 3 characters, "Order & BOM" from 1', async () => {
+            const { data, type, source } = dialog();
+            client.get.mockResolvedValue({ value: [{ code: 'M1' }] });
+            expect(data['/materialVhScope']).toBe('PLANT');
+            await type('BE');
+            expect(client.get).not.toHaveBeenCalled();
+            await type('BEA');
+            expect(client.get).toHaveBeenCalledWith(expect.stringMatching(/scope=.*PLANT/));
+            expect(data['/materialSuggestions']).toEqual([{ code: 'M1' }]);
+            source('ORDER');
+            expect(data['/materialSuggestions']).toEqual([]);
+            await type('B');
+            expect(client.get).toHaveBeenLastCalledWith(expect.stringMatching(/scope=.*ORDER/));
+        });
+
+        test('without a plant it asks for one and sends nothing, while typing and in the window', async () => {
+            const { c, data, type } = dialog('');
+            await type('BEA');
+            expect(data['/materialError']).toBe('Select a plant first');
+            data['/materialError'] = '';
+            c.onValueHelpMaterial();
+            expect(data['/materialError']).toBe('Select a plant first');
+            expect(c._oMaterialVhDialog.open).not.toHaveBeenCalled();
+            expect(client.get).not.toHaveBeenCalled();
+            c.onSelectCompPlant({ getParameter: () => ({ getKey: () => '1110' }) });
+            expect(data['/materialError']).toBe('');
+        });
+
+        test('a failed search says why; a good one, a chosen material and a new dialog clear it', async () => {
+            const { c, data, type } = dialog();
+            const fail = async () => {
+                client.get.mockRejectedValueOnce(new Error('MARA not authorized'));
+                data['/materialSuggestions'] = [{ code: 'OLD' }];
+                await type('BEA');
+                expect(data['/materialError']).toBe('MARA not authorized');
+                expect(data['/materialSuggestions']).toEqual([]);
+            };
+            client.get.mockResolvedValue({ value: [] });
+            await fail();
+            await type('BEAR');
+            expect(data['/materialError']).toBe('');
+            await fail();
+            c.onSelectMaterial({ getParameter: () => ({ getKey: () => 'M1' }) });
+            expect(data['/materialError']).toBe('');
+            await fail();
+            c.onMaterialVhConfirm({ getParameter: () => ({ getBindingContext: () => ({ getObject: () => ({ code: 'M1' }) }) }) });
+            expect(data['/materialError']).toBe('');
+            await fail();
+            c._openAddComponent();
+            expect(data['/materialError']).toBe('');
+        });
+
+        test('the window shows the reason of a failed search until the next good one', async () => {
+            const { c, data } = dialog();
+            client.get.mockRejectedValueOnce(new Error('MARA not authorized'));
+            c.onValueHelpMaterial();
+            await settle();
+            expect(data['/materialVhError']).toBe('MARA not authorized');
+            client.get.mockResolvedValueOnce({ value: [{ code: 'M1' }] });
+            c._loadMaterialVh('x', c._oMaterialVhDialog);
+            await settle();
+            expect(data['/materialVhError']).toBe('');
+            expect(data['/materialVhItems']).toEqual([{ code: 'M1' }]);
+            data['/materialVhError'] = 'MARA not authorized';
+            c.onValueHelpMaterial();
+            expect(data['/materialVhError']).toBe('');
+            await settle();
+        });
+
+        test.each([
+            ['another source', ({ source }) => source('ORDER')],
+            ['a too short text', ({ type }) => type('B')],
+            ['a new dialog', ({ c }) => c._openAddComponent()],
+            ['a chosen material', ({ c }) => c.onSelectMaterial({ getParameter: () => ({ getKey: () => 'M1' }) })],
+            ['a chosen plant', ({ c }) => c.onSelectCompPlant({ getParameter: () => ({ getKey: () => '1120' }) })],
+            ['a plant from the value help', async ({ c }) => {
+                c._openSelectDialog = (_title, _items, confirm) => confirm({ code: '1120' });
+                c.onValueHelpCompPlant();
+                await settle();
+            }],
+            ['a typed plant', ({ c }) => c.onChangeCompPlant()],
+            ['emptying the field', ({ c }) => c.onLiveChangeMaterial({ getParameter: () => '' })],
+            ['opening the search window', ({ c }) => c.onValueHelpMaterial()]
+        ])('a late answer or failure is dropped after %s', async (_name, change) => {
+            for (const end of ['resolve', 'reject']) {
+                const d = dialog();
+                const late = {};
+                client.get.mockResolvedValue({ value: [] });
+                client.get.mockReturnValueOnce(new Promise((resolve, reject) => Object.assign(late, { resolve, reject })));
+                await d.type('BEA');
+                await change(d);
+                late[end](end === 'resolve' ? { value: [{ code: 'OLD' }] } : new Error('late'));
+                await settle();
+                expect(d.data['/materialSuggestions']).toEqual([]);
+                expect(d.data['/materialError']).toBe('');
+            }
+        });
+
+        test('typing on does not drop the search', async () => {
+            const { c, data, type } = dialog();
+            client.get.mockResolvedValue({ value: [{ code: 'M1' }] });
+            await type('BEA');
+            c.onLiveChangeMaterial({ getParameter: () => 'BEA' });
+            expect(data['/materialSuggestions']).toEqual([{ code: 'M1' }]);
+        });
     });
 });

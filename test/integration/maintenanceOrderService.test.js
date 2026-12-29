@@ -82,7 +82,7 @@ describe('Integration: MaintenanceOrderService', () => {
         ['uploadDrawing', { input: { maintenanceOrder: '1', tagNumber: 'T', documentNumber: '', revision: 'A', supplier: 'S', fileName: 'a.pdf', contentBase64: Buffer.from('%PDF-1.4 x').toString('base64') } }]
     ])('%s and the plant of the order', (action, data) => {
         const sapCall = action === 'uploadDrawing' ? mockDms.createDocumentInfoRecord : mockOrder[action];
-        const order = (planning, maintenance) => mockOrder.getDetail.mockResolvedValue({ maintenancePlanningPlant: planning, maintenancePlant: maintenance });
+        const order = (planning, maintenance) => mockOrder.getDetail.mockResolvedValue({ maintenancePlanningPlant: planning, maintenancePlant: maintenance, systemStatusText: 'REL', componentsAllowed: true });
 
         test('is sent to SAP when both plants are the user\'s', async () => {
             order('1120', '1120');

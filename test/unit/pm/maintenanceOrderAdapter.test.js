@@ -138,7 +138,7 @@ describe('MaintenanceOrderAdapter', () => {
             expect(url).toContain('/sap/opu/odata/sap/API_MAINTENANCEORDER;v=2/MaintenanceOrder');
             expect(url).toContain('$orderby=MaintOrderCreationDateTime desc');
             expect(url).toContain('$inlinecount=allpages');
-            expect(url).toContain('$format=json');
+            expect(url).toContain('$format=json&sap-language=EN');
             expect(url).toContain('$select=');
             expect(url).toContain('MaintenancePlan');
             expect(url).toContain('MaintenanceNotification');
@@ -404,6 +404,7 @@ describe('MaintenanceOrderAdapter', () => {
             const { rows: read, refused } = await adapter.readPlants(Array.from({ length: 51 }, (_, i) => String(4000001 + i)));
             const [first, second] = mockClient.get.mock.calls.map(([url]) => decodeURIComponent(url));
             expect(first).toContain('$top=50&');
+            expect(first).toContain('&sap-language=EN');
             expect(first).toContain("MaintenanceOrder eq '000004000001' or MaintenanceOrder eq '000004000002'");
             expect(second).toContain('$top=1&');
             expect(second).toContain("$filter=MaintenanceOrder eq '000004000051'&");

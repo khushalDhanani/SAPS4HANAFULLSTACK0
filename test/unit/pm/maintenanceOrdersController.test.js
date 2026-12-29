@@ -236,7 +236,7 @@ describe('MaintenanceOrders controller unit tests', () => {
         expect(controller.formatCount(54391)).toBe(Number(54391).toLocaleString());
     });
 
-    test.each([['REL LKD', 'Error'], ['TECO DLFL', 'Error'], ['TECO', 'Success'], ['REL', 'Information'], ['CRTD', 'Warning'], ['', 'None']])(
+    test.each([['REL LKD', 'Error'], ['TECO DLFL', 'Error'], ['TECO', 'Success'], ['REL', 'Information'], ['CRTD', 'Warning'], ['CRTD MANC PREL', 'Warning'], ['', 'None']])(
         'status %s is shown as %s', (status, state) => {
             expect(createController().controller.formatOrderStatusState(status)).toBe(state);
         });

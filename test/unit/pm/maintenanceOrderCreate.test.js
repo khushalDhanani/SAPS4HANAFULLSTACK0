@@ -37,7 +37,7 @@ describe('MaintenanceOrderAdapter.create', () => {
         expect(call).toHaveBeenCalledWith('BAPI_TRANSACTION_COMMIT', { WAIT: 'X' });
         const header = call.mock.calls[0][1].IT_HEADER[0];
         expect(header).toMatchObject({ ORDER_TYPE: 'PM01', PLANPLANT: '1120', PLANT: '1120', MN_WK_CTR: 'WC01' });
-        expect(client.get.mock.calls.map(([u]) => decodeURIComponent(u)).some((u) => u.includes("MaintenanceOrder eq '004000000001'"))).toBe(true);
+        expect(client.get.mock.calls.map(([u]) => decodeURIComponent(u)).some((u) => u.includes("MaintenanceOrder eq '004000000001'") && u.includes('sap-language=EN'))).toBe(true);
         expect(order.maintenanceOrder).toBeTruthy();
     });
 

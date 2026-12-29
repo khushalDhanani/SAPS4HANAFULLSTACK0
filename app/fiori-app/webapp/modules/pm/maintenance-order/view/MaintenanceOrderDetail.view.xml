@@ -39,7 +39,7 @@
                             id="pmOrderDetailStatus"
                             text="{= ${pmOrderDetail>/order/statusLabel} || ${pmOrderDetail>/order/systemStatusText} }"
                             tooltip="{pmOrderDetail>/order/statusTooltip}"
-                            state="{= ${pmOrderDetail>/order/systemStatusText}.indexOf('TECO') !== -1 || ${pmOrderDetail>/order/systemStatusText}.indexOf('CLSD') !== -1 ? 'Success' : (${pmOrderDetail>/order/systemStatusText}.indexOf('REL') !== -1 ? 'Information' : 'None') }"
+                            state="{= ${pmOrderDetail>/order/statusState} || 'None' }"
                             visible="{= !!(${pmOrderDetail>/order/statusLabel} || ${pmOrderDetail>/order/systemStatusText}) }" />
                     </HBox>
                 </uxap:heading>
@@ -58,7 +58,7 @@
                         text="{i18n>maintOrderUiRelease}"
                         icon="sap-icon://begin"
                         type="Emphasized"
-                        visible="{= ${auth>/perm/pmCreateOrder} === true &amp;&amp; ${pmOrderDetail>/order/systemStatusText}.indexOf('REL') === -1 &amp;&amp; ${pmOrderDetail>/order/systemStatusText}.indexOf('TECO') === -1 &amp;&amp; ${pmOrderDetail>/order/systemStatusText}.indexOf('CLSD') === -1 }"
+                        visible="{= ${auth>/perm/pmCreateOrder} === true &amp;&amp; ${pmOrderDetail>/order/isReleased} !== true &amp;&amp; ${pmOrderDetail>/order/systemStatusText}.indexOf('TECO') === -1 &amp;&amp; ${pmOrderDetail>/order/systemStatusText}.indexOf('CLSD') === -1 }"
                         enabled="{= !${pmOrderDetail>/busy} &amp;&amp; !!${pmOrderDetail>/order/maintenanceOrder} }"
                         press=".onReleaseOrder" />
                     <Button
@@ -267,12 +267,17 @@
                                     <OverflowToolbar>
                                         <Title text="{i18n>maintOrderUiComponents}" level="H5" />
                                         <ToolbarSpacer />
+                                        <ObjectStatus
+                                            id="pmAddComponentReason"
+                                            text="{parts: ['pmOrderDetail>/order/systemStatusText', 'pmOrderDetail>/order/statusState', 'pmOrderDetail>/order/statusLabel'], formatter: '.formatAddComponentReason'}"
+                                            state="Information"
+                                            visible="{= !!${pmOrderDetail>/order/maintenanceOrder} &amp;&amp; ${auth>/perm/pmCreateOrder} === true &amp;&amp; ${pmOrderDetail>/order/componentsAllowed} !== true &amp;&amp; ${pmOrderDetail>/order/systemStatusText}.indexOf('TECO') === -1 &amp;&amp; ${pmOrderDetail>/order/systemStatusText}.indexOf('CLSD') === -1 }" />
                                         <Button
                                             id="pmAddComponentBtn"
                                             text="{i18n>maintOrderUiAddComponent}"
                                             icon="sap-icon://add"
                                             visible="{= ${auth>/perm/pmCreateOrder} === true &amp;&amp; ${pmOrderDetail>/order/systemStatusText}.indexOf('TECO') === -1 &amp;&amp; ${pmOrderDetail>/order/systemStatusText}.indexOf('CLSD') === -1 }"
-                                            enabled="{= !!${pmOrderDetail>/order/maintenanceOrder} }"
+                                            enabled="{= ${pmOrderDetail>/order/componentsAllowed} === true }"
                                             press=".onOpenAddComponent" />
                                     </OverflowToolbar>
                                 </headerToolbar>
@@ -385,38 +390,6 @@
                                     </ColumnListItem>
                                 </items>
                             </Table>
-                        </uxap:blocks>
-                    </uxap:ObjectPageSubSection>
-                </uxap:subSections>
-            </uxap:ObjectPageSection>
-
-            <uxap:ObjectPageSection id="pmOrderPartnersSection" title="{i18n>maintOrderUiPartners} ({= (${pmOrderDetail>/order/partners} || []).length })" titleUppercase="false">
-                <uxap:subSections>
-                    <uxap:ObjectPageSubSection id="pmOrderPartnersSubSection">
-                        <uxap:blocks>
-                            <VBox>
-                                <core:InvisibleText id="pmOrderPartnersTableName" text="{i18n>maintOrderUiPartners}" />
-                                <Table
-                                    id="pmOrderPartnersTable"
-                                    ariaLabelledBy="pmOrderPartnersTableName"
-                                    items="{pmOrderDetail>/order/partners}"
-                                    noDataText="{i18n>maintOrderUiNoPartnersAssignedToThisOrder}">
-                                    <columns>
-                                        <Column importance="High"><Text text="{i18n>maintOrderUiPartnerFunction}" /></Column>
-                                        <Column minScreenWidth="Tablet" demandPopin="true" popinDisplay="Inline"><Text text="{i18n>maintOrderUiPartner}" /></Column>
-                                        <Column minScreenWidth="Tablet" demandPopin="true" popinDisplay="Block"><Text text="{i18n>maintOrderUiName}" /></Column>
-                                    </columns>
-                                    <items>
-                                        <ColumnListItem>
-                                            <cells>
-                                                <Text text="{pmOrderDetail>partnerFunction}" />
-                                                <Text text="{pmOrderDetail>partner}" />
-                                                <Text text="{pmOrderDetail>name}" />
-                                            </cells>
-                                        </ColumnListItem>
-                                    </items>
-                                </Table>
-                            </VBox>
                         </uxap:blocks>
                     </uxap:ObjectPageSubSection>
                 </uxap:subSections>

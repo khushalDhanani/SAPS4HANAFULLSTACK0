@@ -79,6 +79,23 @@ class MaintenanceOrderService extends cds.ApplicationService {
             formatReplay: (order) => { throw alreadySaved(order); },
             run: () => add(input)
         });
+        // Read for every user, administrators too. The errors name no order as a property: that would mark the request as maybe saved.
+        const assertComponentsAllowed = async (maintenanceOrder) => {
+            const refuse = (status, message) => Object.assign(new Error(message), { status, statusCode: status, $sanitize: false });
+            const order = await adapter.getDetail(maintenanceOrder).catch((err) => {
+                if (err.status >= 400 && err.status < 500) throw err;
+                LOG.warn(`Status of maintenance order ${maintenanceOrder} not read before adding a component: ${err?.message || err}`);
+                return null;
+            });
+            if (!order?.systemStatusText) {
+                throw refuse(503, `The status of maintenance order ${maintenanceOrder} could not be read from SAP; nothing was posted (NOT posted). Try again.`);
+            }
+            if (order.componentsAllowed) return;
+            if (['Success', 'Error'].includes(order.statusState)) {
+                throw refuse(409, `Maintenance order ${maintenanceOrder} has the status "${order.statusLabel}", so no component can be added. Nothing was posted.`);
+            }
+            throw refuse(409, `Release the order first: maintenance order ${maintenanceOrder} is not released, so no component can be added. Nothing was posted.`);
+        };
         this.on('addOperation', run(async (data, req) => {
             const input = data.input || data;
             assertCreatePlants({ maintenancePlanningPlant: input.plant, maintenancePlant: input.plant }, req.user);
@@ -89,7 +106,10 @@ class MaintenanceOrderService extends cds.ApplicationService {
             const input = data.input || data;
             assertCreatePlants({ maintenancePlanningPlant: input.plant, maintenancePlant: input.plant }, req.user);
             await assertOrderPlants(req.user, input.maintenanceOrder);
-            return addOnce(req, 'PM_ORD_ADD_COMPONENT', input, (i) => adapter.addComponent(i));
+            return addOnce(req, 'PM_ORD_ADD_COMPONENT', input, async (i) => {
+                await assertComponentsAllowed(i.maintenanceOrder);
+                return adapter.addComponent(i);
+            });
         }));
         this.on('releaseOrder', inOrderPlant((data) => adapter.releaseOrder(data.maintenanceOrder)));
         this.on('scheduleOrder', inOrderPlant((data) => adapter.scheduleOrder(data.maintenanceOrder)));

@@ -18,7 +18,8 @@ describe('MaintenanceOrderService handlers & drawing lifecycle', () => {
             getDetail: jest.fn(async (orderId) => ({
                 maintenanceOrder: orderId,
                 maintenancePlanningPlant: orderId === '4000099999' ? '1130' : '1120',
-                maintenancePlant: orderId === '4000099999' ? '1130' : '1120'
+                maintenancePlant: orderId === '4000099999' ? '1130' : '1120',
+                systemStatusText: 'REL', statusState: 'Information', statusLabel: 'Released', isReleased: true, componentsAllowed: true
             })),
             readPlants: jest.fn(async (orders) => ({ rows: await Promise.all(orders.map((o) => mockAdapter.getDetail(o))), refused: [] })),
             addOperation: jest.fn(async (input) => ({ ok: true, op: input.description })),
@@ -82,6 +83,36 @@ describe('MaintenanceOrderService handlers & drawing lifecycle', () => {
 
     const user1120 = new cds.User({ id: 'pm-user-1120', roles: ['MaintenanceUser'], attr: { Plant: ['1120'] } });
     const adminAll = new cds.User({ id: 'pm-admin', roles: ['Admin', 'MaintenanceUser'] });
+
+    describe('addComponent and the status of the order, also for an administrator', () => {
+        const add = () => service.tx({ user: adminAll }).send('addComponent', { input: { maintenanceOrder: '4000056006', plant: '1120', product: '8300000264' } });
+        const status = (systemStatusText, statusState, statusLabel) => mockAdapter.getDetail
+            .mockResolvedValueOnce({ systemStatusText, statusState, statusLabel, isReleased: false, componentsAllowed: false });
+        const failed = (error) => mockAdapter.getDetail.mockRejectedValueOnce(Object.assign(new Error('E2E reason'), error));
+
+        test.each([
+            ['not released', () => status('CRTD', 'Warning', 'Created'), 409, /^Release the order first/],
+            ['only partly released', () => status('CRTD PREL', 'Warning', 'Created'), 409, /^Release the order first/],
+            ['completed', () => status('TECO', 'Success', 'Technically completed'), 409, /"Technically completed".*Nothing was posted/],
+            ['locked', () => status('REL LKD', 'Error', 'Locked'), 409, /"Locked".*Nothing was posted/],
+            ['without a status', () => status('', 'None', 'No Status'), 503, /NOT posted/],
+            ['not readable', () => failed({ status: 504 }), 503, /NOT posted/],
+            ['behind an expired SAP password', () => failed({ status: 401 }), 401, /E2E reason/],
+            ['unknown to SAP', () => failed({ status: 404 }), 404, /E2E reason/]
+        ])('an order %s takes no component', async (_case, arrange, code, message) => {
+            mockAdapter.addComponent.mockClear();
+            arrange();
+            const err = await add().catch((e) => e);
+            expect(Number(err.status || err.code)).toBe(code);
+            expect(err.message).toMatch(message);
+            expect(err).not.toHaveProperty('maintenanceOrder');
+            expect(mockAdapter.addComponent).not.toHaveBeenCalled();
+        });
+
+        test('a released order takes it', async () => {
+            await expect(add()).resolves.toMatchObject({ ok: true });
+        });
+    });
 
     test('getDetail, addOperation, addComponent, and order lifecycle actions enforce plant scope', async () => {
         const tx = service.tx({ user: user1120 });
