@@ -8,6 +8,9 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Current Status
 
+- **Fixes BC-26 and BC-28 to BC-31 work on the server (`2026-12-29 10:40 IST`) — PASS (display only, `871d3364`):** `node-forge` 1.5.0 is deployed and SAP reads work with it. Details in the Changes Log.
+- **Second release of the day (`2026-12-29 10:40 IST`) — PARTIAL (merged, deployment not confirmed):** PR #138 and #139 are merged by the owner; `main` is `9f5c1f68` with the create screen, tile, subtitle, name and secret scan changes. This replaces "not deployed" for them once the deployment has run. The menu fix below is not in it.
+- **Menu marks the right entry after "Cancel" in the leave question (`2026-12-29 10:31 IST`) — PARTIAL (committed on `stable`, not deployed).** Details in the Changes Log.
 - **Secret scan finds SAP user names in tables (`2026-12-29 10:25 IST`) — PARTIAL (committed on `stable`; CI pending):** `npm run scan:secrets`, which CI also runs, now reads the user columns of Markdown tables. Details in the Changes Log.
 - **Real names out of the test data (`2026-12-29 10:22 IST`) — PARTIAL (committed on `stable`; Git history is open):** company and person names in tests and one code comment are replaced with invented ones, and the SAP users in `docs/abap/system-metadata.md` with neutral labels. Details in the Changes Log.
 - **Tile subtitles are no longer cut off (`2026-12-29 10:12 IST`) — PARTIAL (committed on `stable`, not deployed):** they wrap to a second line on the dashboard and the list screens. This closes BC-26 in the code. Details in the Changes Log.
@@ -126,6 +129,8 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Next Steps
 
+- **Server, next step (`2026-12-29 10:40 IST`):** after the deployment of `9f5c1f68`, check the tiles, the subtitles and the question on leaving a create screen on the server (display only).
+- **Menu mark, next step (`2026-12-29 10:31 IST`):** pull request into `development` (owner's approval), then check it on the server.
 - **Secret scan, next step (`2026-12-29 10:25 IST`):** pull request into `development` (owner's approval); CI then runs the new check.
 - **Real names, next step (`2026-12-29 10:22 IST`):** pull requests into `development` and `main` (owner's approval); the owner decides whether to make the public repository private, because the Git history keeps the old names.
 - **Tile subtitles, next step (`2026-12-29 10:12 IST`):** they go out with the tile fix and the create screen fixes by pull request (owner's approval); then check the tiles on the server.
@@ -231,6 +236,24 @@ Entries that are not in this file any more are in Git history (last commit with 
   - **Grants:** on each database a SecurityAdmin checks that `MaintenanceUser` has `MaintenanceOrderService`.
 
 ## Changes Log
+
+### 2026-12-29 10:40 IST — Deployment of `871d3364` checked on the server — PASS (display only)
+
+- **CHECKED (READ-ONLY, server log and the owner's Chrome and sign-in; nothing saved):** the backend runs since 10:11 IST, healthy, with backups of 10:10. `node-forge` 1.5.0 is installed. The log of the last 30 minutes shows no error.
+- **RESULT:** SAP figures and lists load, so the SAP connection works with the new package. BC-26: after opening a dashboard section no menu label covers the title. BC-28: "Net Value INR" shows 114,343,901.19 and "Net Value USD" 876,144.45. BC-29: a customer name search in the sales orders sends no request while typing and one on Enter; it took 1.4 s (before: 13.6 to 18.3 s). BC-30: the total stays 993 during that search. BC-31: the forms purchase order and sales order were opened four times each; no list opened by itself.
+- **ALSO:** the SAP system log shows the newest entries first (BC-09). It had 144 entries, so the case of more than 500 is not proven on the server.
+- **NOT VERIFIED:** BC-05, BC-07 and BC-16 on the server; the invoice table fits at 1,920 pixels, narrower windows were not tried.
+- **TEST DECISION:** TEST NOT POSSIBLE — a check of the running server without a code change.
+- **ASSUMPTIONS:** none. **NEXT:** repeat the display check after the deployment of `9f5c1f68`.
+
+### 2026-12-29 10:31 IST — Menu marks the right entry when the user stays on a create screen — PARTIAL (committed on `stable`, not deployed)
+
+- **FAULT:** named as "INFERRED, not tested" in the entry of 2026-12-29 09:52 IST; now reproduced. After a press on "Overview" and "Cancel" in the question about lost input, the purchase order form stayed open, but the menu marked "Overview".
+- **CAUSE:** the menu control marks the pressed entry itself, before the question is answered. The shell corrects the mark only when a page opens, and here none opens.
+- **CHANGE:** `Component.js` reports that the user stays (`leaveCancelled`); `App.controller.js` then marks the entry of the page that is shown.
+- **TEST DECISION:** TEST ADDED (one test in `AppController.test.js`) and TEST UPDATED (`unsavedInputGuard.test.js`; B17 checks the mark on all four forms).
+- **VALIDATION:** the fault was reproduced in the browser before the change and is gone after it; the new check in B17 itself was not run on the old code. `npm run test:coverage` exit 0: 463 suites, 5,881 tests passed, 13 skipped. Unit tests only: 5,259 passed, lines 98.12 % (limit 98 %). Browser suite "Negative UI": 29 of 29. ESLint, UI5 lint, secret scan and `git diff --check` clean.
+- **NOT VERIFIED:** the screens on the server. **ASSUMPTIONS:** none. **ROLLBACK:** revert. **NEXT:** pull request into `development` (owner's approval).
 
 ### 2026-12-29 10:25 IST — Secret scan finds SAP user names in Markdown tables — PARTIAL (committed on `stable`; CI pending)
 

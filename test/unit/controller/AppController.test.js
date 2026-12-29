@@ -91,6 +91,16 @@ describe('App shell sidebar', () => {
     });
   });
 
+  test('staying on a page marks its own entry again after another one was pressed', () => {
+    const controller = makeController();
+    controller._attachListErrorStates = () => {};
+    const parameters = { name: 'createPurchaseOrder', arguments: {} };
+    controller._onRouteMatched({ getParameter: (name) => parameters[name] });
+    controller.shellState['/sideNavKey'] = 'overview'; // the menu control writes the pressed entry
+    controller._restoreSideNavKey();
+    expect(controller.shellState['/sideNavKey']).toBe('mm');
+  });
+
   test('the dashboard highlights its section, and an unknown section falls back to the overview', () => {
     const controller = makeController();
     expect(controller._getSideNavKey('dashboard', { section: 'sd' })).toBe('sd');

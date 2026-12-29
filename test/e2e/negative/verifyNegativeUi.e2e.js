@@ -613,8 +613,11 @@ async function b17BackAsksBeforeInputIsLost(baseUrl, form) {
         await answer('Cancel');
         if (!typed || await input.inputValue() !== typed) errors.push('the input is lost after "Cancel"');
         await page.locator('[id$="--sideNavOverview-a"]').click();
+        const marked = () => page.locator('.sapTntSideNavigation').first().evaluate((node) => window.sap.ui.require('sap/ui/core/Element').closestTo(node).getSelectedKey());
         await at('Menu after typing', form.hash, true);
         await answer('Cancel');
+        const entry = await marked();
+        if (entry !== form.hash.split('/')[0]) errors.push(`after "Cancel" the menu marks "${entry}"`);
         await page.goBack();
         await at('Back once more', form.hash, true);
         await answer('OK');
