@@ -8,6 +8,7 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Current Status
 
+- **CI of PR #136 repaired (`2026-12-29 09:57 IST`) — PARTIAL (CI result pending at the time of writing):** `node-forge` 1.4.5 to 1.5.0. Details in the Changes Log.
 - **Faults BC-26, BC-30 and BC-31 fixed (`2026-12-29 09:34 IST`) — PARTIAL (all tests pass; committed on `stable`, not deployed):** no menu label over the page title, total tiles keep their number during a search, type lists stay closed until the user types. Details in the Changes Log.
 - **Faults BC-28 and BC-29 fixed (`2026-12-28 17:51 IST`) — PARTIAL (committed on `stable`, not deployed):** net value tiles on customer returns show the full amount; the search of six lists sends one request on Enter instead of one per letter. Details in the Changes Log.
 - **Changed screens tried on the server (`2026-12-28 17:44 IST`) — PARTIAL (read-only, `fbc0a5f8`):** the fixes that were tried work; BC-17 is closed (customer defaults 0.3 to 0.5 s). Four new faults, two of them High: wrong net value tiles on customer returns (BC-28), slow customer name search (BC-29). This replaces "not tried" in the lines below. Details in the Changes Log.
@@ -217,6 +218,15 @@ Entries that are not in this file any more are in Git history (last commit with 
   - **Grants:** on each database a SecurityAdmin checks that `MaintenanceUser` has `MaintenanceOrderService`.
 
 ## Changes Log
+
+### 2026-12-29 09:57 IST — CI of PR #136: node-forge 1.5.0 closes new security advisories — PARTIAL (CI result pending)
+
+- **CAUSE:** the job "Static checks, performance & smoke tests" stopped at "Dependency Vulnerability Audit" (run 52446494674): new advisories of severity high for `node-forge` up to 1.4.6. The package comes with `@sap-cloud-sdk/connectivity` through `jks-js`. The application code is not the cause.
+- **CHANGE:** `package-lock.json` only: `node-forge` 1.4.5 to 1.5.0, the same change as Dependabot's PR #135. `jks-js` allows it (`^1.4.0`). 1.6.0 was not taken: it was published a few hours earlier.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — `npm run scan:dependencies` and the full suite.
+- **VALIDATION:** `npm run scan:dependencies` passes for both packages, no high finding. `npm run test:coverage` exit 0: 463 suites, 5,879 tests passed, 13 skipped; it ran with a not yet committed change of the create screens in the working copy.
+- **NOT VERIFIED:** CI on the pushed commit; a live SAP connection with the new version. PR #135 targets `main`, which its own check refuses; it is not needed once this change reaches `main`.
+- **ASSUMPTIONS:** none. **ROLLBACK:** revert. **NEXT:** read the CI result of PR #136.
 
 ### 2026-12-29 09:34 IST — Complete test run for BC-26, BC-30 and BC-31 — PARTIAL (committed on `stable`, not deployed)
 
