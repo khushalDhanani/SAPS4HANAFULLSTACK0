@@ -100,6 +100,16 @@ New, **fixed in the code (2026-12-29 11:30 IST); committed on `stable`, not depl
 | --- | --- | --- | --- | --- |
 | BC-36 | Low | Inquiry detail | An inquiry that does not exist shows the label "Open" beside the title | Confirmed: every status except B and C becomes "Open", also a missing one (`SalesInquiryDetail.view.xml:41`) |
 
+## Sixth check on the server, 2026-12-29 11:47 IST
+
+READ-ONLY, release `6ca03f27`, owner's Chrome and sign-in. Nothing was saved. BC-35 and BC-36 are fixed on the server. No new fault.
+
+| Step | Result on the server |
+| --- | --- |
+| Logo in all four themes | White field, readable |
+| Dark theme `sap_horizon_dark` | Texts on 18 screens have enough contrast (at least 3 to 1); orders due for delivery without rows, because no plant was entered |
+| Unknown inquiry | One message, no label "Open"; a real inquiry keeps its label |
+
 ## High
 
 | ID | Screen | Steps | Expected | Actual | Cause |

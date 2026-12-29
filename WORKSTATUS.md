@@ -8,6 +8,7 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Current Status
 
+- **Release `6ca03f27` runs on the server (`2026-12-29 11:47 IST`) — PASS (display only):** the logo (BC-35) and the inquiry label (BC-36) are fixed there, and both dark themes are readable. Not deployed: the field lengths (`6e7c7f64`). Details in the Changes Log.
 - **Text fields of the create forms stop at the length SAP takes (`2026-12-29 11:36 IST`) — PARTIAL (committed on `stable`, not deployed):** 14 fields on returns, delivery without reference, purchase order and sales order. Details in the Changes Log.
 - **CI split of the browser tests measured on GitHub (`2026-12-29 11:34 IST`) — PASS (one run):** pull request run 143 s, before 243 to 298 s. This replaces "not tried on GitHub" below. Details in the Changes Log.
 - **Unknown inquiry without the label "Open", BC-36 (`2026-12-29 11:30 IST`) — PARTIAL (committed on `stable`, not deployed).** Details in the Changes Log.
@@ -139,6 +140,7 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Next Steps
 
+- **Server, next step (`2026-12-29 11:47 IST`):** the check of `6ca03f27` is done. Open: pull request with the field lengths into `development` (owner's approval). This replaces the lines below on the logo and BC-36.
 - **Field lengths, next step (`2026-12-29 11:36 IST`):** pull request into `development` (owner's approval), then check it on the server.
 - **CI browser tests (`2026-12-29 11:34 IST`):** job times compared; nothing left to do. This replaces the line of 11:18 below.
 - **BC-36, next step (`2026-12-29 11:30 IST`):** pull request into `development` (owner's approval), then check it on the server.
@@ -255,6 +257,14 @@ Entries that are not in this file any more are in Git history (last commit with 
   - **Grants:** on each database a SecurityAdmin checks that `MaintenanceUser` has `MaintenanceOrderService`.
 
 ## Changes Log
+
+### 2026-12-29 11:47 IST — Server check of release `6ca03f27` — PASS (display only)
+
+- **DEPLOYED:** pull requests #142, #143 and #144 merged; deploy job finished 2026-12-29 11:44 IST. The three containers run, the app is healthy, backups of 11:42 exist, no error in the log after the start.
+- **CHECKED (READ-ONLY, the owner's Chrome and sign-in; nothing saved, the saved theme not changed):** logo in all four themes; contrast of texts on 18 screens in `sap_horizon_dark`; unknown and real inquiry. All work.
+- **CI:** the run on `main` with the split browser tests is green and took 221 s including the deployment; the run before the split took 605 s.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT: the document, hygiene and coverage-matrix unit suites (documents only).
+- **NOT VERIFIED:** orders due for delivery with rows in the dark theme; saving on any screen; users with fewer rights. **ASSUMPTIONS:** none. **NEXT:** pull request with `6e7c7f64` (owner's approval).
 
 ### 2026-12-29 11:36 IST — Create forms: plain text fields stop at the length SAP takes — PARTIAL (committed on `stable`, not deployed)
 
