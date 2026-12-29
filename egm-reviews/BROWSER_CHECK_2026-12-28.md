@@ -35,7 +35,7 @@ READ-ONLY, version `fbc0a5f8`, owner's Chrome and sign-in, window 1,920 pixels w
 New faults. BC-28 and BC-29 are **fixed in the code (2026-12-28 17:51 IST); on `stable`, not deployed**:
 BC-26, BC-30 and BC-31 are **fixed in the code (2026-12-29 09:28 IST); committed on `stable`, not deployed**. The cause of BC-31 is found: the field is
 prefilled and has the focus, so UI5 opens its list when the entries arrive. The sales order form had the same fault.
-Rest of BC-26: the empty cell between the dashboard tiles is **fixed in the code (2026-12-29 10:01 IST); committed on `stable`, not deployed**. Subtitles are not cut off on the dashboard at 1,280 to 1,920 pixels; on some list screens they still are.
+Rest of BC-26: the empty cell between the dashboard tiles is **fixed in the code (2026-12-29 10:01 IST); committed on `stable`, not deployed**. Subtitles are not cut off on the dashboard at 1,280 to 1,920 pixels; the cut-off subtitles on list screens and phones are **fixed in the code (2026-12-29 10:12 IST); committed on `stable`, not deployed**.
 
 | ID | Severity | Screen | Actual | Cause |
 | --- | --- | --- | --- | --- |

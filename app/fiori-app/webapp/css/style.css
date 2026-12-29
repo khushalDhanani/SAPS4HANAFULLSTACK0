@@ -88,6 +88,13 @@
     display: flex !important;
 }
 
+/* UI5 cuts a tile subtitle after one line; the tile has room for two. */
+.sapMGT .sapMGTSubHdrTxt,
+.sapMGT .sapMGTSubHdrTxt .sapMText {
+    white-space: normal !important;
+    height: auto !important;
+}
+
 /* A hidden tile (no permission, not offered) takes no cell. */
 .dashboardTileContainer > .sapMFlexItem:has(> .sapUiHiddenPlaceholder) {
     display: none !important;
@@ -204,7 +211,8 @@
         font-size: 0.82rem !important;
         line-height: 1.1rem !important;
     }
-    .dashboardTileContainer .sapMGT .sapMGTSubHdrTxt {
+    .dashboardTileContainer .sapMGT .sapMGTSubHdrTxt,
+    .dashboardTileContainer .sapMGT .sapMGTSubHdrTxt .sapMText {
         font-size: 0.70rem !important;
     }
     .dashboardTileContainer .sapMTileCntFtrTxt {

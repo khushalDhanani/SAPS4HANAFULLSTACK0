@@ -20,7 +20,8 @@
  * B15 after a section change of the dashboard the focus stays in the page, so no menu label covers the title; B16 a
  * prefilled type field does not open its list by itself, but does when the user types (answers mocked); B17 browser Back and the menu ask before unsaved input
  * of a create screen is lost, and an untouched form is left without a question;
- * B18 dashboard tiles show all digits of a count, and a hidden tile leaves no empty cell (answers mocked).
+ * B18 dashboard tiles show all digits of a count, a hidden tile leaves no empty cell (answers mocked),
+ *     and no tile subtitle is cut off on the dashboard and the six list screens, at desktop and phone width.
  */
 
 const { openSession, openHash, inspectScreen } = require('../support/screenCheck');
@@ -641,6 +642,22 @@ async function b18DashboardTiles(baseUrl) {
             const empty = await page.locator('.dashboardTileContainer:visible > .sapMFlexItem:visible').evaluateAll((cells) => cells.filter((cell) => !cell.querySelector('.sapMGT')).length);
             if (empty) errors.push(`#/${hash}: ${empty} empty cell(s) between the tiles`);
         }
+        for (const hash of ['dashboard', 'dashboard/sd', 'mm/purchase-orders', 'sd/sales-orders', 'sd/sales-inquiries', 'sd/invoices', 'sd/returns', 'le/orders-due']) {
+            for (const width of [1280, 375]) {
+                await page.setViewportSize({ width, height: 900 });
+                await openHash(session, hash);
+                await page.locator('.sapMGTSubHdrTxt:visible').first().waitFor();
+                const faults = await page.locator('.sapMGT:visible').evaluateAll((tiles) => tiles.flatMap((tile) => {
+                    const subtitle = tile.querySelector('.sapMGTSubHdrTxt');
+                    if (!subtitle) return [];
+                    const cut = [subtitle, ...subtitle.querySelectorAll('*')].some((node) => node.scrollWidth > node.clientWidth + 1 || node.scrollHeight > node.clientHeight + 2);
+                    const figure = tile.querySelector('.sapMNCInner, .sapMNCIconImage');
+                    const covers = figure && subtitle.getBoundingClientRect().bottom > figure.getBoundingClientRect().top + 1;
+                    return [cut && `cut off: ${subtitle.textContent}`, covers && `covers the figure: ${subtitle.textContent}`].filter(Boolean);
+                }));
+                if (faults.length) errors.push(`#/${hash} at ${width} px: ${faults.join('; ')}`);
+            }
+        }
         return errors;
     } finally {
         await session.close();
@@ -667,7 +684,7 @@ async function verifyNegativeUi(options = {}) {
         .concat([{ name: 'B15 The focus stays in the dashboard after a section change', run: () => b15FocusStaysInDashboard(baseUrl) }])
         .concat([{ name: 'B16 A prefilled type field does not open its list by itself', run: () => b16TypeListStaysClosed(baseUrl) }])
         .concat(LEAVE_FORMS.map((form) => ({ name: `B17 Back asks before input is lost: ${form.hash}`, run: () => b17BackAsksBeforeInputIsLost(baseUrl, form) })))
-        .concat([{ name: 'B18 Dashboard tiles: all digits, no empty cell', run: () => b18DashboardTiles(baseUrl) }]);
+        .concat([{ name: 'B18 Tiles: all digits, no empty cell, whole subtitles', run: () => b18DashboardTiles(baseUrl) }]);
     const errors = [];
     const details = [];
     for (const c of cases) {

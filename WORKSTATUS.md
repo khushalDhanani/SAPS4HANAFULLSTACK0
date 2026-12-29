@@ -8,6 +8,7 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Current Status
 
+- **Tile subtitles are no longer cut off (`2026-12-29 10:12 IST`) — PARTIAL (committed on `stable`, not deployed):** they wrap to a second line on the dashboard and the list screens. This closes BC-26 in the code. Details in the Changes Log.
 - **Password expiry email with 60 days checked (`2026-12-29 10:08 IST`) — PASS (read-only):** the first daily email after the change went out on 2026-12-29 at 10:00 for 236 users, without an error. Details in the Changes Log.
 - **Count tiles show every digit, the dashboard has no empty cell (`2026-12-29 10:01 IST`) — PARTIAL (committed on `stable`, not deployed):** tiles cut every count above 9,999 to four digits (24810 showed as 2481). Two real customer names are out of two message texts. Details in the Changes Log.
 - **State of the create screen fixes (`2026-12-29 10:01 IST`):** committed by the owner on `stable` as `3b1611e4`, pushed with the tile fix. PR #136 was merged into `development` without them; its CI passed on `69bb2e72`. This replaces "not committed" and "CI result pending" in the two lines below.
@@ -123,6 +124,7 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Next Steps
 
+- **Tile subtitles, next step (`2026-12-29 10:12 IST`):** they go out with the tile fix and the create screen fixes by pull request (owner's approval); then check the tiles on the server.
 - **Password expiry email (`2026-12-29 10:08 IST`):** the check planned for 2026-12-29 after 10:00 is done; nothing is left to do.
 - **Tiles and create screens, next step (`2026-12-29 10:01 IST`):** open a new pull request from `stable` into `development` (owner's approval), deploy, then check on the server. This replaces the next line.
 - **Create screens, next step (`2026-12-29 09:52 IST`):** commit and push (owner's approval), then deploy with BC-26 and BC-28 to BC-31 by pull request (owner's approval) and check on the server.
@@ -225,6 +227,15 @@ Entries that are not in this file any more are in Git history (last commit with 
   - **Grants:** on each database a SecurityAdmin checks that `MaintenanceUser` has `MaintenanceOrderService`.
 
 ## Changes Log
+
+### 2026-12-29 10:12 IST — Tile subtitles wrap instead of being cut off (last part of BC-26) — PARTIAL (committed on `stable`, not deployed)
+
+- **CAUSE:** UI5 keeps a tile subtitle on one line. The tiles of the list screens are always 176 pixels wide, so 13 subtitles on six screens were cut off at every window width; on phones also those of the dashboard. The smaller phone font in `style.css` never reached the text inside the subtitle.
+- **CHANGE:** `style.css` only: subtitles may wrap, and the existing phone font now applies to the text. No text was changed.
+- **TEST DECISION:** TEST UPDATED (B18 also checks the dashboard, its section Sales and six list screens at 1,280 and 375 pixels: no subtitle cut off, none over the figure). It fails on the old code on all eight screens and passes on the new code.
+- **VALIDATION:** `npm run test:coverage` exit 0: 463 suites, 5,879 tests passed, 13 skipped (lines 98.63 %). Browser suite "Negative UI": 29 of 29. ESLint, UI5 lint, secret scan and `git diff --check` clean. No JavaScript of the app changed, so the unit-only coverage was not measured again.
+- **LIMIT:** on a phone, UI5 hides the icon of a dashboard tile when the count has five digits, because both do not fit; the number is shown in full. This comes with the tile fix of today; before it, the last digit was missing instead.
+- **NOT VERIFIED:** the screens on the server; the tiles of Procurement, Warehouse, Maintenance and Administration at phone width. **ASSUMPTIONS:** none. **ROLLBACK:** revert. **NEXT:** pull request into `development` (owner's approval).
 
 ### 2026-12-29 10:08 IST — First password expiry email with 60 days checked on the server — PASS (read-only)
 
