@@ -84,7 +84,7 @@
                             <Label id="lblRefSDDoc" text="{i18n>lblReferenceSDDocument}" />
                             <Input
                                 id="inputRefSDDoc"
-                                value="{createReturnModel>/ReferenceSDDocument}"
+                                value="{createReturnModel>/ReferenceSDDocument}" maxLength="10"
                                 placeholder="{i18n>phReferenceSDDoc}"
                                 showValueHelp="true"
                                 valueHelpRequest=".onReferenceDocValueHelp"
@@ -137,7 +137,7 @@
                             <Label id="lblSoldToCustomer" text="{i18n>lblSoldToParty}" required="true" />
                             <Input
                                 id="inputSoldToCustomer"
-                                value="{createReturnModel>/SoldToParty}"
+                                value="{createReturnModel>/SoldToParty}" maxLength="10"
                                 placeholder="{i18n>phSoldToParty}"
                                 showValueHelp="true"
                                 valueHelpRequest=".onCustomerValueHelp"
@@ -149,7 +149,7 @@
                             <Label id="lblCustRef" text="{i18n>lblCustomerReference}" required="true" />
                             <Input
                                 id="inputCustRef"
-                                value="{createReturnModel>/PurchaseOrderByCustomer}"
+                                value="{createReturnModel>/PurchaseOrderByCustomer}" maxLength="35"
                                 placeholder="{i18n>phCustomerReference}" />
 
                             <Label id="lblReturnDate" text="{i18n>lblReturnDate}" />
@@ -245,7 +245,7 @@
                                 <cells>
                                     <Text text="{= ${createReturnModel>ItemIndex} * 10 }" />
                                     <Input
-                                        value="{createReturnModel>Material}"
+                                        value="{createReturnModel>Material}" maxLength="40"
                                         placeholder="e.g. 4000000181"
                                         showValueHelp="true"
                                         valueHelpRequest=".onMaterialValueHelp" />
@@ -282,7 +282,7 @@
                                         width="100%">
                                         <core:Item key="{returnReasons>ReasonCode}" text="{returnReasons>ReasonCode} - {returnReasons>ReasonText}" />
                                     </Select>
-                                    <Input value="{createReturnModel>ReferenceSDDocument}" placeholder="{createReturnModel>/ReferenceSDDocument}" />
+                                    <Input value="{createReturnModel>ReferenceSDDocument}" maxLength="10" placeholder="{createReturnModel>/ReferenceSDDocument}" />
                                 </cells>
                             </ColumnListItem>
                         </items>

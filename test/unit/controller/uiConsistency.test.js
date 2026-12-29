@@ -76,3 +76,12 @@ test('i18n bundles declare supportedLocales/fallbackLocale (browser audit: 6x 40
     expect(fs.existsSync(path.join(WEBAPP, 'i18n', `i18n${l ? '_' + l : ''}.properties`))).toBe(true);
   }
 });
+
+test('a create form limits every plain text field to the length SAP takes', () => {
+  // Not limited: fields with suggestions (they also take a name to search for), and the inquiry item text,
+  // whose length is not proven (SAP metadata says 10 for inquiries and 40 for orders).
+  const open = views.filter(({ name }) => /Create[^/]*\.(view|fragment)\.xml$/.test(name)).flatMap(({ name, xml }) => tags(xml, 'Input')
+    .filter((tag) => !/\s(maxLength=|type="Number"|showSuggestion="true"|editable="false")/.test(tag) && !tag.includes('SalesInquiryItemText'))
+    .map((tag) => `${path.basename(name)}: ${/\svalue="([^"]*)"/.exec(tag)?.[1]}`));
+  expect(open).toEqual([]);
+});
