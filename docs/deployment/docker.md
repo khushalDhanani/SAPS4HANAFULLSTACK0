@@ -138,7 +138,7 @@ not expose old backups. Backup files (`*.age`) older than 14 days are deleted; o
 - **Owner:** Repository Owner + IT / Server Admin (shared).
 - **Recovery targets:** **RPO 24 hours** (daily backup), **RTO 2 hours**.
 - **Off-server copy:** IT copies `/opt/sap/backups/*.age` off-server daily (they are safe to copy, being encrypted with `age`).
-- **Failure alerting:** Run `backup.sh` and `healthcheck.sh` from cron through `tools/docker/run-with-alert.sh`, so any non-zero exit or output, such as an alert line (`APP DOWN`, `DISK OVER 80%`, `BACKUP DIR UNREADABLE`, or `BACKUP STALE OR MISSING` when no `db-*.dump.age` is newer than 26 hours), sends an email to `LOCK_NOTIFY_TO` with the SMTP settings in `.env`:
+- **Failure alerting:** Run `backup.sh` and `healthcheck.sh` from cron through `tools/docker/run-with-alert.sh`, so any non-zero exit or output, such as an alert line (`APP DOWN`, `HTTPS DOWN` when the app runs but users do not reach it through the proxy, `DISK OVER 80%`, `BACKUP DIR UNREADABLE`, or `BACKUP STALE OR MISSING` when no `db-*.dump.age` is newer than 26 hours), sends an email to `LOCK_NOTIFY_TO` with the SMTP settings in `.env`:
   one when a problem starts or changes, one a day while it lasts, one when it ends. It cannot report that the whole server is down.
 
   ```cron
