@@ -221,6 +221,17 @@ Checked and shortened on 2026-12-29 11:53 IST. A closed point and its proof are 
 
 ## Changes Log
 
+### 2026-12-30 13:07 IST — CodeQL: two findings in test code fixed (PARTIAL)
+
+- **REASON:** CodeQL failed on the release pull request #162 with alert 20 (high: `deploy-test.js` switched off certificate validation) and alert 21 (medium: a unit test put paths into a shell command). Neither runs in the app. The release was not merged.
+- **CHANGE:** `deploy-test.js` trusts only the certificate it makes itself. The unit test passes the paths as arguments. The CI job `docker-image` sets up Node 22, because `tls.setDefaultCACertificates` needs 22.19.
+- **FILES:** `tools/docker/deploy-test.js`, `test/unit/tools/deploySapserver.test.js`, `.github/workflows/ci.yml`.
+- **TEST DECISION:** TEST UPDATED — the two test files themselves.
+- **VALIDATION:** on Node 22.24.0: `deploy-test.js` on a new production image (arm64) passed; `deploySapserver`, `dockerConfig`, `e2eRunner`, `deployScope` 124 of 124 with the CI timing tests; ESLint and `git diff --check` clean. The full set was not repeated: no app code changed.
+- **RELEASE STATE:** commit `67929579` was pushed and merged into `development` with #161 after CI passed on GitHub (this replaces "not pushed" in the entry of part F). #162 into `main` is open. Nothing is deployed.
+- **NOT VERIFIED:** CodeQL on this fix; it runs with the pull request.
+- **NEXT:** commit, push and merge into `development`; then #162 when CodeQL passes.
+
 ### 2026-12-30 12:49 IST — Part F: design record, documents and full run (PARTIAL)
 
 - **REASON:** last part of `egm-reviews/egm_lite_checklist.md`. Two documents still described the state before changes C and D.
