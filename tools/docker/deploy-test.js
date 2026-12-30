@@ -7,11 +7,10 @@
  * Containers, volumes, networks and images have names of their own and are removed at the end.
  */
 
-process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0'; // only this process: the proxy's certificate is made up below
-
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const tls = require('node:tls');
 const crypto = require('node:crypto');
 const { execFileSync, spawn } = require('node:child_process');
 const { rootDir, signIn } = require('../../test/support/appProcess');
@@ -82,6 +81,7 @@ function setUp() {
   execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', 'server.key', '-out', 'server.crt', '-days', '1',
     '-subj', '/CN=localhost', '-addext', 'subjectAltName=DNS:localhost,DNS:sap.test'], { cwd: path.join(server, 'certs'), stdio: 'ignore' });
   fs.copyFileSync(path.join(server, 'certs/server.crt'), path.join(server, 'certs/ca-bundle.pem'));
+  tls.setDefaultCACertificates([fs.readFileSync(path.join(server, 'certs/server.crt'), 'utf8')]); // this process trusts only this one (Node 22.19)
   for (const file of fs.readdirSync(path.join(server, 'certs'))) fs.chmodSync(path.join(server, 'certs', file), 0o644);
   fs.mkdirSync(path.join(server, 'nwrfcsdk'));
   const random = () => crypto.randomBytes(32).toString('hex');

@@ -365,7 +365,7 @@ esac`);
 
     test('a state file that cannot be written completely never replaces the one in place', () => {
       executable(path.join(root, 'bin/cat'), 'exit 1'); // a full disk
-      const run = spawnSync('bash', ['-c', `. '${TOOLS}/stack.sh'; cd '${server}'; if switch_to backend-2; then echo switched; fi`], { env: env(), encoding: 'utf8' });
+      const run = spawnSync('bash', ['-c', '. "$1/stack.sh"; cd "$2"; if switch_to backend-2; then echo switched; fi', 'bash', TOOLS, server], { env: env(), encoding: 'utf8' });
       fs.rmSync(path.join(root, 'bin/cat'));
       expect(run.stdout).toBe('');
       expect(read('server/docker/state/upstream.caddy')).toBe('reverse_proxy backend:4004');
