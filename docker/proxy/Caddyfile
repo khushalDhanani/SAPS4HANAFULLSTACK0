@@ -35,8 +35,9 @@
 		redir * /fiori-app/webapp/index.html
 	}
 
+	# reverse_proxy to the active backend; written by tools/docker/stack.sh, read again on the signal USR1.
 	handle {
-		reverse_proxy backend:4004
+		import /etc/caddy-state/upstream.caddy
 	}
 	# The backend is restarting (a deployment) or down: a short page instead of an empty 502 (SD-11). No external
 	# assets. The app's own requests retry reads on 502/503/504 (ODataClient); writes are never re-sent.

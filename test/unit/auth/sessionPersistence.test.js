@@ -77,21 +77,25 @@ describe('sessionPersistence', () => {
   });
 
   test('touch, remove, removeForUser and sweep send their queries', async () => {
-    const db = fakeDb((q) => (q.DELETE ? 2 : 1));
+    const db = fakeDb((q) => (q.SELECT ? [{ sidHash: 'a' }, { sidHash: 'b' }] : 2));
     const p = createSessionPersistence(() => db);
     await p.touch(SID, NOW);
     await p.remove(SID);
+    expect(await p.hashesOfUser(' jsmith ')).toEqual(['a', 'b']);
     expect(await p.removeForUser(' jsmith ')).toBe(2);
     await p.sweep(NOW);
-    const [touch, remove, forUser, sweep] = db.queries;
+    const [touch, remove, hashes, forUser, sweep] = db.queries;
     expect(touch.UPDATE.data).toEqual({ lastAccessAt: NOW });
     expect(JSON.stringify(remove.DELETE.where)).toContain(hashSessionId(SID));
+    expect(JSON.stringify(hashes.SELECT.where)).toContain('JSMITH');
     expect(JSON.stringify(forUser.DELETE.where)).toContain('JSMITH');
     expect(JSON.stringify(sweep.DELETE.where)).toContain(String(NOW));
   });
 
-  test('removeForUser reads a missing count as 0', async () => {
-    expect(await createSessionPersistence(() => fakeDb(() => undefined)).removeForUser('x')).toBe(0);
+  test('removeForUser reads a missing count as 0, hashesOfUser no answer as none', async () => {
+    const p = createSessionPersistence(() => fakeDb(() => undefined));
+    expect(await p.removeForUser('x')).toBe(0);
+    expect(await p.hashesOfUser('x')).toEqual([]);
   });
 
   test('a database that does not answer is given up after the time limit', async () => {
@@ -99,9 +103,9 @@ describe('sessionPersistence', () => {
     try {
       const frozen = { tx: () => new Promise(() => {}) };
       const load = expect(createSessionPersistence(() => frozen).load(SID)).rejects.toThrow('did not answer within 5 s');
-      const ping = expect(createLoginThrottlePersistence(() => frozen).ping()).rejects.toThrow('did not answer within 5 s');
+      const read = expect(createLoginThrottlePersistence(() => frozen).read(['u:jsmith'])).rejects.toThrow('did not answer within 5 s');
       await jest.advanceTimersByTimeAsync(TIMEOUT_MS);
-      await Promise.all([load, ping]);
+      await Promise.all([load, read]);
       expect(jest.getTimerCount()).toBe(0);
     } finally {
       jest.useRealTimers();
@@ -125,12 +129,16 @@ describe('sign-in throttle counters', () => {
   test('a key is cut to the column length on save and on removal; no key sends no query', async () => {
     const db = fakeDb(() => 1);
     const store = createLoginThrottlePersistence(() => db);
-    await store.upsert('k'.repeat(200), 3, 10, 20);
+    const values = [];
+    const saving = createLoginThrottlePersistence(() => ({ tx: async (_opts, fn) => fn({ run: async (_sql, v) => { values.push(v[0]); return []; } }) }));
+    await saving.increment('k'.repeat(200), 10, 20);
+    await expect(saving.hold('k'.repeat(200), 10, 20, 3)).resolves.toBe(0);
+    await saving.release('k'.repeat(200));
+    expect(values).toEqual(Array(3).fill('k'.repeat(160)));
     await store.remove('k'.repeat(200));
     await expect(store.remove([null, ''])).resolves.toBe(0);
-    expect(db.queries).toHaveLength(2);
-    expect(db.queries[0].UPSERT.entries).toEqual([{ throttleKey: 'k'.repeat(160), count: 3, firstAt: 10, expiresAt: 20 }]);
-    expect(JSON.stringify(db.queries[1].DELETE.where)).toContain(`"${'k'.repeat(160)}"`);
+    expect(db.queries).toHaveLength(1);
+    expect(JSON.stringify(db.queries[0].DELETE.where)).toContain(`"${'k'.repeat(160)}"`);
   });
 });
 

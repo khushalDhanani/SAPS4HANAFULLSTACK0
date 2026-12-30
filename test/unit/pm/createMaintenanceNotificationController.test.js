@@ -35,7 +35,7 @@ describe('CreateMaintenanceNotification: one form creates one notification', () 
             navTo,
             getView: () => ({ setModel: (m, name) => { models[name] = m; }, getModel: (name) => models[name] }),
             getOwnerComponent: () => ({ getRouter: () => ({ getRoute: () => null, navTo }), getModel: () => null }),
-            getText: (_k, _a, fallback) => fallback, blockSubmitIfNotConfirmed: realBlockSubmit()
+            getText: (_k, _a, fallback) => fallback, blockSubmitIfNotConfirmed: realBlockSubmit(), trackInput: jest.fn()
         });
         c.onInit();
         const model = models.pmCreateNotifView;

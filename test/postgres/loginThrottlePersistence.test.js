@@ -52,7 +52,7 @@ test('sign-ins are refused while the counters cannot be read or saved, and the c
   const persistence = createLoginThrottlePersistence(() => (connected ? db : null));
   const t = new LoginThrottle({ env: {}, persistence });
   await expect(t.ready()).resolves.toBe(true);
-  await expect(t.ready()).resolves.toBe(true); // second call: ping
+  await expect(t.ready()).resolves.toBe(true); // second call: reads only the counters it needs
   connected = false;
   await t.recordFailure('jsmith', '');
   await expect(t.ready()).resolves.toBe(false);
@@ -64,5 +64,5 @@ test('sign-ins are refused while the counters cannot be read or saved, and the c
 test('disconnected database rejects cleanly', async () => {
   const persistence = createLoginThrottlePersistence(() => null);
   await expect(persistence.loadAll()).rejects.toThrow('not connected');
-  await expect(persistence.ping()).rejects.toThrow('not connected');
+  await expect(persistence.read(['u:jsmith'])).rejects.toThrow('not connected');
 });

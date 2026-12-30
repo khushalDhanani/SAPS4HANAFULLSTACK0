@@ -21,11 +21,14 @@ function fakeCounters() {
   return {
     db,
     loadAll: jest.fn(async () => { need(db.read); return [...db.rows.values()]; }),
-    ping: jest.fn(async () => { need(db.read); }),
-    upsert: jest.fn(async (throttleKey, count, firstAt, expiresAt) => {
+    read: jest.fn(async (keys) => { need(db.read); return keys.filter((k) => db.rows.has(k)).map((k) => db.rows.get(k)); }),
+    increment: jest.fn(async (throttleKey, firstAt, expiresAt) => {
       need(db.write);
-      db.rows.set(throttleKey, { throttleKey, count, firstAt, expiresAt });
+      const row = db.rows.get(throttleKey);
+      db.rows.set(throttleKey, row ? { ...row, count: row.count + 1 } : { throttleKey, count: 1, firstAt, expiresAt });
     }),
+    hold: jest.fn(async () => { need(db.write); return 1; }),
+    release: jest.fn(async () => { need(db.write); }),
     remove: jest.fn(async (keys) => { need(db.write); for (const k of keys) db.rows.delete(k); })
   };
 }
@@ -77,6 +80,32 @@ describe('LoginThrottle.ready', () => {
     expect(row('ip:10.0.0.5').count).toBe(2);
     expect(row('u:bob').expiresAt - row('u:bob').firstAt).toBe(900 * 1000);
     expect(row('t:bob').expiresAt - row('t:bob').firstAt).toBe(86400 * 1000);
+  });
+
+  test('one failure of two that could not be saved is not forgotten', async () => {
+    const p = fakeCounters();
+    const t = new LoginThrottle({ env: {}, persistence: p });
+    await t.ready();
+    p.increment.mockRejectedValueOnce(new Error('db down'));
+    await Promise.all([t.recordFailure('bob', ''), t.recordFailure('bob', '')]);
+    await t.ready('bob', '');
+    expect(p.db.rows.get('u:bob').count).toBe(2);
+    expect(t._failures.get('u:bob').count).toBe(2);
+  });
+
+  test('a failure recorded and saved while the counters are read is not replaced by the older count', async () => {
+    const p = fakeCounters();
+    const t = new LoginThrottle({ env: {}, persistence: p });
+    await t.ready();
+    await t.recordFailure('bob', '');
+    const read = p.read.getMockImplementation();
+    p.read.mockImplementationOnce(async (keys) => {
+      const old = await read(keys);
+      await t.recordFailure('bob', '');
+      return old;
+    });
+    await t.ready('bob', '');
+    expect(t._failures.get('u:bob').count).toBe(2);
   });
 
   test('a counter that could not be cleared is cleared once the database is back', async () => {
@@ -131,6 +160,15 @@ describe('AuthService refuses when the database cannot save', () => {
 
     p.db.read = true;
     await expect(login()).resolves.toMatchObject({ authenticated: true });
+  });
+
+  test('login does not ask SAP while the attempt cannot be counted', async () => {
+    p.db.write = false;
+    await expect(login()).resolves.toEqual(UNAVAILABLE);
+    expect(validate).not.toHaveBeenCalled();
+    p.db.write = true;
+    await expect(login()).resolves.toMatchObject({ authenticated: true });
+    expect(p.release).toHaveBeenCalledTimes(1);
   });
 
   test('reauthenticate does not ask SAP while the counters are unavailable', async () => {

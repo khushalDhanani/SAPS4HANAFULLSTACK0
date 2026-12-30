@@ -55,7 +55,8 @@ people or other systems may also use it (**Not verified**). With a new user the 
 4. **App owner:** run the checks below. **Basis:** add what the trace shows as missing, only for the rows above, and
    repeat until the trace shows no refusal.
 5. **Production:** same role and new user. Run `/opt/sap/backup.sh`, keep a safe copy of the old values, then change
-   both values and restart the backend at a quiet time. Users enter their SAP password again once.
+   both values and restart the backend at a quiet time. Users enter their SAP password again
+   once, unless the session store is set up ([docker.md](docker.md), "Session store").
 6. **Basis:** find out who else uses the old user (logon and RFC statistics). Then remove `SAP_ALL` and the roles it
    does not need, or lock it.
 

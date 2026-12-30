@@ -11,7 +11,8 @@ service AuthService {
         loginTimestamp: String;
         token         : String;
         scopes        : array of String;
-        // Signed in, but the server restarted since: SAP calls need the SAP password again (reauthenticate).
+        // Signed in, but the server restarted since and the session store does not have the SAP password: SAP calls
+        // need it again (reauthenticate).
         sapPasswordRequired : Boolean;
     };
 
@@ -44,7 +45,7 @@ service AuthService {
         scopes        : array of String;
     };
 
-    // Gives the signed-in session its SAP password again after a server restart (the password is never saved).
+    // Gives the signed-in session its SAP password again after a server restart (the password is never saved on a disk).
     // Only for the session's own user; checked by SAP and counted by the failed sign-in limit like login.
     action reauthenticate(password : String) returns {
         authenticated : Boolean;

@@ -193,12 +193,15 @@ describe('Integration: lock monitor - resilience & failure handling', () => {
     test('a tick is skipped while the last cycle is still running', async () => {
       await env.poll();
       let release;
-      const slow = { readLockFlags: () => new Promise((resolve) => { release = () => resolve([{ username: 'ALICE', uflag: 0 }]); }) };
+      let asked;
+      const sapAsked = new Promise((resolve) => { asked = resolve; });
+      const slow = { readLockFlags: () => new Promise((resolve) => { release = () => resolve([{ username: 'ALICE', uflag: 0 }]); asked(); }) };
 
       const first = monitor.runCycle(slow);
       const second = await monitor.runCycle(slow);
 
       expect(second).toEqual({ skipped: true });
+      await sapAsked;
       release();
       await first;
       expect(await monitor.runCycle(env.adapter(), { now: env.tick(), retryDelays: env.NO_WAIT })).not.toEqual({ skipped: true });

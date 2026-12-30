@@ -8,6 +8,8 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Current Status
 
+- **Deployments run beside the running version, users keep their sign-in and their postings (`2026-12-30 12:49 IST`) — PARTIAL (committed on `stable`, not deployed; S, A and B reviewed twice, C, D and E once; one finding of E accepted, all others fixed):** changes S, A, B, C, D and E of `egm-reviews/egm_lite_checklist.md`. C works only after the owner has set `SESSION_PASSWORD_KEY` and `SESSION_STORE_PASSWORD` in `/opt/sap/.env`; its first deployment still asks once. The first deployment with D interrupts HTTPS once for a few seconds and needs 1500 MB of available memory. **Until S runs on the server, deploy only when nobody is posting.** Change E (notice in open tabs, `2026-12-30 12:38 IST`) is built and reviewed; three findings are fixed, one is accepted. Details in the Changes Log.
+
 - **CI skips duplicate runs for an unchanged file tree (`2026-12-29 18:00 IST`) — PARTIAL (local, not committed, not tried on GitHub):** `tested` / `mark-tested` reuse a passing `ci-passed-<tree>` marker (1-day retention, same repository only, skipped on `workflow_dispatch`). Details in the Changes Log.
 
 - **HTTP fallback sync no longer postpones the RFC full sync (`2026-12-29 16:09 IST`) — PARTIAL (committed on `stable`, not deployed):** a user unlocked in SAP could stay blocked in the app. Details in the Changes Log.
@@ -167,6 +169,8 @@ Checked and shortened on 2026-12-29 11:53 IST. A closed point and its proof are 
 
 **1. Ready, needs only the owner's approval**
 
+- Deployments without interruption (changes S, A to F of `egm-reviews/egm_lite_checklist.md`, committed on `stable`): approve push and merge. Before the first deployment: read `free -m` (1500 MB) and `docker compose version` on the server, and set `SESSION_PASSWORD_KEY` and `SESSION_STORE_PASSWORD` in `/opt/sap/.env`. Choose a time without postings and announce it. Afterwards, with the second deployment, confirm in a browser that users stay signed in without a password question and that open tabs show the notice.
+- GitHub: require approval for all external contributors, because the runner on the production server belongs to a public repository.
 - Live test of the release lock and the material search on one released order: needs the owner's written "go" that names the environment and the order.
 
 **2. Owner decides**
@@ -216,6 +220,159 @@ Checked and shortened on 2026-12-29 11:53 IST. A closed point and its proof are 
 - Mac only: the local `backend` container still runs code from before the AI removal (rebuild it); the image `saps4hana-mm-agent` is unused; the owner removes the AI keys from the local settings files and revokes them at the providers.
 
 ## Changes Log
+
+### 2026-12-30 12:49 IST — Part F: design record, documents and full run (PARTIAL)
+
+- **REASON:** last part of `egm-reviews/egm_lite_checklist.md`. Two documents still described the state before changes C and D.
+- **CHANGE:** new `docs/decisions/ADR-0009-deployment-without-interruption.md`. `postgresql.md` no longer says that two instances need sticky sessions. The analysis of 2026-12-19 says at the top that Phase 2 is approved and built. `docker.md`, `sign-in-and-roles.md` and `docs/INDEX.md` point to the decision. Next Steps has the owner's steps.
+- **FILES:** these six documents, `egm-reviews/egm_lite_checklist.md`, `WORKSTATUS.md`. No code.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — `docsIndex`, `repoHygiene`.
+- **VALIDATION:** on Node 22.24.0: Jest 477 suites, 6,217 passed, 13 skipped (live SAP gate); merged coverage meets every threshold (lines 98.65%). Unit tests only: lines 98.1%; below 98%: statements 96.56%, branches 84.86%, functions 95.37%. Accessibility 4 of 4, performance 3 of 3, SAP-free browser tests 16 of 16 (installed Chromium build 1260 set outside the repository). ESLint, UI5 linter, secret scan, dependency scan (0 findings) and `git diff --check` clean; ShellCheck shows only info and style notes. Production image (arm64, with the UI5 build): smoke test and `deploy-test.js` passed, with no failed request during a deployment, a failed deployment and `stack.sh back`.
+- **NOT VERIFIED:** the server, amd64, real SAP, GitHub Actions with these changes, real users' browsers. The fixes to the reviews of D and E had no independent review of their own.
+- **BACKUP AND ROLLBACK:** no database change by F. For the release: the deployment runs `backup.sh` first; back with `tools/docker/stack.sh back`.
+- **COMMIT:** on `stable`, approved by the owner on 2026-12-30; not pushed.
+- **NEXT:** the owner decides on push, merge and deployment (Next Steps, group 1).
+
+### 2026-12-30 12:38 IST — Change E: three findings of the independent review fixed (PARTIAL)
+
+- **REASON:** the review of E found four defects, all reproduced: (1) the notice made `ToolPage` render the whole page again, so a scrolled form jumped to the top and the focus could move to the menu; (2) Reload threw input away without a question on the two PM create screens; (3) signed-out users read "You stay signed in."; (4) an open date picker closes when the notice appears.
+- **CHANGE:** (1) the strip sits in a `VBox` that is always visible. (2) Both PM create screens use `trackInput`. They keep their input while the user opens other pages of the app, so there only the browser asks, before a reload or closing the tab, while the form is on the screen and not after it was sent. (3) The sentence is removed. (4) Not changed, by the user's decision: the field keeps its value.
+- **FILES:** `app/fiori-app/webapp/` (`view/App.view.xml`, `controller/BaseController.js`, `controller/App.controller.js`, `CreateMaintenanceOrder.controller.js`, `CreateMaintenanceNotification.controller.js`, both `i18n` files), `docs/deployment/docker.md`, `docs/e2e-coverage-matrix.md`.
+- **TEST DECISION:** TEST UPDATED — `verifyVersionNotice.e2e.js` (page not built again, scroll position, focus, the browser's question on all six create screens; fails on the UI files before this fix), `BaseController.test.js`, the unit tests of both PM create screens.
+- **VALIDATION:** on Node 22.24.0: Jest 477 suites, 6,217 passed, 13 skipped (live SAP gate); merged coverage meets every threshold (lines 98.65%). Unit tests only: lines 98.1%; below 98%: statements 96.56%, branches 84.86%, functions 95.37%. Performance 3 of 3. SAP-free browser tests 16 of 16, with the installed Chromium build 1260 set outside the repository. ESLint, UI5 linter, secret scan and `git diff --check` clean. Production image (arm64) built again: smoke test passed. `deploy-test.js` was not repeated: only UI files changed since its last pass.
+- **LIMITS:** input in dialogs of detail pages, and a PM form left open behind another page, are lost by a reload without a question.
+- **NOT VERIFIED:** the server, amd64, real SAP, a screen reader, Safari and Firefox; these fixes had no independent review of their own.
+- **BACKUP AND ROLLBACK:** no database change; `tools/docker/stack.sh back`.
+- **NEXT:** part F of the checklist; the owner decides on commit and deployment.
+
+### 2026-12-30 12:23 IST — Change E: open tabs say that a new version is available (PARTIAL)
+
+- **REASON:** a tab that stays open during a deployment went on with the old pages, and nobody told the user.
+- **CHANGE:** the `Dockerfile` puts the commit into the UI files. New `service/VersionService.js` compares it with `/version` at the start, every 5 minutes and when the tab becomes visible, without the session cookie, so asking does not keep an idle session alive. `App.view.xml` shows a strip below the header with **Reload**. Nothing reloads by itself. On create screens with unsaved input the browser asks before the reload. When the server goes back to the version of the tab, the strip disappears.
+- **FILES:** `Dockerfile`, `.github/workflows/ci.yml` (image built with its commit; new browser suite), `app/fiori-app/webapp/` (`service/VersionService.js`, `controller/App.controller.js`, `view/App.view.xml`, both `i18n` files), `test/e2e/runAllE2E.js`, `tools/docker/smoke-selfhosted.sh`, `docs/deployment/docker.md`, `docs/e2e-coverage-matrix.md`, `egm-reviews/egm_lite_checklist.md`.
+- **TEST DECISION:** TEST ADDED — `test/unit/frontend/versionNotice.test.js`, `test/e2e/shell/verifyVersionNotice.e2e.js` (half-typed text and the focus stay when the notice appears). TEST UPDATED — `dockerConfig`, `e2eRunner`, `smoke-selfhosted.sh` (the bundle of the real image holds its commit).
+- **VALIDATION:** on Node 22.24.0: Jest 477 suites, 6,212 passed, 13 skipped (live SAP gate); merged coverage meets every threshold (lines 98.65%). Unit tests only: lines 98.1%; below 98%: statements 96.56%, branches 84.86%, functions 95.37%. Performance 3 of 3. SAP-free browser tests 16 of 16, with the installed Chromium build 1260 set outside the repository. ESLint, UI5 linter, secret scan and `git diff --check` clean. Production image (arm64) built with its commit: smoke test and `deploy-test.js` passed.
+- **LIMITS:** tabs opened before the first deployment with E show no notice. Only the four create screens ask before unsaved input is lost; on other pages the text of the notice asks to save first.
+- **NOT VERIFIED:** the UI5 API server did not answer for this UI5 version; the `ToolPage` source of 1.136.22 was read and the page checked in the browser instead. The server, amd64, real SAP, an independent review of E.
+- **BACKUP AND ROLLBACK:** no database change; `tools/docker/stack.sh back`.
+- **NEXT:** independent review of E; the owner decides on commit and deployment.
+
+### 2026-12-30 12:12 IST — Change D: ten findings of the independent review fixed (PARTIAL)
+
+- **REASON:** the review of D found ten faults, two of them serious. Nine were reproduced a second time before the fix; the missing lock between runs was only read in the code. The statement in the entry below that an interruption always leaves the old version in charge was wrong for a job cancelled in GitHub and after a first run that was killed.
+- **1, cancel in GitHub:** the runner signals only the shell of the step, so the script never cleaned up. `ci.yml` starts it with `exec`.
+- **2, false "Rolled back":** `deploy-sapserver.sh` took a missing state file for the old layout. It now asks the Compose file of the commit it went back to.
+- **3, `stack.sh` stuck:** `start`, `back` and a deployment start the active backend first, and only then move the proxy and remove the other one. While the active one does not start, the proxy is not touched.
+- **4, `back` to a version without `/version`:** HTTPS must not know `/version` either, otherwise another version is answering.
+- **5 and 7, failed sign-ins:** each failed write is kept and repeated, not only the last one of a user; a count that changed during a read is read again.
+- **6, full disk:** an incompletely written proxy or state file no longer replaces the one in place.
+- **8, SAP lock:** sign-ins that are with SAP are reserved in the database (`LoginThrottle.reserve`, keys `p:<user>` in `AppLoginThrottle`), so two backends together stay within the limit. No schema change. While the database cannot count an attempt, SAP is not asked.
+- **9, schema at start:** only missing indexes are created; waiting for a table lock ends after 2 s and the whole upgrade, now one transaction, is tried again (12 times).
+- **10:** `flock` on `docker/state` allows one deployment or `stack.sh` at a time; `SERVER_NAME` is read without quotes and `\r`, as Compose does.
+- **FILES:** `.github/workflows/ci.yml`, `tools/docker/stack.sh`, `tools/docker/deploy-sapserver.sh`, `srv/auth/loginThrottle.js`, `srv/auth/loginThrottlePersistence.js`, `srv/auth-service.js`, `srv/common/databaseDeploy.js`, `docs/deployment/docker.md`, `docs/deployment/postgresql.md`, `egm-reviews/egm_lite_checklist.md`.
+- **TEST DECISION:** TEST UPDATED — `deploySapserver`, `twoBackends`, `databaseDeploy`, `databaseDeployNewerSchema`, `signInFailClosed`, `loginThrottle`, `sessionPersistence`, `tools/docker/deploy-test.js` (new cases for every finding).
+- **VALIDATION:** on Node 22.24.0: Jest 476 suites, 6,204 passed, 13 skipped (live SAP gate); merged coverage meets every threshold (lines 98.65%). Unit tests only: lines 98.1%; below 98%: statements 96.56%, branches 84.86%, functions 95.37%. Performance 3 of 3. SAP-free browser tests 15 of 15, with the installed Chromium build 1260 set outside the repository. ESLint, secret scan and `git diff --check` clean. Production image (arm64): smoke test and `deploy-test.js` passed. 26 of the new and changed test cases fail on the code before this entry. `flock` and the full disk were tried in a Linux container.
+- **REAL DEPLOYMENT, local containers (arm64):** the case of finding 2 (first run killed, second interrupted in the switch) ended with 503 before and now keeps the app at 200. Move from the layout of `dba4a708`: a broken version brought the old layout back, a good one was deployed, and `stack.sh back` returned to `latest`.
+- **NOT VERIFIED:** the cancel on the real GitHub runner; the server itself (memory, Compose version, amd64); real `node-rfc` and SAP.
+- **BACKUP AND ROLLBACK:** as in the entry below; no database change.
+- **NEXT:** the owner decides on change E (notice in open tabs), commit and deployment.
+
+### 2026-12-30 11:46 IST — Change D: a deployment starts the new version beside the old one (PARTIAL)
+
+- **REASON:** a deployment stopped the only backend, so the app was away for about 20 s, longer while a posting finished.
+- **CHANGE, deployment:** `docker-compose.yml` has two backend places (ports 4004 and 4005), each with its own profile. New `tools/docker/stack.sh` (`start`, `stop`, `status`, `back`, `container`) keeps the active place and the releases in `docker/state/` (not in Git). `deploy-sapserver.sh` starts the new version in the free place, waits for `/health/ready`, points Caddy to it (`USR1`), checks over HTTPS that the new release answers at the new address `/version`, records it and only then stops the old one. A fault or an interruption before that leaves the old version in charge. It stops before any change with less than 1500 MB of available memory. Caddy is pinned to 2.11.9 and mounts folders.
+- **CHANGE, two backends on one database:** a session ended on one backend ends on the other within a minute of use; an idle backend no longer deletes the saved session that the other one uses; failed sign-ins are added in the database and read before each check, so both share one limit; only one lock monitor runs a cycle at a time (`pg_try_advisory_xact_lock`).
+- **PROVEN BEFORE THE FIX:** two lock monitors sent two emails for one lock; the saved session of an active user was deleted; sign-in limits counted per backend. The six tests for these fail on the old code.
+- **FOUND ON THE WAY AND FIXED:** cancelling a deployment left `docker compose build` running; a signal while the state was recorded could have removed the wrong backend.
+- **FILES ALSO:** `Dockerfile`, `docker-compose.dev.yml`, `docker/proxy/Caddyfile`, `backup.sh`, `healthcheck.sh`, `.gitignore`, `server.js`, `srv/auth/` (`sapSessionStore`, `sessionPersistence`, `loginThrottle`, `loginThrottlePersistence`, `authDatabase`), `srv/auth-service.js`, `srv/admin/lockEventStore.js`, `srv/admin/lockNotifier.js`, `.github/workflows/ci.yml`, `docs/deployment/docker.md`, `docs/deployment/postgresql.md`, `docs/DOCKER.md`, `docs/runbooks/unresolved-sap-writes.md`, `docs/architecture/ARCHITECTURE.md`.
+- **TEST DECISION:** TEST ADDED — `test/postgres/twoBackends.test.js`, `test/unit/tools/healthcheck.test.js`, `tools/docker/deploy-test.js` (real script, Caddy, PostgreSQL and session store with a stand-in for SAP; also a step of the CI job `docker-image`). TEST UPDATED — `deploySapserver`, `dockerConfig`, `backupScript`, `serverLifecycle`, `loginThrottle`, `signInFailClosed`, `sessionPersistence`, `sessionPasswordRestore`, `notifiersEdgeCases`, `lockNotificationResilience`, `loginThrottlePersistence`.
+- **REAL DEPLOYMENT, local containers (arm64):** no request failed during a switch, a failed new version and `stack.sh back`, with pages, two signed-in users, sign-ins and SAP postings of about 5 s running. The new version added a table and a column meanwhile. Move from the committed layout (`dba4a708`): a broken version brought the old layout back without a failed request; the good one interrupted HTTPS once for about 3 s and asked once for the SAP password.
+- **VALIDATION, on Node 22.24.0:** Jest 476 suites, 6,184 passed, 13 skipped (live SAP gate); merged coverage meets every threshold (lines 98.65%). Unit tests only: lines 98.09%; below 98%: statements 96.53%, branches 84.84%, functions 95.36%. Performance 3 of 3. SAP-free browser tests 15 of 15, with the installed Chromium build 1260 set outside the repository. ESLint, secret scan and `git diff --check` clean. Production image (arm64): smoke test and `deploy-test.js` passed.
+- **NOT VERIFIED:** the server itself: free memory, Compose version, amd64, loading the images of Caddy and Valkey; the new CI step on GitHub; real `node-rfc` and SAP; an independent review of D.
+- **BACKUP AND ROLLBACK:** `backup.sh` runs before each deployment. `tools/docker/stack.sh back` runs the previous release. No table or column changes.
+- **NEXT:** independent review of D, or change E (notice in open tabs). The owner decides on commit and deployment.
+
+### 2026-12-30 11:29 IST — Change C: three findings of the code review fixed (PARTIAL)
+
+- **FINDING 1:** an SAP lock could leave a session with a usable SAP password: when a restore of that session finished while the rows were being deleted, or when the rows could not be deleted. Both reproduced. The first gap is older than C, but without C the restored session had no password. `destroySessionsForUser` now deletes the passwords first (`hashesOfUser`), then the rows, and then ends sessions that a restore brought into memory meanwhile, also when the database fails.
+- **FINDING 2:** a plain `docker compose down` leaves the services with a profile running (proxy, session store). Reproduced; `docs/deployment/docker.md` names the command that stops everything.
+- **FINDING 3:** five texts described the time before C: `db/auth/app-session.cds`, `srv/auth/sessionPersistence.js`, `srv/auth-service.cds` (two), `docs/deployment/sap-connection-user-role.md`. Comments and text only.
+- **FOUND, NOT CHANGED (older than C, only read in the code):** nothing handles a user who changes the SAP password while signed in; the app seems to use the old one until the user signs out. With C a deployment no longer ends that by asking again.
+- **TEST DECISION:** TEST UPDATED — `sessionPasswordRestore.test.js` (two new cases, both fail with the code before this entry), `sessionPersistence.test.js`, `sessionRestart.test.js`.
+- **VALIDATION, on Node 22.24.0:** Jest 474 suites, 6,155 passed, 13 skipped (live SAP gate); merged coverage meets every threshold. Unit tests only: lines 98.13%; below 98%: statements 96.59%, branches 84.9%, functions 95.5%. Performance 3 of 3. SAP-free browser tests 15 of 15, with the installed Chromium build 1260 set outside the repository. ESLint, secret scan and `git diff --check` clean. Production image (arm64): smoke test passed.
+- **NOT VERIFIED:** as in the entry of change C below, except the review.
+- **ROLLBACK:** go back to the previous commit and image; no database change.
+- **NEXT:** change D, or the owner decides on commit and deployment of S, A, B and C.
+
+### 2026-12-30 11:16 IST — Change C: the SAP password survives a backend restart (PARTIAL)
+
+- **REASON:** after every deployment each user had to enter the SAP password again. It was only in the memory of the backend; on a disk or in a backup it may not be (owner's decision of 2026-12-11).
+- **CHANGE:** optional service `session-store` in `docker-compose.yml` (Valkey 8.1.13, memory only, no published port, a network of its own with the backend). New `srv/auth/sessionPasswordStore.js` encrypts each password with `SESSION_PASSWORD_KEY`, bound to session and user. `sapSessionStore.js` saves it at sign-in and `reauthenticate`, reads it in `restore()`, extends it with the last access and deletes it on sign-out, expiry and SAP lock. `removeForUser` in `sessionPersistence.js` returns the hashes of the sessions it deletes. A session that ends while it is being restored does not come back. `server.js` checks the settings at the start, connects before the first request and closes at shutdown. `deploy-sapserver.sh` starts the store before the backend when both settings exist and continues when that fails.
+- **FILES ALSO:** `srv/auth-service.js`, `package.json` and `package-lock.json` (`@redis/client` 6.4.0, MIT, no required dependencies), `.env.docker.example`, `docs/deployment/docker.md`, `docs/architecture/ARCHITECTURE.md`.
+- **FOUND ON THE WAY:** the first version of the store command started Valkey without a password when the setting was missing. The check now stands before the pipe; without a password the container exits with 2.
+- **TEST DECISION:** TEST ADDED — `sessionPasswordStore.test.js`, `sessionPasswordRestore.test.js`, `test/postgres/passwordRestart.test.js` (real app processes, PostgreSQL and Valkey). TEST UPDATED — `sessionRestart`, `sessionPersistence`, `serverLifecycle`, `deploySapserver`, `dockerConfig`.
+- **VALIDATION, on Node 22.24.0:** Jest 474 suites, 6,153 passed, 13 skipped (live SAP gate); merged coverage meets every threshold. Unit tests only: lines 98.13%; below 98%: statements 96.59%, branches 84.89%, functions 95.5%. Performance 3 of 3. SAP-free browser tests 15 of 15, with the installed Chromium build 1260 set outside the repository. ESLint and dependency scan clean. Production image (arm64) without the store settings: smoke test passed. Service with real Docker Compose: a second `up` leaves it alone, no port, volume or swap, password not in the process list.
+- **NOT VERIFIED:** real `node-rfc` and SAP; a deployment on the server, and whether it can load the Valkey image; the store on amd64; an independent review of C. The SAP lock across two processes is tested with stand-ins for the database and the store.
+- **ROLLBACK:** go back to the previous commit and image; no database change. To switch off only C: empty both settings and recreate the backend.
+- **NEXT:** independent review of C, or change D. The owner sets the two settings before the deployment that contains C.
+
+### 2026-12-30 11:00 IST — Changes S, A and B: four findings of the second code review fixed (PARTIAL)
+
+- **FINDING 1, S:** on Node 22 (production) a connection that never carried a request does not count as idle. The stop waited 60 s for nothing and then logged "Check SAP". Missed before, because the local tests ran on Node 26. Reproduced on Node 22. `requestDrain.js` now closes such connections at once.
+- **FINDING 2, A:** for a missing container `docker inspect` prints an empty line, so the image name became invalid and `deploy-sapserver.sh` stopped. Reproduced with Docker 29.10.0. Empty lines are ignored; the stand-in in the test behaves like Docker now.
+- **FINDING 3, S:** the shutdown listeners of CAP and the database had no time limit. Now 5 s; `stop_grace_period` 80 s to 90 s. With a frozen database a real process ends after 11 s, before and after this change; the longer cases were only read in the code.
+- **FINDING 4, A:** a rollback to a version before the `ETag` leaves the newer pages in some browsers. `docker.md` says that users then reload without the browser cache.
+- **TEST DECISION:** TEST UPDATED — `requestDrain.test.js`, `deploySapserver.test.js`, `dockerConfig.test.js`. The new cases fail with the code before this entry on Node 22.
+- **VALIDATION, on Node 22.24.0:** whole Jest suite in two shards: 471 suites, 6,121 passed, 13 skipped (live SAP gate); merged coverage meets every threshold. Unit tests only: lines 98.12%; below 98%: statements 96.56%, branches 84.84%, functions 95.45%. Performance 3 of 3. SAP-free browser tests 15 of 15, with the installed Chromium build 1260 set outside the repository. ESLint, secret scan and `git diff --check` clean. Production image (arm64): smoke test passed. A real process with an unused open connection stops in 90 ms.
+- **NOT VERIFIED:** real `node-rfc` and SAP; a deployment and a rollback on the server; whether the proxy there holds unused connections.
+- **ROLLBACK:** go back to the previous commit and image; no database change.
+- **NEXT:** the owner decides on commit and deployment of S, A and B, then change C. Deploy the first time when nobody is posting.
+
+### 2026-12-30 10:47 IST — Changes S, A and B: six findings of the independent code review fixed (PARTIAL)
+
+- **CORRECTION of the entry "Change S" below:** its fix was not complete. A posting sent in a `$batch` was still cut when the user had closed the page (reproduced with a real process). "Release to accounting" and "Cancel billing document" use the UI5 calls that are sent as `$batch` by default (read in the code, not watched in the browser).
+- **ROOT CAUSE:** CAP starts all shutdown listeners at the same time. Its own roll back every open `$batch` and close the database connections, while the app's listener was still waiting for the requests.
+- **CHANGED, S:** `srv/common/requestDrain.js` (`shutDownFirst`) and `server.js`: the app's listener runs first, the others after it; a second signal joins the first shutdown. `healthcheck.sh` retries for about 2 minutes instead of 40 s, so a waiting deployment gives no false "APP DOWN"; a real outage is reported about 80 s later.
+- **CHANGED, A:** after a rollback `deploy-sapserver.sh` also checks HTTPS before it reports success. Without an earlier image it says so and no longer starts the failed version again.
+- **CHANGED, B:** comments in `db/schema.cds`, `db/auth/app-session.cds`, `srv/auth/sessionPersistence.js` and `server.js` said "self-hosted only". No change of the database model.
+- **TEST DECISION:** TEST UPDATED — `shutdownDrain.test.js` (`$batch`, saving in the database), `requestDrain.test.js`, `deploySapserver.test.js`, `dockerConfig.test.js`. The new cases fail with the code before this entry.
+- **VALIDATION:** whole Jest suite in two shards: 471 suites, 6,119 passed, 13 skipped (live SAP gate); merged coverage meets every threshold. Unit tests only: lines 98.12%; below 98%: statements 96.56%, branches 84.84%, functions 95.44%. Performance 3 of 3. SAP-free browser tests 15 of 15, with the installed Chromium build 1260 set outside the repository. ESLint, secret scan and `git diff --check` clean. Production image (arm64): smoke test passed.
+- **NOT VERIFIED:** real `node-rfc` and SAP; a deployment and a rollback on the server; the fixes themselves had no second independent review.
+- **ROLLBACK:** go back to the previous commit and image; no database change.
+- **NEXT:** the owner decides on commit and deployment of S, A and B, then change C. Deploy the first time when nobody is posting.
+
+### 2026-12-30 10:30 IST — Change S: a stop never cuts a running SAP posting (PARTIAL)
+
+- **ROOT CAUSE:** on the stop signal of every deployment, `server.js` ended all sessions first. That closed their RFC connections and deleted the passwords while requests were still running, so a posting could be cut between the BAPI and its commit. The 40 s stop time did not protect it.
+- **CHANGED:** new `srv/common/requestDrain.js`; `server.js` now waits for running requests (60 s, after an uncaught error 30 s) before it ends the sessions (5 s). It also follows requests whose user has closed the page. `force_exit_timeout` 35 s to 10 s, `stop_grace_period` 40 s to 80 s. Requests cut at the limit give one log line. `docker.md` and `ARCHITECTURE.md` updated.
+- **TEST DECISION:** TEST ADDED — `test/postgres/shutdownDrain.test.js` (real processes, stand-ins for `node-rfc` and SAP), `test/unit/common/requestDrain.test.js`; TEST UPDATED — `serverLifecycle.test.js`, `dockerConfig.test.js` (its rule "forced exit after 30 s" now applies to the new wait), `httpRestart.test.js` (helpers moved to `test/support/appProcess.js`, checks unchanged).
+- **PROOF:** 4 of 4 postings finish; with the old `server.js` all 4 are cut; without following closed pages 1 of 4.
+- **VALIDATION, for S, A and B together:**
+  - Whole Jest suite in two shards: 471 suites, 6,114 passed, 13 skipped (existing gate for live SAP); merged coverage meets every threshold. Performance suite alone: 3 of 3.
+  - Unit tests only: lines 98.12% (gate: above 98%); below 98%: statements 96.56%, branches 84.84%, functions 95.43%.
+  - ESLint, secret scan and `git diff --check` clean. Production image built for arm64: `smoke-selfhosted.sh` all passed; an idle container stops in under 1 s with exit code 0.
+  - SAP-free browser tests: 15 of 15 suites, with the installed headless Chromium 161 (build 1260). The first run failed in 14 of 15, because the build that Playwright 1.57 expects (1200) is not installed on this Mac; the browser was set outside the repository.
+- **NOT VERIFIED:** real `node-rfc` and real SAP; a deployment on the server. The first deployment with S still stops the older version, which cuts running calls.
+- **ROLLBACK:** go back to the previous commit and image; no database change.
+- **NEXT:** independent review of the diff, then the owner decides on commit and deployment.
+
+### 2026-12-30 10:30 IST — Change A: rollback starts the old version and browsers load it (PARTIAL)
+
+- **ROOT CAUSE:** `deploy-sapserver.sh` remembered the old image only when its container was healthy; otherwise a rollback started the version that had just failed. CAP turns ETags off, so `Component-preload.js` had only a date, and a browser with the newer bundle got `304` after a rollback.
+- **CHANGED:** the script always remembers the old image, checks `/health/ready` after a rollback and says if the app is down. `server.js` sends the bundle with an `ETag` made from its content.
+- **TEST DECISION:** TEST UPDATED — `deploySapserver.test.js` (six faults); TEST ADDED — `test/postgres/appRestart.test.js`. All fail with the old code.
+- **VALIDATION:** see change S.
+- **NOT VERIFIED:** a rollback on the server.
+- **NEXT:** as change S.
+
+### 2026-12-30 10:30 IST — Change B: development keeps the sign-in across a restart (PARTIAL)
+
+- **ROOT CAUSE:** sessions were saved in the database only in production, so every backend restart in development signed the user out.
+- **CHANGED:** `server.js` saves sessions in development too, never in the test profile. As in production, without the SAP password, which is asked for again.
+- **TEST DECISION:** TEST ADDED — `test/postgres/appRestart.test.js` (fails with the old code); TEST UPDATED — `serverLifecycle.test.js`.
+- **VALIDATION:** see change S.
+- **NOT VERIFIED:** the local development container.
+- **NEXT:** as change S.
 
 ### 2026-12-30 10:02 IST — `PM03`: second test create with a supplier skipped by the owner (PARTIAL)
 

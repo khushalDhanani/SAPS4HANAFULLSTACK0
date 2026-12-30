@@ -3,9 +3,9 @@
 /**
  * Keeps signed-in sessions in the app database (saps4hana.auth.AppSession) so a backend restart does not sign
  * users out (docs/deployment/saps4hana-session-loss-on-deploy-2026-12-19.md, Phase 1). Used by
- * srv/auth/sapSessionStore.js on the self-hosted stack; wired in server.js.
+ * srv/auth/sapSessionStore.js, except in the test profile; wired in server.js.
  *
- * Never written: the SAP password (it stays in the server's memory) and the session id (only its SHA-256).
+ * Never written: the SAP password (server memory, and srv/auth/sessionPasswordStore.js when set up) and the session id (only its SHA-256).
  * Every query runs in a short transaction of its own, so a read in a request middleware does not hold a connection
  * for the rest of the request.
  */
@@ -89,12 +89,25 @@ function createSessionPersistence(getDb) {
       return _toSession(await run(SELECT.one.from(ENTITY).where({ sidHash: hashSessionId(sessionId) })), now);
     },
 
+    /** Returns how many rows there were: 0 means that another backend has ended the session. */
     touch(sessionId, lastAccessAt) {
       return run(UPDATE(ENTITY).set({ lastAccessAt }).where({ sidHash: hashSessionId(sessionId) }));
     },
 
     remove(sessionId) {
       return run(DELETE.from(ENTITY).where({ sidHash: hashSessionId(sessionId) }));
+    },
+
+    /** Deletes a session only if it is past its limits in the database too; returns how many rows that were. */
+    removeIfEnded(sessionId, now = Date.now()) {
+      return run(DELETE.from(ENTITY).where('sidHash =', hashSessionId(sessionId), 'and ( expiresAt <=', now,
+        'or lastAccessAt + idleTimeoutMs <=', now, ')'));
+    },
+
+    /** The SHA-256 of the session ids of a user's saved sessions. */
+    async hashesOfUser(username) {
+      const rows = await run(SELECT.from(ENTITY).columns('sidHash').where({ username: String(username).trim().toUpperCase() }));
+      return (rows || []).map((row) => row.sidHash);
     },
 
     /** Ends every saved session of a user; returns how many there were. */

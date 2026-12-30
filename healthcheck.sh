@@ -1,7 +1,13 @@
 #!/bin/bash
 ts=$(date '+%F %T')
-# The retries (about 40 s) cover the restart of a deployment.
-curl -sf --max-time 10 --retry 4 --retry-delay 10 --retry-all-errors http://127.0.0.1:4004/health >/dev/null || echo "$ts APP DOWN"
+# One of the two backends runs (tools/docker/stack.sh); about 2 minutes cover a restart by hand.
+up=""
+for _ in $(seq 1 13); do
+  for port in 4004 4005; do curl -sf --max-time 10 "http://127.0.0.1:$port/health" >/dev/null && up=1; done
+  [ -n "$up" ] && break
+  sleep 10
+done
+[ -n "$up" ] || echo "$ts APP DOWN"
 [ "$(df --output=pcent / | tail -1 | tr -dc 0-9)" -lt 80 ] || echo "$ts DISK OVER 80%"
 
 backup_dir="${BACKUP_ROOT:-/opt/sap}/backups"

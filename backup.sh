@@ -22,7 +22,10 @@ docker exec saps4hana-postgres pg_dump -U saps4hana -Fc saps4hana > "$tmp/db.dum
 docker exec -i saps4hana-postgres pg_restore --list < "$tmp/db.dump" > "$tmp/contents"
 grep -q 'TABLE DATA public cds_model' "$tmp/contents" || { echo "the database dump does not contain the application's tables" >&2; exit 1; }
 age -R "$recipients" -o "backups/db-$d.dump.age" "$tmp/db.dump"
-tar czf - .env certs docker-compose.yml docker/proxy/Caddyfile | age -R "$recipients" -o "backups/config-$d.tgz.age"
+# docker/state (the active backend, tools/docker/stack.sh) exists only after the first start with it.
+state=""
+[ ! -d docker/state ] || state=docker/state
+tar czf - .env certs docker-compose.yml docker/proxy ${state:+"$state"} | age -R "$recipients" -o "backups/config-$d.tgz.age"
 
 # Only this run's files: a chmod on a file of another user fails and would stop the script before the cleanup.
 chmod 600 "backups/db-$d.dump.age" "backups/config-$d.tgz.age"

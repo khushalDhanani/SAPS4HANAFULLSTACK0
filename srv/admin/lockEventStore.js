@@ -25,6 +25,17 @@ function inTx(fn) {
   return cds.db.tx({ user: cds.User.privileged }, fn);
 }
 
+/**
+ * Runs one monitor cycle, unless another backend is in the middle of one: during a deployment two run side by side, and
+ * both would report the same lock. PostgreSQL releases the lock with this transaction, also when the process dies.
+ */
+async function withCycleLock(cycle) {
+  return inTx(async (tx) => {
+    const [row] = await tx.run("SELECT pg_try_advisory_xact_lock(hashtext('saps4hana-lock-monitor')) AS locked");
+    return row.locked ? cycle() : { skipped: true };
+  });
+}
+
 async function readSnapshots() {
   const rows = await inTx((tx) => tx.run(SELECT.from(SNAPSHOT)));
   return new Map(rows.map((row) => [row.username, row]));
@@ -337,6 +348,6 @@ async function readHistoryCursor() {
 
 module.exports = {
   generateWorkerId, inTx, readSnapshots, readContexts, writeContext, setContextHistoryKey, discardContext,
-  recordAppLockEvent, lastLockedAt, commitCycle, claimPendingEvents, completeEvents, releaseOrFailEvents,
+  withCycleLock, recordAppLockEvent, lastLockedAt, commitCycle, claimPendingEvents, completeEvents, releaseOrFailEvents,
   pendingEvents, failedEvents, lastDispatchedAt, eventsOfRun, saveMonitor, readMonitor, readHistoryCursor,
 };

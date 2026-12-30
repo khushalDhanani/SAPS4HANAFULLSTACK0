@@ -28,11 +28,12 @@ application state (section 4). Decisions: [ADR-0001](../decisions/ADR-0001-s4-ce
 └──────────────────────────────┬──────────────────────────────┘
                                │ HTTPS
 ┌──────────────────────────────▼──────────────────────────────┐
-│ TLS reverse proxy (compose profile tls)                     │
+│ TLS reverse proxy (Caddy), points to the active backend     │
 └──────────────────────────────┬──────────────────────────────┘
                                │ HTTP, host loopback / Docker network
 ┌──────────────────────────────▼──────────────────────────────┐
 │ backend container (NODE_ENV=production, CDS_ENV=selfhosted) │
+│ two places, one runs; both only during a deployment         │
 │ - serves the UI5 app                                        │
 │ - CAP service: OData V4, SAP sign-in, authorization,        │
 │   validation, orchestration                                 │
@@ -63,7 +64,7 @@ application state (section 4). Decisions: [ADR-0001](../decisions/ADR-0001-s4-ce
 
 The CAP model ([`db/schema.cds`](../../db/schema.cds)) holds these groups; the rules for them are in ADR-0002:
 - **Authorization store** (`db/auth/`): roles, rights, scopes, user assignments, the four-eyes change queue, the audit log, and a copy of SAP's user directory and role assignments from the SAP sync.
-- **Sign-in state** (`db/auth/`, self-hosted only): `AppSession` (signed-in sessions, so a restart does not sign users out; no SAP password, and only the SHA-256 of the session id) and `AppLoginThrottle` (failed sign-in counters).
+- **Sign-in state** (`db/auth/`): `AppSession` (signed-in sessions, in development too, so a restart does not sign users out; no SAP password, and only the SHA-256 of the session id) and `AppLoginThrottle` (failed sign-in counters). The SAP passwords survive a restart only in the optional, memory-only `session-store` (`srv/auth/sessionPasswordStore.js`; [docker.md](../deployment/docker.md), "Session store").
 - **PM notification audit & supplier drawings** (`db/pm/`): idempotency and reconciliation markers (`NotificationAudit`) for notification creates; and supplier drawings of maintenance orders (`db/pm/supplier-drawing.cds`: `SupplierDrawing`, `SupplierDrawingAudit` — file content, review status, and audit). **Exception to class 1 (ADR-0002):** uploaded originals are checked in to SAP DMS (`BAPI_DOCUMENT_CREATE2` + `CVAPI_DOC_CHECKIN`), and the app keeps its own copy for preview and download. The row is written with status `UPLOADING` as soon as SAP has created the document, and becomes `PENDING` when the file is checked in. After a refused file, the same dialog continues with the same SAP document (`srv/pm/maintenance-order/drawingUpload.js`). `UPLOADING` rows are not shown. The drawing and audit lists return the newest 500 rows.
 - **SAP write attempts** (`db/tx/`, `TransactionAttempt`): one row per SAP write sent with an `Idempotency-Key` (purchase order, sales order, sales inquiry, customer return, outbound delivery with and without reference, billing document, handling unit, packing instruction and PM order creates, drawing uploads, pack and unpack, and operations and components added to a PM order; PM notification creates use `NotificationAudit`): user, hash of the request, outcome and document number. It prevents a second send of the same request; SAP stays the system of record.
 - **Admin monitoring** (`db/admin/`): user-lock notifications and password-expiry monitoring.

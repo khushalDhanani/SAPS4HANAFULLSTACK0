@@ -107,6 +107,7 @@ sap.ui.define([
                 validation: emptyValidation(),
                 form: emptyForm()
             }), "pmCreateNotifView");
+            this.trackInput(this.getView().getModel("pmCreateNotifView"), true);
 
             var oComp = this.getOwnerComponent();
             var oRouter = oComp && oComp.getRouter ? oComp.getRouter() : null;
@@ -785,6 +786,7 @@ sap.ui.define([
             oModel.setProperty("/successText", "");
             oModel.setProperty("/createdNumber", "");
             this._applyNotificationTypeChange(oForm.notificationType);
+            this.trackInput(oModel, true);
         },
 
         _validateForm: function (oForm) {

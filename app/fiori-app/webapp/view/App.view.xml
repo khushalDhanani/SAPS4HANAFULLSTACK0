@@ -10,6 +10,16 @@
         <tnt:header>
             <core:Fragment fragmentName="saps4hana.fiori.fragment.CommonHeader" type="XML" />
         </tnt:header>
+        <!-- The VBox is always visible: ToolPage renders the whole page again when its subHeader appears. -->
+        <tnt:subHeader>
+            <VBox>
+                <MessageStrip id="newVersionStrip" visible="{shellModel>/newVersion}" text="{i18n>newVersionText}" showIcon="true">
+                    <link>
+                        <Link id="newVersionReload" text="{i18n>newVersionReload}" press=".onReloadNewVersion" />
+                    </link>
+                </MessageStrip>
+            </VBox>
+        </tnt:subHeader>
         <tnt:sideContent>
             <tnt:SideNavigation
                 id="appSideNavigation"

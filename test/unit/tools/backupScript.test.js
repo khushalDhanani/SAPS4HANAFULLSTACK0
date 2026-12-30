@@ -19,6 +19,7 @@ describe('backup.sh', () => {
     for (const name of ['.env', 'docker-compose.yml', 'docker/proxy/Caddyfile', 'backup-recipients.txt']) {
       fs.writeFileSync(path.join(root, name), 'x');
     }
+    stub('tar', 'echo "$*" > "$BACKUP_ROOT/tar-call"');
     stub('docker', 'case "$*" in *--list*) cat >/dev/null; echo "TABLE DATA public cds_model";; *) echo dump;; esac');
     stub('age', 'while [ $# -gt 0 ]; do [ "$1" = -o ] && out=$2; shift; done; cat >/dev/null; echo encrypted > "$out"');
     // Like the server: files made by another user refuse chmod.
@@ -26,6 +27,16 @@ describe('backup.sh', () => {
   });
 
   afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+
+  test('the configuration backup includes the active backend once it is recorded', () => {
+    const packed = () => {
+      spawnSync('bash', [SCRIPT], { env: { ...process.env, BACKUP_ROOT: root, PATH: `${root}/bin:${process.env.PATH}` } });
+      return fs.readFileSync(path.join(root, 'tar-call'), 'utf8').trim();
+    };
+    expect(packed()).toBe('czf - .env certs docker-compose.yml docker/proxy');
+    fs.mkdirSync(path.join(root, 'docker/state'));
+    expect(packed()).toBe('czf - .env certs docker-compose.yml docker/proxy docker/state');
+  });
 
   test('another user\'s file does not stop it; only backups older than 14 days are deleted', () => {
     const old = new Date(Date.now() - 20 * 86400000);

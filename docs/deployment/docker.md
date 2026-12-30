@@ -26,20 +26,40 @@ be bound to a network interface. Remote users reach it through the `proxy` servi
 1. Set `SERVER_NAME` in `.env` to the host name on the certificate.
    Set `POSTGRES_PASSWORD` there too (`openssl rand -hex 24`); the stack does not start without it.
 2. Place `certs/server.crt` (certificate and chain) and `certs/server.key` on the host.
-3. Start both services:
+3. Start the stack, as the user that owns the folder (the same one the deployment runs as):
 
 ```sh
-docker compose -f docker-compose.yml --profile tls up -d --build
+tools/docker/stack.sh start
 ```
 
 4. Allow only the HTTPS port (default 443) through the host firewall.
 
 The app sends a Content Security Policy (`srv/common/contentSecurityPolicy.js`): report-only by default, so
-violations are only logged (`[csp] - CSP violation` in `docker compose logs backend`). After a period of normal use
-with no such lines, set `CSP_ENFORCE=true` in `.env` and recreate the backend to enforce it.
+violations are only logged (`[csp] - CSP violation` in `docker logs "$(tools/docker/stack.sh container)"`). After a period of normal use
+with no such lines, set `CSP_ENFORCE=true` in `.env` and run `tools/docker/stack.sh start` to enforce it.
 The proxy adds HSTS and basic security headers and forwards the client address;
 `TRUST_PROXY_HOPS` defaults to 1 in this file so the failed sign-in limit counts it.
 Sign-in stays the SAP password login, with no single sign-on, until the corporate IdP step (roadmap M5).
+
+### Two backend places
+
+`docker-compose.yml` has the backend twice with the same settings: `backend` (port 4004) and `backend-2` (port 4005). One
+runs. A deployment starts the new version in the other place, points the proxy to it and then stops the old one, so users
+notice nothing ([ADR-0009](../decisions/ADR-0009-deployment-without-interruption.md)). Which one is active changes with every deployment, so use `tools/docker/stack.sh` instead of
+`docker compose up`:
+
+| Command | Effect |
+| --- | --- |
+| `stack.sh start` | starts what is not running; also applies a changed `.env`, which restarts the backend (about 15 s without the app) |
+| `stack.sh stop` | stops everything, the data stays |
+| `stack.sh status` | active place, its release, the previous release, all containers |
+| `stack.sh back` | runs the previous release again, without an outage |
+| `stack.sh container` | name of the active container, for `docker exec` and `docker logs` |
+
+`docker/state/` holds the active place, the releases (`<commit>-<time>`, also the image tag) and the line that tells Caddy
+where to go. It is not in Git; `backup.sh` saves it. Do not edit it. Only one deployment or
+`stack.sh start`, `stop` or `back` runs at a time; a second one stops with an error. The address `/version` answers with the commit and the
+release of the backend that users reach. To apply a changed `.env` without an outage, start the deployment by hand (below).
 
 ### Sign-in passwords in memory
 
@@ -48,16 +68,17 @@ This stack checks each user's own SAP password at sign-in and keeps it for the s
 memory, encrypted with AES-256-GCM. The key is in the same
 process, so the encryption protects the password from being read out of logs, files or an accidental dump of the
 session table, not from someone who can read the process's memory (audit F-09, 2026-12-09). The password is never
-written to disk; after a restart users stay signed in but enter it again (below). What limits the exposure: the container runs as the unprivileged `node`
+written to disk; after a restart users stay signed in, and enter it again unless the session store is set up (below). What limits the exposure: the container runs as the unprivileged `node`
 user with all capabilities dropped and `no-new-privileges`, and `docker-compose.yml` disables core dumps
 (`ulimits.core: 0`), so a crash leaves no memory image on the host. Keep access to the Docker daemon and to the host
 account that owns it (`docker` group, root) to the administrators; anyone with it can read the process's memory.
-Sessions stay in memory on purpose (decision 2026-12-11): no SAP password is ever written to disk or to a backup.
+The passwords stay in memory on purpose (decision 2026-12-11): no SAP password is ever written to disk or to a backup.
 
 A restart no longer signs users out (2026-12-19, `docs/deployment/saps4hana-session-loss-on-deploy-2026-12-19.md`
 Phase 1). Each session is also saved in PostgreSQL (table `saps4hana_auth_AppSession`) **without** the SAP password and
 without the session id (only its SHA-256). After a restart or deployment the user is still signed in. The first action
-that needs SAP opens a dialog asking for the SAP password again; a list that failed is read again once it is given.
+that needs SAP opens a dialog asking for the SAP password again, unless the session store (next section) has it; a list
+that failed is read again once it is given.
 The password check counts toward the failed sign-in limits like a sign-in. The release that brings this in signs everybody
 out one last time. Logout, the SAP lock and expiry sync, and the idle and absolute limits delete the saved session.
 
@@ -71,10 +92,34 @@ Sign-out always clears the cookie and the session in memory. When the saved sess
 minute; only if the server restarts first does the saved row stay until the idle or absolute limit ends it.
 A PostgreSQL that accepts connections but does not answer counts as down after 5 seconds.
 
+### Session store: no password question after a deployment
+
+Optional. The service `session-store` (Valkey, `docker-compose.yml`) keeps the SAP passwords of signed-in users while the
+backend restarts (`srv/auth/sessionPasswordStore.js`). It has only memory: no volume, no snapshots, no swap, no core dumps,
+a read-only disk. It has no published port, and only the backend shares its network. Each password is encrypted
+(AES-256-GCM, bound to its session and user) with `SESSION_PASSWORD_KEY`, which the store does not get. It is deleted on
+sign-out and when the app sees that SAP has locked the user, and expires with the idle or absolute limit of the session. So the decision of
+2026-12-11 holds: no SAP password on a disk or in a backup, encrypted or not. Whoever administers the host can read both
+the key in `.env` and the store, as they can read the backend's memory.
+
+Set it up once, before the deployment that should use it:
+
+1. In `/opt/sap/.env` set `SESSION_PASSWORD_KEY` and `SESSION_STORE_PASSWORD`, each to its own output of
+   `openssl rand -hex 32`. With only one of them, or a value in another form, the backend refuses to start.
+2. Deploy. `deploy-sapserver.sh` starts the store before the backend and leaves a running one alone. By hand:
+   `tools/docker/stack.sh start`.
+
+The deployment that brings this in still asks once: the older version did not save the passwords. Users are also asked once
+after a restart of the backend when the store was restarted since they signed in (server reboot, new Valkey version, changed
+`SESSION_STORE_PASSWORD`) or `SESSION_PASSWORD_KEY` changed. When the store is down, sign-in works as without it; the log
+(`auth`) says `The session store is not available`. To switch it off, empty both settings, run
+`tools/docker/stack.sh start`, then `docker compose rm -sf session-store`.
+
 ### Database
 
 The stack keeps its data in PostgreSQL 18: service `postgres`, container `saps4hana-postgres`, volume `postgres-data`. It is
-published on `127.0.0.1` only. `docker compose down` keeps the volume; **`down -v` deletes the data**. The app creates and
+published on `127.0.0.1` only. `docker compose down` keeps the volume; **`down -v` deletes the data**. A plain `down` leaves the
+services with a profile running (backend, proxy, session store); to stop everything: `tools/docker/stack.sh stop`. The app creates and
 upgrades the schema at start; see [`postgresql.md`](postgresql.md).
 
 ### Backups and restore drill
@@ -84,7 +129,7 @@ upgrades the schema at start; see [`postgresql.md`](postgresql.md).
 
 - `db-<date>.dump.age`: a consistent `pg_dump` of the running database, checked to be readable and to hold the app's tables;
 - `config-<date>.tgz.age`: `.env` (holds the SAP connection password), `certs/` (holds the TLS key),
-  `docker-compose.yml` and the Caddyfile.
+  `docker-compose.yml`, the Caddyfile and `docker/state/`.
 
 The server holds only the public key, so it can write backups but cannot read them: a break-in on the server does
 not expose old backups. Backup files (`*.age`) older than 14 days are deleted; other files in `backups/` are kept.
@@ -130,23 +175,21 @@ To restore on the server, put the decrypted dump there for as long as it is need
 current one is kept under another name:
 
 ```sh
-docker compose -f docker-compose.yml stop backend
+app=$(tools/docker/stack.sh container) && docker stop "$app"
 docker exec saps4hana-postgres psql -U saps4hana -d postgres -c 'ALTER DATABASE saps4hana RENAME TO saps4hana_before_restore'
 docker exec saps4hana-postgres createdb -U saps4hana saps4hana
 docker exec -i saps4hana-postgres pg_restore -U saps4hana -d saps4hana --exit-on-error < restored.dump
-docker compose -f docker-compose.yml start backend && rm restored.dump
+docker start "$app" && rm restored.dump
 ```
 
 Restore `.env` and `certs/` from the config archive only if they were lost.
 
 ### Updating the stack on the server
 
-Steps for `sapserver`, in this order:
+The deployment below does this by itself. By hand, for example when GitHub is not reachable, as the user that owns
+`/opt/sap`:
 
-1. Put the new version of the repository on the server, the way you usually do (git pull of the merged branch, or a
-   copy). Do not restart anything yet.
-2. Check `.env` against `.env.docker.example`. These must hold, and none of the values is printed by this command,
-   which lists only variable names the example has and your `.env` lacks (active or commented):
+1. Check `.env` against `.env.docker.example`. This prints only the names of variables the example has and your `.env` lacks:
 
    ```sh
    cd /opt/sap
@@ -161,44 +204,24 @@ Steps for `sapserver`, in this order:
      server refuses to start.
    - `ROLE_MAP_PATH` is not read any more since 2026-12-26: a custom role map is named with `APP_ROLE_MAP_FILE`.
    - Optional: `LOGIN_MAX_FAILURES_PER_USER_TOTAL`, set below SAP's `login/fails_to_user_lock` (audit S-3).
-3. Take a backup: run `backup.sh`, and copy `.env` to `backups/env-before-update` (mode 600).
-4. Keep the running image for going back: `docker tag saps4hana-fullstack:latest saps4hana-fullstack:before-update`.
-5. Build and start, then recreate the proxy:
+2. Run the script of the version you deploy, from a copy outside `/opt/sap`, with a commit that is in `origin/main`:
 
    ```sh
-   docker compose -f docker-compose.yml --profile tls up -d --build
-   docker run --rm -e SERVER_NAME="$(grep -E '^SERVER_NAME=' .env | cut -d= -f2-)" \
-     -v "$PWD/docker/proxy/Caddyfile:/etc/caddy/Caddyfile:ro" -v "$PWD/certs:/run/certs:ro" \
-     caddy:2-alpine caddy validate --config /etc/caddy/Caddyfile     # last line: Valid configuration
-   docker compose -f docker-compose.yml --profile tls up -d --force-recreate --no-deps proxy
+   git fetch origin && git worktree add /tmp/release origin/main
+   TARGET_SHA=$(git rev-parse origin/main) /tmp/release/tools/docker/deploy-sapserver.sh
+   git worktree remove /tmp/release
    ```
+3. Check: `tools/docker/stack.sh status`, and `docker logs --tail 80 "$(tools/docker/stack.sh container)"` shows none of
+   "does not exist" and "refused". From another machine `https://<SERVER_NAME>/health` answers 404 (the proxy hides it on
+   purpose), and a sign-in with a real SAP user works.
+4. Going back after a successful deployment: `tools/docker/stack.sh back`. It runs the previous image with the current
+   `.env`. Added tables and columns and longer texts stay in the database; see "Rules for schema changes" in
+   [`postgresql.md`](postgresql.md). The files in `/opt/sap` stay at the newer commit. Correct the fault in `main`; the
+   next deployment goes on from there.
 
-   The proxy mounts `docker/proxy/Caddyfile` as a single file. A `git pull` or copy replaces that file, but the
-   running proxy keeps the old one, and `up -d` does not recreate the proxy because its own settings did not change.
-   Without the recreate the proxy keeps serving the old configuration (on the 2026-12-09 update it still answered
-   `/health` with 200). Recreating it interrupts HTTPS for a few seconds.
-6. Check:
-
-   ```sh
-   docker compose -f docker-compose.yml ps                       # backend: healthy
-   curl -fsS http://127.0.0.1:4004/health/ready                  # {"status":"UP"}
-   docker compose -f docker-compose.yml logs --tail 80 backend   # none of: "does not exist", "refused"
-   SN=$(grep -E '^SERVER_NAME=' .env | cut -d= -f2-)
-   curl -sk -o /dev/null -w '%{http_code}\n' --resolve "$SN:443:127.0.0.1" "https://$SN/health"   # 404
-   ```
-
-   From another machine, `https://<SERVER_NAME>/health` must answer 404 (the proxy hides it on purpose), and a sign-in
-   with a real SAP user must work. `/health/ready` also answers 503 when the database has no schema, which
-   `/health` (the container's own check) does not notice.
-7. Going back: check out the previous commit, restore `.env`, then start the previous image. Added tables and columns
-   and longer texts stay in the database; see "Rules for schema changes" in [`postgresql.md`](postgresql.md):
-
-   ```sh
-   docker tag saps4hana-fullstack:before-update saps4hana-fullstack:latest
-   docker compose -f docker-compose.yml --profile tls up -d --no-build --force-recreate
-   ```
-
-Keep the backup from step 3 until normal use is verified.
+A new version of PostgreSQL, Valkey or Caddy in `docker-compose.yml`: a deployment recreates the proxy (HTTPS is away for a
+few seconds) and the session store (users are asked for their SAP password once), but it never touches PostgreSQL. For that
+one run `tools/docker/stack.sh start` in a quiet time.
 
 ### Branch flow
 
@@ -220,14 +243,22 @@ Keep the backup from step 3 until normal use is verified.
 
 ### Before you deploy
 
-A deployment restarts the backend (and recreates the proxy). For about a minute the app answers with the
-"Updating, back in a minute" page; afterwards users are still signed in, but the first action that needs SAP asks
-for their SAP password again. Before every deployment to production, on the server or through GitHub:
+Users do not notice a deployment: the new version starts beside the old one, new requests go to it once it is ready, and
+the old one finishes its running requests (up to 60 s; after that it logs `Shutdown: requests still running`: check those
+postings in SAP before repeating them). Users stay signed in. Without the session store the first action that needs SAP
+asks for their SAP password again. Both versions use the database for about a minute, so a release must keep to
+"Rules for schema changes" in [`postgresql.md`](postgresql.md).
 
-1. Announce it to the users: when, about how long, and that they will be asked for their SAP password once.
-2. Choose a quiet time, outside shift changes and month-end closing.
-3. Make sure no one is in the middle of a posting: an SAP write that is running when the backend stops may get no
-   answer in the app. Check it in SAP before repeating it.
+A tab that was open before shows "A new version is available" with **Reload** within 5 minutes, or as soon as the user
+comes back to it. It never reloads by itself, and the browser asks before unsaved input on an open create screen is lost. The build puts the commit into the UI files, and the tab compares it with
+`/version`; an image built without `APP_COMMIT` shows no notice. Tabs opened before the first deployment that has this
+notice do not show it: ask those users once to reload.
+
+**The first deployment with two places is different.** Announce it and choose a quiet time without postings:
+
+1. The proxy is recreated once: HTTPS is away for a few seconds.
+2. The version that is running then may be older than 2026-12-30. Such a version cuts off running SAP calls when it stops.
+3. Check beforehand on the server: `docker compose version` (tested with 5.8), and `free -m` shows at least 1500 MB available.
 
 ### Automated CI/CD deployment (`deploy-sapserver`)
 
@@ -243,7 +274,14 @@ To deploy, the repository owner does this:
 
 **Private repository:** GitHub offers the approval there only on the Enterprise plan. A push to `main` therefore does not deploy while the repository is private; the manual start by the owner still works, without a second approval.
 
-Then the `deploy-sapserver` job in `.github/workflows/ci.yml` runs on the self-hosted `sapserver` runner (`~/actions-runner`) and executes `tools/docker/deploy-sapserver.sh` against `/opt/sap` (making a backup, fast-forwarding to the tested `main` SHA, rebuilding `backend`, verifying `/health/ready` and HTTPS `/health`, and rolling back Git + image on failure).
+Then the `deploy-sapserver` job in `.github/workflows/ci.yml` runs on the self-hosted `sapserver` runner (`~/actions-runner`) and executes `tools/docker/deploy-sapserver.sh` against `/opt/sap` in this order:
+
+1. Remove a backend that an interrupted run left over. Stop when less than 1500 MB of memory is available, or the backup fails, or another deployment or `stack.sh` is running.
+2. Fast-forward to the tested `main` commit, check the proxy configuration, build the image and start it in the free place.
+3. When `/health/ready` answers `UP`, point the proxy to it. HTTPS `/version` has to answer with the new release.
+4. Record it in `docker/state/`, stop the old backend, and delete images older than the previous release.
+
+A fault or an interruption before step 4 leaves the old version in charge and puts Git back. The log then says `Rolled back: <commit> is running and ready`, only when the backend and HTTPS answer. Any other `ERROR` line after `Deploy failed` (app DOWN, users cannot reach the app) needs you: nothing that may still serve users was removed; `tools/docker/stack.sh status`, then `stack.sh start`. Versions before 2026-12-30 send the UI bundle without an `ETag`: after going back to one of them, ask users to reload the page without the browser cache (Ctrl+Shift+R), otherwise some keep the newer pages.
 
 **CI run times.** The number of shards stands only in the matrix of `jest-shard` in `ci.yml`. `node tools/ci/ci-timings.js <run id>...` needs a signed-in `gh`, only reads from GitHub, and shows the whole time, queue, installation and run time per job, machine time and billed minutes. Use at least three runs per version: equal runs differ by up to 25 percent. Start a new run instead of a re-run, because a re-run can delete the results of the first attempt.
 
