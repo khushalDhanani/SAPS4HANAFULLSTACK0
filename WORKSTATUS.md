@@ -18,7 +18,7 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 - **"Request Gate Pass" on the maintenance order (`2026-12-29 16:12 IST`) — PARTIAL (first version committed on `stable`, correction committed on `stable`; not deployed; one reservation proven in the SAP test system):** one 301 reservation to plant `1520` for the chosen parts from one sending plant. Do not release `794668f5` without the correction. The dialog is proven with simulated SAP answers only. Details in the Changes Log.
 
-- **`PM03`, external services with service lines, can be added (`2026-12-29 17:42 IST`) — PARTIAL (create proven in the SAP test system; not committed, not deployed):** Details in the Changes Log.
+- **`PM03`, external services with service lines, can be added (`2026-12-29 17:42 IST`) — PARTIAL (create proven in the SAP test system; commit `05044770`, in `main`; deployment not checked):** a supplier and the page itself are not proven in real SAP; the owner skipped that test (`2026-12-30 10:02 IST`).
 
 - **External operation `PM02` can be added with its purchasing data (`2026-12-29 15:34 IST`) — PARTIAL (proven in the SAP test system; not committed, not deployed):** `PM03` (external services) is refused with a clear message. Details in the Changes Log.
 
@@ -216,6 +216,15 @@ Checked and shortened on 2026-12-29 11:53 IST. A closed point and its proof are 
 - Mac only: the local `backend` container still runs code from before the AI removal (rebuild it); the image `saps4hana-mm-agent` is unused; the owner removes the AI keys from the local settings files and revokes them at the providers.
 
 ## Changes Log
+
+### 2026-12-30 10:02 IST — `PM03`: second test create with a supplier skipped by the owner (PARTIAL)
+
+- **CHANGE:** this file only. It corrects the entry of 2026-12-29 17:42: `PM03` is committed (`05044770`), pushed, and in `development` and `main`. Deployment on the server was not checked.
+- **SAP:** the owner ran the test script on 2026-12-29 at 17:51 (`DS4` client 220). It stopped in its READ-ONLY part, because order `4000058197` now has the status `CLSD`. Nothing was sent. The owner chose another order, then skipped the test on 2026-12-30. No approval for a write is open.
+- **FINDING:** the local development container has no `node-rfc`, so "Add Operation" and the service search answer 503 there. `PM03` can be tried on the page only where the SAP NW RFC SDK is installed.
+- **NOT VERIFIED:** `PM03` with a supplier (`VENDOR_NO`), the supplier and service searches in real SAP, the rights of maintenance users for `ASMD` and `ASMDT`, and `PM03` from the page.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — `docsIndex`, `repoHygiene` (documentation only).
+- **NEXT:** the first real `PM03` operation with a supplier is checked in SAP. Purchasing ignores test requisition `10046477`. The owner decides whether order `4000058197` stays closed.
 
 ### 2026-12-29 18:00 IST — CI skips duplicate runs for an unchanged file tree (PARTIAL)
 
