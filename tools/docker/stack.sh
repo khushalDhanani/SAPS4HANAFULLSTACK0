@@ -107,10 +107,11 @@ check_proxy() {
 }
 
 # Points the proxy to this place. "up" recreates it only when its own settings have changed; USR1 makes the running one
-# read its files again: requests in progress finish where they are.
+# read its files again: requests in progress finish where they are. Not with "docker kill": after any signal from outside
+# Docker takes the container for stopped by hand and does not start it after a reboot.
 switch_to() {
   write_upstream "$1" &&
-  docker compose up -d --no-deps proxy && docker compose kill -s USR1 proxy && serves "$1"
+  docker compose up -d --no-deps proxy && docker compose exec -T proxy kill -USR1 1 </dev/null && serves "$1"
 }
 
 start_place() { # <place> <tag>

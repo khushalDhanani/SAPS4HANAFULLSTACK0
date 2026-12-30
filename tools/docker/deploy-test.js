@@ -178,6 +178,12 @@ async function main() {
   run = await underLoad(() => script('stack.sh', {}, 'back'));
   check('stack.sh back', [run.status, await version()], [0, first]);
   for (const name of Object.keys(users)) check(`  ${name} is still signed in`, await info(users[name]), signedIn(name));
+
+  // Docker shows this mark only in its own file: with it, "unless-stopped" does not start the container after a reboot.
+  const stoppedByHand = (service) => sh(server, 'docker', 'run', '--rm', '--user', '0', '--network', 'none', '--entrypoint', 'grep',
+    '-v', `${sh(server, 'docker', 'info', '-f', '{{.DockerRootDir}}')}/containers/${sh(server, 'docker', 'compose', 'ps', '-q', service)}:/c:ro`,
+    image, '-o', '"HasBeenManuallyStopped":[a-z]*', '/c/config.v2.json');
+  for (const service of ['proxy', 'backend', 'postgres', 'session-store']) check(`  ${service} starts again after a reboot`, stoppedByHand(service), '"HasBeenManuallyStopped":false');
 }
 
 process.on('SIGINT', () => { cleanUp(); process.exit(130); });
