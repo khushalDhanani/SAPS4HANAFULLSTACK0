@@ -77,6 +77,7 @@ sap.ui.define([
                 validation: emptyValidation(),
                 form: emptyForm()
             }), "pmCreateOrderView");
+            this.trackInput(this.getView().getModel("pmCreateOrderView"), true);
 
             var oComp = this.getOwnerComponent();
             var oRouter = oComp && oComp.getRouter ? oComp.getRouter() : null;
@@ -467,6 +468,7 @@ sap.ui.define([
             oModel.setProperty("/successText", "");
             oModel.setProperty("/selectedTypeInfo/summaryText", "");
             oModel.setProperty("/selectedPriorityInfo/summaryText", "");
+            this.trackInput(oModel, true);
         },
 
         onCancelPress: function () {

@@ -13,9 +13,9 @@ Applies to the production server. Decision of the repository owner (2026-12-18):
 
 ```bash
 # All unresolved rows, oldest first (default limit 100)
-docker exec saps4hana-backend node tools/reconcile-tx-attempts.js
+docker exec "$(/opt/sap/tools/docker/stack.sh container)" node tools/reconcile-tx-attempts.js
 # Only UNCERTAIN purchase orders, at most 20
-docker exec saps4hana-backend node tools/reconcile-tx-attempts.js --flow MM_PO_CREATE --status UNCERTAIN --limit 20
+docker exec "$(/opt/sap/tools/docker/stack.sh container)" node tools/reconcile-tx-attempts.js --flow MM_PO_CREATE --status UNCERTAIN --limit 20
 ```
 
 Filters: `--flow` (one of the flows above), `--status` (`UNCERTAIN` or `PENDING` only), `--limit` (whole number of 1 or more). An unknown or incomplete argument stops the tool with exit code 1 and changes nothing. Each row shows `idempotencyKey`, `flow`, `userId`, `status`, `documentNumber`, `errorCode`, `createdAt` and `updatedAt`.
@@ -39,9 +39,9 @@ Run only after Step 2 and the owner's written approval for this key.
 
 ```bash
 # Found in SAP: --doc is required
-docker exec saps4hana-backend node tools/reconcile-tx-attempts.js --resolve <KEY> --status RECONCILED_FOUND --doc <SAP_DOC_NO>
+docker exec "$(/opt/sap/tools/docker/stack.sh container)" node tools/reconcile-tx-attempts.js --resolve <KEY> --status RECONCILED_FOUND --doc <SAP_DOC_NO>
 # Not in SAP: records errorCode NOT_FOUND_IN_SAP
-docker exec saps4hana-backend node tools/reconcile-tx-attempts.js --resolve <KEY> --status RECONCILED_NOT_FOUND
+docker exec "$(/opt/sap/tools/docker/stack.sh container)" node tools/reconcile-tx-attempts.js --resolve <KEY> --status RECONCILED_NOT_FOUND
 ```
 
 - `CONFIRMED` (needs `--doc`) and `REJECTED` are also accepted.

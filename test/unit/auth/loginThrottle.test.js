@@ -159,8 +159,8 @@ describe('Unit: loginThrottle (failed sign-in limiter)', () => {
                 { throttleKey: '', count: 1, firstAt: clock },
                 { throttleKey: 'u:bad', count: 0, firstAt: clock }
             ]),
-            upsert: jest.fn(() => Promise.reject(new Error('db down'))),
-            remove: jest.fn(() => Promise.reject(new Error('db down')))
+            increment: jest.fn(async () => {}),
+            remove: jest.fn(async () => {})
         };
         const t = make();
         t.usePersistence(persistence);
@@ -168,11 +168,11 @@ describe('Unit: loginThrottle (failed sign-in limiter)', () => {
         expect(t.check('alice', '').allowed).toBe(false);
 
         await t.recordFailure('bob', '10.0.0.5');
-        expect(persistence.upsert).toHaveBeenCalledWith('u:bob', 1, clock, clock + 900 * 1000);
-        expect(persistence.upsert).toHaveBeenCalledWith('ip:10.0.0.5', 1, clock, clock + 900 * 1000);
+        expect(persistence.increment).toHaveBeenCalledWith('u:bob', clock, clock + 900 * 1000);
+        expect(persistence.increment).toHaveBeenCalledWith('ip:10.0.0.5', clock, clock + 900 * 1000);
 
         await t.recordSuccess('bob');
-        expect(persistence.remove).toHaveBeenCalledWith(['u:bob', 't:bob']);
+        expect(persistence.remove).toHaveBeenCalledWith(['u:bob']);
         t.usePersistence(null);
         expect(await t.loadFromPersistence()).toBe(0);
     });
@@ -180,13 +180,13 @@ describe('Unit: loginThrottle (failed sign-in limiter)', () => {
     it('serializes writes per throttle key and flushes them before restart', async () => {
         let active = 0;
         let maxActive = 0;
-        const persistedCounts = [];
+        let writes = 0;
         const persistence = {
-            upsert: async (_key, count) => {
+            increment: async () => {
                 active++;
                 maxActive = Math.max(maxActive, active);
                 await new Promise((resolve) => setTimeout(resolve, 5));
-                persistedCounts.push(count);
+                writes++;
                 active--;
             }
         };
@@ -198,6 +198,6 @@ describe('Unit: loginThrottle (failed sign-in limiter)', () => {
         await t.flushPersistence();
 
         expect(maxActive).toBe(1);
-        expect(persistedCounts).toEqual([1, 2, 3]);
+        expect(writes).toBe(3);
     });
 });

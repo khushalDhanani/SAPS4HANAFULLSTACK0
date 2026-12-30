@@ -18,6 +18,9 @@ require('./srv/common/runtimeMode').assertRuntimeMode(process.env);
 require('./srv/common/productionGuard').assertDevFlagsOff(process.env, cds.env.requires && cds.env.requires.auth);
 require('./srv/common/productionGuard').assertLocalAuthSecret(process.env);
 require('./srv/common/productionGuard').assertS4ConnectionConfig(process.env);
+const { passwordStoreSettings, createSessionPasswordStore } = require('./srv/auth/sessionPasswordStore');
+const passwordStoreConfig = passwordStoreSettings(process.env); // stops the start on a half or malformed setting
+let passwordStore = null;
 const { authorizeCapRequest, registerRowScopeFilter, prepareAuthorizationDatabase, applyDatabaseUserRolesMiddleware } = require('./srv/auth/authorization/capEnforcer');
 
 
@@ -87,6 +90,7 @@ const localTokenUtil = require('./srv/auth/localTokenUtil');
 const sessionCookie = require('./srv/auth/sessionCookie');
 const csrf = require('./srv/auth/csrf');
 const loginPerfDiagnostics = require('./srv/common/loginPerfDiagnostics');
+const requestDrain = require('./srv/common/requestDrain');
 
 // Local development bootstrap handlers
 cds.on('bootstrap', (app) => {
@@ -109,6 +113,11 @@ cds.on('bootstrap', (app) => {
 
     app.get('/health', (req, res) => {
         res.set('Cache-Control', 'no-store').status(200).json({ status: 'UP' });
+    });
+    // The commit of this image, and the release name the deployment gave this container (tools/docker/stack.sh). Before
+    // the session cookie is read, so asking does not extend a session.
+    app.get('/version', (req, res) => {
+        res.set('Cache-Control', 'no-store').json({ version: process.env.APP_COMMIT || '', release: process.env.APP_RELEASE || '' });
     });
     // /health/live, /health/ready and /health/dependencies; authenticated diagnostics mount after auth middlewares.
     require('./srv/common/health').registerHealth(app, { includeDiagnostics: false });
@@ -170,13 +179,17 @@ cds.on('bootstrap', (app) => {
 
     // Serve Component-preload.js from dist in production, or return empty JS comment with HTTP 200 in development
     // to eliminate 404 net::ERR_ABORTED and module system loading failure warnings
+    const fs = require('fs');
+    const path = require('path');
+    const preloadDist = path.resolve(__dirname, 'app/fiori-app/dist/Component-preload.js');
+    let preloadETag; // the bundle never changes while the process runs
     app.get(/Component-preload\.js$/, (req, res) => {
-        const fs = require('fs');
-        const path = require('path');
-        const preloadDist = path.resolve(__dirname, 'app/fiori-app/dist/Component-preload.js');
         // Development serves webapp/ sources: a stale dist bundle here silently overrode every source change.
         if (process.env.NODE_ENV === 'production' && fs.existsSync(preloadDist)) {
-            return res.sendFile(preloadDist);
+            // CAP turns ETags off, and the date alone is not enough: after a rollback the bundle is older than the
+            // browser's copy, which would then get 304 and stay on the version that was taken back.
+            preloadETag ??= `"${require('crypto').createHash('sha256').update(fs.readFileSync(preloadDist)).digest('base64url')}"`;
+            return res.set('ETag', preloadETag).sendFile(preloadDist);
         }
         res.type('application/javascript').send('// Component-preload.js not available in development');
     });
@@ -206,6 +219,7 @@ cds.on('serving', (srv) => {
     srv.prepend(() => {
         srv.before('*', async (req) => {
             const rawReq = req._?.req;
+            if (rawReq) requestDrain.track(req);
             if (rawReq?.user && (!req.user || req.user._is_anonymous)) {
                 req.user = rawReq.user;
             }
@@ -226,10 +240,22 @@ cds.on('serving', (srv) => {
 // Seed the authorization catalogue once if the database has none (srv/authorization/catalogueSeed.js). A failure is logged; requests then retry and fail closed.
 cds.on('served', async () => {
     if (!cds.db) return;
-    // Self-hosted: sessions are saved without the SAP password, so a restart does not sign users out.
-    if (require('./srv/common/runtimeMode').runtimeMode() === 'selfhosted') {
+    const mode = require('./srv/common/runtimeMode').runtimeMode();
+    // Sessions are saved without the SAP password, so a restart does not sign users out. The password goes to the
+    // memory-only session store when that is set up. Connected before the first request, which may restore a session.
+    if (mode !== 'test') {
         const { createSessionPersistence } = require('./srv/auth/sessionPersistence');
-        require('./srv/auth/sapSessionStore').usePersistence(createSessionPersistence(() => cds.db));
+        const sapSessionStore = require('./srv/auth/sapSessionStore');
+        sapSessionStore.usePersistence(createSessionPersistence(() => cds.db));
+        if (passwordStoreConfig) {
+            passwordStore = createSessionPasswordStore(passwordStoreConfig);
+            sapSessionStore.usePasswordStore(passwordStore);
+            await passwordStore.connect();
+        } else if (mode === 'selfhosted') {
+            require('./srv/common/logger')('auth').warn('No session store is set up (SESSION_PASSWORD_KEY, SESSION_STORE_PASSWORD): after a restart users are asked for their SAP password.');
+        }
+    }
+    if (mode === 'selfhosted') {
         const { createLoginThrottlePersistence } = require('./srv/auth/loginThrottlePersistence');
         const loginThrottle = require('./srv/auth/loginThrottle');
         loginThrottle.usePersistence(createLoginThrottlePersistence(() => cds.db));
@@ -248,13 +274,22 @@ cds.on('served', async () => {
     }
 });
 
-// CAP awaits this listener (cds serve). Ending the in-memory sessions closes their RFC connections and zeroes the
-// encrypted passwords; sessions saved in the database (self-hosted) stay, so users are still signed in after the restart.
-const SESSION_SHUTDOWN_MS = 10000; // well inside the container's stop_grace_period (40 s, docker-compose.yml)
-cds.on('shutdown', async () => {
+// CAP awaits this listener (cds serve) before it closes the server. The running requests come first: ending the
+// in-memory sessions closes their RFC connections and zeroes the encrypted passwords, which would cut a posting before
+// its commit. Sessions saved in the database stay, so users are still signed in after the restart.
+// These limits and cds.server.force_exit_timeout (package.json) together stay inside stop_grace_period (docker-compose.yml).
+const REQUEST_SHUTDOWN_MS = 60000; // one request may make several SAP calls of up to 30 s
+const CRASH_SHUTDOWN_MS = 30000;   // after an uncaught error, whose request may never end: restart sooner
+const SESSION_SHUTDOWN_MS = 5000;
+const OTHERS_SHUTDOWN_MS = 5000;   // the listeners of CAP and the database
+const stopApp = async (err) => {
     try { require('./srv/authorization/sapSyncScheduler').stopJob(); } catch (_) {}
     try { require('./srv/admin/passwordExpiryNotifier').stopJob(); } catch (_) {}
     try { require('./srv/admin/lockNotifier').stopJob(); } catch (_) {}
+    const limitMs = err ? CRASH_SHUTDOWN_MS : REQUEST_SHUTDOWN_MS;
+    if (!await requestDrain.drain(cds.app && cds.app.server, limitMs)) {
+        require('./srv/common/logger')('server').warn(`Shutdown: requests still running after ${limitMs / 1000} s are cut off. Check SAP before repeating a posting.`);
+    }
     try {
         // The module exports the store itself (it used to be destructured here, which gave undefined: SD-07).
         const sapSessionStore = require('./srv/auth/sapSessionStore');
@@ -270,6 +305,13 @@ cds.on('shutdown', async () => {
         ]);
         clearTimeout(timer);
     } catch (_) {}
+    // The passwords stay in the store for the next start; an open connection would keep this process alive.
+    if (passwordStore) passwordStore.close();
+};
+cds.on('shutdown', stopApp);
+cds.once('listening', ({ server }) => {
+    requestDrain.followConnections(server);
+    requestDrain.shutDownFirst(cds, stopApp, OTHERS_SHUTDOWN_MS);
 });
 
 // Finding DEBT-02 (Boundary 2 - CAP Protocol Middleware Chain):

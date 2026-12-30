@@ -4,6 +4,13 @@ Repo: `khushalDhanani/SAPS4HANAFULLSTACK0`, branch `main`, commit `29d8b9a` (PR 
 
 Evidence labels as in the 2026-12-09 audit: **V** verified in source or by a run, **I** inferred, **L** needs the live server or GitHub settings.
 
+## Status update (2026-12-30)
+
+The owner approved Phase 2 (O2). It is implemented and tested locally, not deployed: a memory-only store keeps the SAP
+passwords, and a deployment starts the new version beside the old one. [ADR-0009](../decisions/ADR-0009-deployment-without-interruption.md)
+has the decision, [`docker.md`](docker.md) the operation. This replaces "Phase 2 ... not approved" and "Still open" below. One
+difference from the draft: the key comes from `.env`, not from a Docker secret file. Phase 3 (no stored password) stays open.
+
 ## Status update (2026-12-19 16:47 IST)
 
 The findings and draft below describe the state at commit `29d8b9a`. Since then, Phase 0 and Phase 1 were merged in PR #42 (`67e80021`) and deployed to `sapserver`. The current implementation and validation state is:
@@ -92,7 +99,7 @@ This checklist was written before implementation. The HTTP + PostgreSQL restart 
 4. **Session limits:** resolved. Keep 8 h absolute and 1 h idle defaults; both support environment overrides.
 5. **Cookie name:** no change in this release; keep `saps4_sid`.
 
-**Still open:** decide whether zero password prompts across backend deploys justify Phase 2 (O2). Phase 1 remains the active behavior until that choice is made.
+**Still open on 2026-12-19, decided on 2026-12-30 (see the status update at the top):** decide whether zero password prompts across backend deploys justify Phase 2 (O2). Phase 1 remains the active behavior until that choice is made.
 
 ## 7. Remaining not verified
 

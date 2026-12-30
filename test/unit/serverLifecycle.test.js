@@ -57,6 +57,14 @@ describe('server.js bootstrap, served, shutdown, and startServer lifecycle', () 
     healthRoute.handler({}, healthRes);
     expect(healthRes.status).toHaveBeenCalledWith(200);
 
+    // /version: before any middleware that reads the session
+    process.env.APP_COMMIT = 'abc';
+    process.env.APP_RELEASE = 'abc-1';
+    const versionRes = { set: jest.fn().mockReturnThis(), json: jest.fn() };
+    getRoutes.find((r) => r.path === '/version').handler({}, versionRes);
+    expect(versionRes.set).toHaveBeenCalledWith('Cache-Control', 'no-store');
+    expect(versionRes.json).toHaveBeenCalledWith({ version: 'abc', release: 'abc-1' });
+
     // WWW-Authenticate Basic -> Bearer rewrite middleware
     const secMw = middlewares.find((m) => typeof m[0] === 'function' && m[0].length === 3 && String(m[0]).includes('Permissions-Policy'))[0];
     const headerCalls = [];
@@ -104,7 +112,7 @@ describe('server.js bootstrap, served, shutdown, and startServer lifecycle', () 
     expect(store.getSession(s.sessionId)).toBeNull();
   });
 
-  test('shutdown does not wait more than 10 s for sessions that do not end', async () => {
+  test('shutdown does not wait more than 5 s for sessions that do not end', async () => {
     jest.resetModules();
     process.env.NODE_ENV = 'test';
     const cds = require('@sap/cds');
@@ -119,14 +127,70 @@ describe('server.js bootstrap, served, shutdown, and startServer lifecycle', () 
     jest.useFakeTimers();
     try {
       const done = Promise.all((listeners.shutdown || []).map((fn) => fn()));
-      await jest.advanceTimersByTimeAsync(10000);
+      await jest.advanceTimersByTimeAsync(5000);
       await expect(done).resolves.toBeDefined();
     } finally {
       jest.useRealTimers();
     }
   });
 
-  test('served: sessions are saved in the database on the self-hosted stack only', async () => {
+  test.each([[undefined, 60000], [new Error('uncaught'), 30000]])('shutdown (error: %s) ends the sessions only after the requests, at the latest after %i ms', async (error, limitMs) => {
+    jest.resetModules();
+    process.env.NODE_ENV = 'test';
+    const cds = require('@sap/cds');
+    const listeners = {};
+    jest.spyOn(cds, 'on').mockImplementation((event, fn) => {
+      (listeners[event] = listeners[event] || []).push(fn);
+      return cds;
+    });
+    require('../../server');
+    require('../../srv/common/requestDrain').track({ on: () => {} }); // a request that never ends
+    const clearAll = jest.spyOn(require('../../srv/auth/sapSessionStore'), 'clearAll').mockResolvedValue();
+    jest.useFakeTimers();
+    try {
+      const done = Promise.all(listeners.shutdown.map((fn) => fn(error)));
+      await jest.advanceTimersByTimeAsync(limitMs - 1000);
+      expect(clearAll).not.toHaveBeenCalled();
+      await jest.advanceTimersByTimeAsync(2000);
+      expect(clearAll).toHaveBeenCalledTimes(1);
+      await done;
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  test('served: the password store is connected before the server listens, and closed at shutdown', async () => {
+    jest.resetModules();
+    Object.assign(process.env, { NODE_ENV: 'test', SESSION_PASSWORD_KEY: 'a'.repeat(64), SESSION_STORE_PASSWORD: 'b'.repeat(32) });
+    const steps = [];
+    const fake = { connect: jest.fn(async () => { await null; steps.push('connected'); }), close: jest.fn() };
+    jest.spyOn(require('../../srv/auth/sessionPasswordStore'), 'createSessionPasswordStore').mockReturnValue(fake);
+    const cds = require('@sap/cds');
+    const listeners = {};
+    jest.spyOn(cds, 'on').mockImplementation((event, fn) => {
+      (listeners[event] = listeners[event] || []).push(fn);
+      return cds;
+    });
+    require('../../server');
+    const sapSessionStore = require('../../srv/auth/sapSessionStore');
+    const origDb = cds.db;
+    cds.db = { run: jest.fn().mockRejectedValue(new Error('seed fail')) };
+    try {
+      process.env.NODE_ENV = 'development';
+      for (const fn of listeners.served) await fn();
+      steps.push('served');
+      expect(steps).toEqual(['connected', 'served']);
+      expect(sapSessionStore._passwords).toBe(fake);
+      for (const fn of listeners.shutdown) await fn();
+      expect(fake.close).toHaveBeenCalledTimes(1);
+    } finally {
+      cds.db = origDb;
+      sapSessionStore.usePersistence(null);
+      sapSessionStore.usePasswordStore(null);
+    }
+  });
+
+  test('served: sessions are saved in the database in development and production, never in the test profile; the sign-in limiter in production only', async () => {
     jest.resetModules();
     process.env.NODE_ENV = 'test';
     const cds = require('@sap/cds');
@@ -144,10 +208,18 @@ describe('server.js bootstrap, served, shutdown, and startServer lifecycle', () 
       for (const fn of listeners.served || []) await fn();
       expect(usePersistence).not.toHaveBeenCalled();
 
+      const throttlePersistence = jest.spyOn(require('../../srv/auth/loginThrottle'), 'usePersistence');
+      process.env.NODE_ENV = 'development';
+      for (const fn of listeners.served || []) await fn();
+      expect(usePersistence).toHaveBeenCalledTimes(1);
+      expect(throttlePersistence).not.toHaveBeenCalled();
+      usePersistence.mockClear();
+
       process.env.NODE_ENV = 'production';
       process.env.CDS_ENV = 'selfhosted';
       for (const fn of listeners.served || []) await fn();
       expect(usePersistence).toHaveBeenCalledWith(expect.objectContaining({ save: expect.any(Function), load: expect.any(Function) }));
+      expect(sapSessionStore._passwords).toBeNull(); // not set up
     } finally {
       cds.db = origDb;
       sapSessionStore.usePersistence(null);

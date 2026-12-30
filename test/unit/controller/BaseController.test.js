@@ -154,6 +154,57 @@ describe('BaseController Unit Tests', () => {
             data.SoldToParty = 'C1';
             expect(hasInput()).toBe(true);
         });
+
+        describe('a form that keeps its input inside the app', () => {
+            let kept;
+            let shown;
+            let discard;
+            const asks = () => {
+                const event = { preventDefault: jest.fn() };
+                global.window.addEventListener.mock.calls[0][1](event);
+                return event.preventDefault.mock.calls.length > 0;
+            };
+            beforeEach(() => {
+                global.window.addEventListener = jest.fn();
+                mockOwnerComponent.setUnsavedInput.mockClear();
+                kept = { form: { description: '' }, plants: [], submitBlocked: false };
+                shown = [{}];
+                controller = new BaseControllerClass();
+                Object.assign(controller, {
+                    getOwnerComponent: () => mockOwnerComponent, getText: (key) => key,
+                    getView: () => ({ attachBrowserEvent: (name, handler) => { events[name] = handler; }, getDomRef: () => ({ getClientRects: () => shown }) })
+                });
+                const model = { getData: () => kept, getProperty: (path) => kept[path.slice(1)] };
+                controller.trackInput(model, true);
+                events['pointerdown keydown']();
+                discard = () => { controller.confirmDiscard(jest.fn()); mockMessageBox.confirm.mock.calls[0][1].onClose('OK'); };
+            });
+
+            it('only the browser asks, and only about the form', () => {
+                kept.plants.push('1120');
+                expect(asks()).toBe(false);
+                kept.form.description = 'Pump';
+                expect(asks()).toBe(true);
+                expect(mockOwnerComponent.setUnsavedInput).not.toHaveBeenCalled();
+            });
+
+            it.each([
+                ['the form was sent', () => { kept.submitBlocked = true; }],
+                ['another page is shown, for example the login', () => { shown = []; }],
+                ['the user discarded the input', () => discard()]
+            ])('nothing is asked when %s', (_name, change) => {
+                kept.form.description = 'Pump';
+                change();
+                expect(asks()).toBe(false);
+            });
+
+            it('a reset starts clean and adds no second listener', () => {
+                kept.form.description = 'Pump';
+                controller.trackInput({ getData: () => kept }, true);
+                expect(asks()).toBe(false);
+                expect(global.window.addEventListener).toHaveBeenCalledTimes(1);
+            });
+        });
     });
 
     describe('Navigation (onNavBack)', () => {

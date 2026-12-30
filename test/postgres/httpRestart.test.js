@@ -10,97 +10,15 @@
  *   - failed sign-in throttle counters from Process 1 survive into Process 2 (SD-08)
  */
 
-const fs = require('node:fs');
-const os = require('node:os');
-const path = require('node:path');
-const https = require('node:https');
-const { spawn, execFileSync } = require('node:child_process');
 const { startServer, createDatabase, dropDatabase, envFor } = require('../../tools/postgres/throwaway');
-
-const rootDir = path.resolve(__dirname, '../..');
-const cdsServeBin = path.resolve(rootDir, 'node_modules/@sap/cds/bin/serve.js');
+const { startMockSap, startAppProcess, stopProcess, waitReady, extractCookie } = require('../support/appProcess');
 
 jest.setTimeout(60000);
-
-function startMockSap(cert, key) {
-  return new Promise((resolve) => {
-    const server = https.createServer({ cert, key }, (req, res) => {
-      const auth = String(req.headers.authorization || '');
-      const raw = auth.startsWith('Basic ') ? Buffer.from(auth.slice(6), 'base64').toString('utf8') : '';
-      if (raw === 'TESTUSER:user-pw-1' || raw === 'SAPCONN:conn-pw') {
-        res.writeHead(200, { 'content-type': 'application/json', 'x-csrf-token': 'sap-csrf-1' });
-        res.end(JSON.stringify({ d: { results: [] } }));
-        return;
-      }
-      res.writeHead(401, { 'content-type': 'application/json' });
-      res.end(JSON.stringify({ error: { message: 'Name or password is incorrect' } }));
-    });
-    server.listen(0, '127.0.0.1', () => resolve(server));
-  });
-}
-
-function startAppProcess(env) {
-  return new Promise((resolve, reject) => {
-    let logs = '';
-    const child = spawn(process.execPath, [cdsServeBin], { cwd: rootDir, env, stdio: ['ignore', 'pipe', 'pipe'] });
-    const onData = (chunk) => {
-      logs += chunk.toString();
-      const match = logs.match(/server listening on \{[^}]*url:\s*'http:\/\/[^:]+:(\d+)'/);
-      if (match) {
-        cleanup();
-        resolve({ child, port: Number(match[1]), logs: () => logs });
-      }
-    };
-    const onExit = (code) => { cleanup(); reject(new Error(`Server exited (${code}) before listening:\n${logs}`)); };
-    const cleanup = () => {
-      child.stdout.off('data', onData);
-      child.stderr.off('data', onData);
-      child.off('exit', onExit);
-    };
-    child.stdout.on('data', onData);
-    child.stderr.on('data', onData);
-    child.once('exit', onExit);
-  });
-}
-
-function stopProcess(child) {
-  return new Promise((resolve) => {
-    if (child.exitCode !== null) return resolve();
-    child.once('exit', () => resolve());
-    child.kill('SIGTERM');
-  });
-}
-
-async function waitReady(baseUrl) {
-  for (let i = 0; i < 40; i++) {
-    try {
-      const res = await fetch(`${baseUrl}/health/ready`);
-      if (res.ok) return;
-    } catch (_) {}
-    await new Promise((r) => setTimeout(r, 250));
-  }
-  throw new Error(`Timed out waiting for ${baseUrl}/health/ready`);
-}
-
-function extractCookie(res) {
-  const raw = res.headers.get('set-cookie') || '';
-  const m = raw.match(/(saps4_sid=[^;]+)/);
-  return m ? m[1] : '';
-}
 
 test('two-process HTTP restart keeps session, CSRF, step-up, and loginThrottle in PostgreSQL', async () => {
   await startServer();
   const dbName = await createDatabase('http_restart');
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'http-restart-cert-'));
-  const certPath = path.join(tmpDir, 'cert.pem');
-  const keyPath = path.join(tmpDir, 'key.pem');
-  execFileSync('openssl', [
-    'req', '-x509', '-newkey', 'rsa:2048', '-nodes',
-    '-keyout', keyPath, '-out', certPath, '-days', '1',
-    '-subj', '/CN=127.0.0.1', '-addext', 'subjectAltName=IP:127.0.0.1'
-  ], { stdio: 'ignore' });
-
-  const sapServer = await startMockSap(fs.readFileSync(certPath), fs.readFileSync(keyPath));
+  const sapServer = await startMockSap();
   const sapPort = sapServer.address().port;
   const baseEnv = {
     ...process.env,
@@ -115,7 +33,7 @@ test('two-process HTTP restart keeps session, CSRF, step-up, and loginThrottle i
     S4_USERNAME: 'SAPCONN',
     S4_PASSWORD: 'conn-pw',
     APP_ALLOW_ANY_SAP_USER: 'true',
-    NODE_EXTRA_CA_CERTS: certPath
+    NODE_EXTRA_CA_CERTS: sapServer.certPath
   };
 
   let proc1;
@@ -202,8 +120,7 @@ test('two-process HTTP restart keeps session, CSRF, step-up, and loginThrottle i
   } finally {
     if (proc1) await stopProcess(proc1.child);
     if (proc2) await stopProcess(proc2.child);
-    await new Promise((r) => sapServer.close(r));
+    await sapServer.stop();
     await dropDatabase(dbName).catch(() => {});
-    fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });

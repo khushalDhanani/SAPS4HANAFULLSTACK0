@@ -197,6 +197,8 @@ no lock and no such role, 2026-12-04). The user signs in with the roles mapped f
 SAP call runs with the user's own credentials, so SAP still decides what they may read or post; a screen backed by
 an OData service they are not authorized for shows SAP's 403 there.
 
+How a session and its password survive a restart or a deployment: [docker.md](../deployment/docker.md), "Sign-in passwords in memory" and "Session store".
+
 The password is sent to SAP, and kept for the session, exactly as typed: leading or trailing spaces are never
 trimmed, because SAP decides whether they belong to the password. Only an empty or all-blank password is refused
 without asking SAP.

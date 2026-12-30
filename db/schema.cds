@@ -27,7 +27,7 @@ using from './pm/supplier-drawing';
 // Authorization store: read on every request; this store decides access.
 using from './auth/authorization-schema';
 
-// Signed-in sessions without the SAP password, so a restart does not sign users out (self-hosted only)
+// Signed-in sessions without the SAP password, so a restart does not sign users out
 using from './auth/app-session';
 
 // Failed sign-in throttle counters, so a restart does not reset brute-force/SAP-lock limits (SD-08)

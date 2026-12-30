@@ -331,36 +331,49 @@ sap.ui.define([
          * when the user leaves. This covers typing, dialogs, lists and lines; messages and status texts do not count.
          *
          * @param {sap.ui.model.json.JSONModel} oModel the form model
+         * @param {boolean} [bKeptInApp] the form keeps its input while the user opens other pages of the app, so only
+         *     the browser asks, before a reload or before the tab is closed, while the form is on the screen; not after
+         *     the form was sent (submitBlocked)
          */
-        trackInput: function (oModel) {
+        trackInput: function (oModel, bKeptInApp) {
             var that = this;
             var fnContent = function () {
                 var oData = oModel.getData();
-                return JSON.stringify(oData.header ? [oData.header, oData.items] : oData, function (sKey, vValue) {
+                return JSON.stringify(oData.header ? [oData.header, oData.items] : oData.form || oData, function (sKey, vValue) {
                     return /^errors$|Status/.test(sKey) ? undefined : vValue;
                 });
             };
             this._fnFirstAction = function () { that._sInputBefore = that._sInputBefore === null ? fnContent() : that._sInputBefore; };
             this._sInputBefore = null;
+            var fnHasInput = function () {
+                return that._sInputBefore !== null && that._sInputBefore !== fnContent();
+            };
             if (!this._bInputTracked) {
                 this._bInputTracked = true;
                 this.getView().attachBrowserEvent("pointerdown keydown", function () { that._fnFirstAction(); });
                 // Typed text reaches the model only when the field is left, so typing itself counts as input.
                 this.getView().attachBrowserEvent("input", function () { that._sInputBefore = ""; });
+                if (bKeptInApp) {
+                    window.addEventListener("beforeunload", function (oEvent) {
+                        var oDom = that.getView().getDomRef();
+                        var bShown = Boolean(oDom && oDom.getClientRects().length); // the page of another route is hidden
+                        if (bShown && !oModel.getProperty("/submitBlocked") && fnHasInput()) { oEvent.preventDefault(); }
+                    });
+                }
             }
-            this.getOwnerComponent().setUnsavedInput(function () {
-                return that._sInputBefore !== null && that._sInputBefore !== fnContent();
-            });
+            if (!bKeptInApp) { this.getOwnerComponent().setUnsavedInput(fnHasInput); }
         },
 
         /** Asks before the input of a create screen is thrown away; fnLeave runs only after the user agreed. */
         confirmDiscard: function (fnLeave) {
+            var that = this;
             var oComponent = this.getOwnerComponent();
             MessageBox.confirm(this.getText("discardConfirmMsg"), {
                 title: this.getText("discardConfirmTitle"),
                 onClose: function (sAction) {
                     if (sAction === MessageBox.Action.OK) {
                         oComponent.setUnsavedInput(null);
+                        that._sInputBefore = null;
                         fnLeave();
                     }
                 }

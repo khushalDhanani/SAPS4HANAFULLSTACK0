@@ -9,6 +9,7 @@ services:
       dockerfile: Dockerfile.dev
     image: saps4hana-fullstack:dev
     container_name: saps4hana-backend-dev
+    profiles: !reset []
     environment:
       - NODE_ENV=development
       # Clears the selfhosted profile of docker-compose.yml, which refuses to start without NODE_ENV=production.

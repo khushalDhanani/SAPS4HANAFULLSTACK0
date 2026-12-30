@@ -3,7 +3,7 @@
 /**
  * Whether a push to main changes what runs on sapserver, so that deploy-sapserver (.github/workflows/ci.yml) skips
  * merges of docs, tests or WORKSTATUS.md only (SD-02, docs/deployment/saps4hana-session-loss-on-deploy-2026-12-19.md).
- * A deployment restarts the backend, so it should happen only when the running app changes.
+ * A deployment replaces the backend, so it should happen only when the running app changes.
  *
  * Runtime files: what the Dockerfile copies into the image, what docker-compose.yml mounts or reads, and the build
  * inputs. When the changed files cannot be listed (manual start, first push, force push, git error) the answer is "deploy".

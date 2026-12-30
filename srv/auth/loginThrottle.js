@@ -9,7 +9,8 @@
  *
  * Counters are held in memory by default. Self-hosted production attaches PostgreSQL persistence and restores active
  * counters during startup. Sign-in fails closed: while the counters cannot be read or saved, ready() is false and no
- * password is sent to SAP (owner's decision, 2026-12-21).
+ * password is sent to SAP (owner's decision, 2026-12-21). During a deployment two backends run side by side: before
+ * each check the saved counters of the user and the address are read, and a failure is added in the database.
  *
  *   LOGIN_MAX_FAILURES_PER_USER  default 3
  *   LOGIN_MAX_FAILURES_PER_IP    default 20
@@ -29,10 +30,13 @@
  * three attempts, and five wrong passwords lock the user in SAP itself, which only an administrator undoes.
  *
  * Sign-ins still waiting for SAP count against the user's limits too (begin): otherwise many parallel attempts all
- * pass check() before the first failure is recorded, and SAP receives every one of them.
+ * pass check() before the first failure is recorded, and SAP receives every one of them. reserve() also counts those of
+ * another backend.
  */
 
 const MAX_ENTRIES = 10000;
+// Longer than a sign-in waits for SAP. Only a backend that dies during one leaves its place taken this long.
+const HOLD_MS = 180000;
 
 function _warn(message) {
   require('../common/logger')('auth').warn(message);
@@ -57,8 +61,8 @@ class LoginThrottle {
     this._pending = new Map();
     this._persistenceWrites = new Map();
     this._restored = false;
-    // Keys whose last database write failed: the counter in memory is right, the saved one is not.
-    this._unsaved = new Set();
+    // Key -> writes that failed and are still to be done: the counter in memory is right, the saved one is not.
+    this._unsaved = new Map();
   }
 
   /** Attaches a DB persistence adapter (used on self-hosted server startup). */
@@ -70,15 +74,16 @@ class LoginThrottle {
 
   /**
    * Whether failed attempts can be counted durably now. Call before check(): a sign-in must be refused when it is
-   * false. Restores the counters when that failed at startup, and saves again the ones whose last write failed.
+   * false. Restores the counters when that failed at startup, saves again the ones whose last write failed, and takes
+   * over what another backend has counted for this user and address.
    * @returns {Promise<boolean>} always true without persistence
    */
-  async ready() {
+  async ready(username, ip) {
     if (!this._persistence) return true;
     try {
       if (!this._restored) await this.loadFromPersistence();
-      else if (!this._unsaved.size) await this._persistence.ping();
-      await Promise.all(Array.from(this._unsaved, (key) => this._queuePersistence(key, () => this._saveCurrent(key))));
+      await Promise.all(Array.from(this._unsaved.keys(), (key) => this._queuePersistence(key, async () => {})));
+      await this._takeOverSaved(this._keys(username, ip, this._limits().total > 0).map(([, key]) => key));
     } catch (err) {
       _warn(`The failed sign-in counters could not be read: ${err.message}`);
       return false;
@@ -86,11 +91,27 @@ class LoginThrottle {
     return this._unsaved.size === 0;
   }
 
-  _saveCurrent(key) {
-    const entry = this._failures.get(key);
-    if (!entry) return this._persistence.remove([key]);
-    const windowMs = this._windowOf(key.startsWith('t:') ? 'total' : 'user', this._limits());
-    return this._persistence.upsert(key, entry.count, entry.first, entry.first + windowMs);
+  /** Replaces the counters of these keys by the saved ones; no saved one: another backend has cleared it. */
+  async _takeOverSaved(keys) {
+    for (let attempt = 1; ; attempt++) {
+      await Promise.all(keys.map((key) => this._persistenceWrites.get(key)));
+      const state = () => keys.map((key) => { const own = this._failures.get(key); return own ? `${own.first}/${own.count}` : ''; }).join();
+      const before = state();
+      const rows = await this._persistence.read(keys, this._now());
+      // A failure counted here during the read may be missing in these rows, also when it is saved by now: read again,
+      // and in the end keep the higher count.
+      const changed = state() !== before || keys.some((key) => this._persistenceWrites.has(key));
+      if (changed && attempt < 5) continue;
+      const saved = new Map(rows.map((row) => [row.throttleKey, { count: Number(row.count), first: Number(row.firstAt) }]));
+      for (const key of keys) {
+        const entry = saved.get(key.slice(0, 160));
+        const own = this._failures.get(key);
+        if (this._unsaved.has(key) || (changed && own && own.count > (entry ? entry.count : 0))) continue;
+        if (entry) this._failures.set(key, entry);
+        else this._failures.delete(key);
+      }
+      return;
+    }
   }
 
   /** Restores non-expired failure counters from persistence after a restart. */
@@ -102,7 +123,7 @@ class LoginThrottle {
       const key = String(row.throttleKey || '');
       const count = Number(row.count);
       const first = Number(row.firstAt);
-      if (!key || !Number.isFinite(count) || count <= 0 || !Number.isFinite(first)) continue;
+      if (!key || key.startsWith('p:') || !Number.isFinite(count) || count <= 0 || !Number.isFinite(first)) continue;
       const existing = this._failures.get(key);
       if (!existing || existing.first < first) {
         this._failures.set(key, { count, first });
@@ -120,26 +141,29 @@ class LoginThrottle {
     }
   }
 
+  /**
+   * Runs the writes of a key one after the other. A write that failed is repeated before the next one of its key: each
+   * adds or clears something of its own, so a later one does not make up for it.
+   */
   _queuePersistence(key, write) {
-    return this._queuePersistenceForKeys([key], write);
-  }
-
-  _queuePersistenceForKeys(keys, write) {
-    if (!this._persistence || typeof write !== 'function') return Promise.resolve();
-    const uniqueKeys = Array.from(new Set(keys));
-    const previous = Promise.all(uniqueKeys.map((key) => this._persistenceWrites.get(key) || Promise.resolve()));
-    const next = previous.then(write).then(
-      () => { for (const key of uniqueKeys) this._unsaved.delete(key); },
-      (err) => {
-        for (const key of uniqueKeys) this._unsaved.add(key);
+    if (!this._persistence) return Promise.resolve();
+    const run = async () => {
+      const writes = [...(this._unsaved.get(key) || []), write];
+      try {
+        while (writes.length) {
+          await writes[0]();
+          writes.shift();
+        }
+        this._unsaved.delete(key);
+      } catch (err) {
+        this._unsaved.set(key, writes);
         _warn(`A failed sign-in counter could not be saved; sign-ins are refused until it is: ${err.message}`);
       }
-    );
-    for (const key of uniqueKeys) this._persistenceWrites.set(key, next);
+    };
+    const next = (this._persistenceWrites.get(key) || Promise.resolve()).then(run);
+    this._persistenceWrites.set(key, next);
     next.then(() => {
-      for (const key of uniqueKeys) {
-        if (this._persistenceWrites.get(key) === next) this._persistenceWrites.delete(key);
-      }
+      if (this._persistenceWrites.get(key) === next) this._persistenceWrites.delete(key);
     });
     return next;
   }
@@ -183,11 +207,10 @@ class LoginThrottle {
    * Whether a sign-in attempt may proceed. Call before any credential check.
    * @returns {{allowed: boolean, retryAfterSec: number, reason: ''|'user'|'ip'|'total'}} reason: the counter that blocks longest
    */
-  check(username, ip) {
+  check(username, ip, pending = this._pending.get(this._userKey(username)) || 0) {
     const limits = this._limits();
     let retryAfterMs = 0;
     let reason = '';
-    const pending = this._pending.get(this._userKey(username)) || 0;
     for (const [kind, key] of this._keys(username, ip, limits.total > 0)) {
       const windowMs = this._windowOf(kind, limits);
       const entry = this._entry(key, windowMs);
@@ -223,6 +246,44 @@ class LoginThrottle {
     };
   }
 
+  /**
+   * check() and begin() in one, also counting the attempts another backend has with SAP. Call it after ready(),
+   * right before the password check, and await release() when the attempt is over.
+   * The place is taken in the database before the failures are read, and given back after a failure is saved: an
+   * attempt of the other backend is seen as one or the other.
+   * @returns {Promise<{allowed: boolean, retryAfterSec: number, reason: string, unavailable?: boolean, release: () => Promise<void>}>}
+   */
+  async reserve(username, ip) {
+    const none = async () => {};
+    const local = this.check(username, ip);
+    if (!local.allowed) return { ...local, release: none };
+    const end = this.begin(username); // no await since check()
+    const user = this._userKey(username);
+    if (!this._persistence || !user) return { ...local, release: async () => end() };
+
+    const key = `p:${user}`;
+    let held = 0;
+    const release = async () => {
+      end();
+      if (!held) return;
+      held = 0;
+      await this._persistence?.release(key).catch((err) => _warn(`A sign-in attempt stays counted for some minutes: ${err.message}`));
+    };
+    try {
+      const limits = this._limits();
+      const now = this._now();
+      held = await this._persistence.hold(key, now, now + HOLD_MS, limits.user);
+      if (held) await this._takeOverSaved(this._keys(username, ip, limits.total > 0).map(([, k]) => k));
+    } catch (err) {
+      _warn(`A sign-in attempt could not be counted: ${err.message}`);
+      await release();
+      return { allowed: false, retryAfterSec: 0, reason: '', unavailable: true, release: none };
+    }
+    const state = held ? this.check(username, ip, held - 1) : { allowed: false, retryAfterSec: 1, reason: 'user' };
+    if (!state.allowed) await release();
+    return { ...state, release };
+  }
+
   /** Counts one failed attempt against the user name and the client address. */
   recordFailure(username, ip) {
     const limits = this._limits();
@@ -237,10 +298,9 @@ class LoginThrottle {
         entry = { count: 1, first: this._now() };
         this._failures.set(key, entry);
       }
-      if (this._persistence && typeof this._persistence.upsert === 'function') {
-        const { count, first } = entry;
-        const expiresAt = first + windowMs;
-        writes.push(this._queuePersistence(key, () => this._persistence.upsert(key, count, first, expiresAt)));
+      if (this._persistence) {
+        const at = this._now();
+        writes.push(this._queuePersistence(key, () => this._persistence.increment(key, at, at + windowMs)));
       }
     }
     return Promise.all(writes);
@@ -255,9 +315,7 @@ class LoginThrottle {
     if (user) {
       this._failures.delete(keys[0]);
       this._failures.delete(keys[1]);
-      if (this._persistence && typeof this._persistence.remove === 'function') {
-        writes.push(this._queuePersistenceForKeys(keys, () => this._persistence.remove(keys)));
-      }
+      for (const key of keys) writes.push(this._queuePersistence(key, () => this._persistence.remove([key])));
     }
     return Promise.all(writes);
   }

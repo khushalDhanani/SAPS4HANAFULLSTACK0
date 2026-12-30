@@ -1,6 +1,7 @@
 'use strict';
 
 jest.mock('../../../srv/admin/lockEventStore', () => ({
+  withCycleLock: jest.fn((cycle) => cycle()),
   readSnapshots: jest.fn(),
   readMonitor: jest.fn(),
   readHistoryCursor: jest.fn(),

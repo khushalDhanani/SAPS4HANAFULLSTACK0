@@ -5,12 +5,16 @@
  * CAP compares the model with the one it deployed last and applies only the difference; it stops with an error on a
  * change that would lose data, except that an older version may start on the schema of a newer one (going back).
  * db/postgres/indexes.sql adds what CDS cannot express.
+ * During a deployment the version before works on the same tables. A statement that waits for a table lock makes every
+ * later query of users on that table wait behind it: so nothing is locked without need, and a wait is short and repeated.
  */
 
 const fs = require('node:fs');
 const path = require('node:path');
 
 const INDEXES = path.resolve(__dirname, '../../db/postgres/indexes.sql');
+const LOCK_TIMEOUT_MS = 2000;
+const ATTEMPTS = 12; // with the pauses about 45 s, less than a deployment waits for the new version
 
 /**
  * CAP refused only because the database has more than this version needs: every table and column it uses is there, and
@@ -28,20 +32,37 @@ async function newerSchema(err, db, cds) {
 }
 
 async function deploySchema(db, cds = require('@sap/cds')) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await deployOnce(db, cds);
+    } catch (err) {
+      if (err.code !== '55P03' || attempt === ATTEMPTS) throw err; // lock_not_available; all of it was rolled back
+      cds.log('db').warn('A table to be changed is in use; the schema upgrade is tried again.');
+      await new Promise((resolve) => setTimeout(resolve, LOCK_TIMEOUT_MS));
+    }
+  }
+}
+
+async function deployOnce(db, cds) {
   const statements = fs.readFileSync(INDEXES, 'utf8').replace(/^\s*--.*$/gm, '').split(';').map((s) => s.trim()).filter(Boolean);
-  // The lock makes instances that start together deploy one after the other. cds.deploy uses a connection of its own.
+  // One transaction for everything. The lock makes instances that start together deploy one after the other.
   await db.tx({ user: cds.User.privileged }, async (tx) => {
     await tx.run("SELECT pg_advisory_xact_lock(hashtext('saps4hana.deploy'))");
+    await tx.run(`SET LOCAL lock_timeout = ${LOCK_TIMEOUT_MS}`);
     try {
-      await cds.deploy('*', { silent: true }).to(db);
+      await cds.deploy('*', { silent: true }).to(tx);
     } catch (err) {
-      const unfilled = await newerSchema(err, db, cds);
+      const unfilled = await newerSchema(err, tx, cds);
       if (!unfilled) throw err;
       // shortcut: views keep the newer version's definition, redeploy them once a release changes a view's filter.
       cds.log('db').warn('The database schema is newer than this version; started without changing it.');
       if (unfilled.length) cds.log('db').error(`This version cannot save to tables with these newer required columns: ${unfilled.join(', ')}`);
     }
-    for (const statement of statements) await tx.run(statement);
+    // IF NOT EXISTS locks the table also when the index is there.
+    const present = new Set((await tx.run('SELECT indexname FROM pg_indexes WHERE schemaname = current_schema()')).map((row) => row.indexname));
+    for (const statement of statements) {
+      if (!present.has(/IF NOT EXISTS (\w+)/i.exec(statement)?.[1].toLowerCase())) await tx.run(statement);
+    }
   });
 }
 

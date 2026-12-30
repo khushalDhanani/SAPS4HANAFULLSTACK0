@@ -3,10 +3,11 @@ namespace saps4hana.auth;
 /**
  * A signed-in SAP session, so that a backend restart (every deployment) does not sign users out
  * (docs/deployment/saps4hana-session-loss-on-deploy-2026-12-19.md, Phase 1). Written by srv/auth/sessionPersistence.js
- * on the self-hosted stack only.
+ * in production and development, never in the test profile.
  *
  * Holds no SAP password (decision 2026-12-11: no SAP password on disk or in a backup): the password stays in the
- * server's memory (srv/auth/sapSessionStore.js). After a restart the user enters it again once (reauthenticate).
+ * server's memory (srv/auth/sapSessionStore.js). After a restart the user enters it again once (reauthenticate), unless
+ * the memory-only session store is set up and has it (srv/auth/sessionPasswordStore.js).
  * Holds no session id either: only its SHA-256, so a database dump or backup gives no usable session cookie.
  */
 entity AppSession {
