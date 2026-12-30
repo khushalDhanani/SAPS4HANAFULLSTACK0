@@ -227,12 +227,12 @@ async function pollOnce(adapter, { now = new Date(), retryDelays } = {}) {
 
 let running = false;
 
-/** Non-overlapping: a tick that finds the last cycle still running is skipped. */
+/** Non-overlapping: a tick that finds the last cycle still running, here or on another backend, is skipped. */
 async function runCycle(adapter, options) {
   if (running) return { skipped: true };
   running = true;
   try {
-    return await pollOnce(adapter, options);
+    return await store.withCycleLock(() => pollOnce(adapter, options));
   } catch (e) {
     LOG.error('Lock monitor cycle failed:', describeError(e));
     return { failed: true };

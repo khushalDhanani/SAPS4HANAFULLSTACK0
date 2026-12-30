@@ -74,6 +74,21 @@ describe('Docker Configuration Integrity', () => {
     }
   });
 
+  test('the session store keeps nothing on a disk, is reachable only for the backend, and is optional', () => {
+    const { services, networks } = require('yaml').parse(fs.readFileSync(path.join(rootDir, 'docker-compose.yml'), 'utf8'));
+    const { 'session-store': store, ...others } = services;
+    expect(store).toMatchObject({ read_only: true, cap_drop: ['ALL'], profiles: ['session-store'], networks: ['session-store'], ulimits: { core: { soft: 0, hard: 0 } } });
+    expect(store.image).toMatch(/^valkey\/valkey:\d+\.\d+\.\d+-alpine$/);
+    expect(store.memswap_limit).toBe(store.mem_limit); // no swap
+    for (const key of ['ports', 'volumes', 'env_file']) expect(store).not.toHaveProperty(key);
+    expect(store.command.join(' ')).toMatch(/--save "" --appendonly no .*--maxmemory-policy noeviction/);
+    expect(networks['session-store']).toEqual({ internal: true });
+    expect(Object.keys(others).filter((name) => (others[name].networks || []).includes('session-store'))).toEqual(['backend']);
+    expect(Object.keys(services.backend.depends_on)).toEqual(['postgres']);
+    // both reach the backend from .env; the examples hold no value
+    expect(fs.readFileSync(path.join(rootDir, '.env.docker.example'), 'utf8')).toMatch(/^SESSION_PASSWORD_KEY=\nSESSION_STORE_PASSWORD=$/m);
+  });
+
   test('docker stop lets running requests finish: cds serve handles SIGTERM, compose waits longer than CAP', () => {
     const dockerfile = fs.readFileSync(path.join(rootDir, 'Dockerfile'), 'utf8');
     // node server.js has no SIGTERM handler: docker stop cut running SAP calls (exit 143)
@@ -85,8 +100,14 @@ describe('Docker Configuration Integrity', () => {
     const run = spawnSync(process.execPath, ['-e', probe], { cwd: rootDir, encoding: 'utf8', env: childEnv });
     expect(run.status).toBe(0);
     const forceExitMs = Number(run.stdout.trim().split('\n').pop());
-    expect(forceExitMs).toBeGreaterThanOrEqual(30000); // the SAP HTTP and RFC timeouts
-    expect(grace * 1000).toBeGreaterThan(forceExitMs);
+    const server = fs.readFileSync(path.join(rootDir, 'server.js'), 'utf8');
+    const limitMs = (name) => Number((server.match(new RegExp(`^const ${name} = (\\d+);`, 'm')) || [])[1]);
+    expect(limitMs('REQUEST_SHUTDOWN_MS')).toBeGreaterThanOrEqual(30000); // the SAP HTTP and RFC timeouts
+    expect(limitMs('CRASH_SHUTDOWN_MS')).toBeGreaterThanOrEqual(30000);
+    expect(grace * 1000).toBeGreaterThan(limitMs('REQUEST_SHUTDOWN_MS') + limitMs('SESSION_SHUTDOWN_MS') + limitMs('OTHERS_SHUTDOWN_MS') + forceExitMs);
+    // healthcheck.sh must not report the app as down while a restart waits: that time plus 20 s for the start
+    const [, tries, delay] = fs.readFileSync(path.join(rootDir, 'healthcheck.sh'), 'utf8').match(/seq 1 (\d+)\)[\s\S]*sleep (\d+)/);
+    expect((tries - 1) * delay).toBeGreaterThanOrEqual(grace + 20);
   });
 
   test('CI builds the production image and runs the self-hosted smoke test on it (PR gate)', () => {
@@ -96,7 +117,7 @@ describe('Docker Configuration Integrity', () => {
     expect(job.needs).toBe('tested');
     expect(job.if).toBe("needs.tested.outputs.skip != 'true'"); // skipped only when a run with the same files already passed
     const runs = job.steps.map((s) => s.run || '').join('\n');
-    expect(runs).toMatch(/docker build -t saps4hana-fullstack:ci \./);
+    expect(runs).toMatch(/docker build --build-arg "APP_COMMIT=\$GITHUB_SHA" -t saps4hana-fullstack:ci \./);
     expect(runs).toMatch(/tools\/docker\/smoke-selfhosted\.sh saps4hana-fullstack:ci/);
     expect(JSON.stringify(job)).not.toMatch(/secrets\./); // no SAP or other secrets in this job
     const script = path.join(rootDir, 'tools/docker/smoke-selfhosted.sh');
@@ -145,12 +166,13 @@ describe('Docker Configuration Integrity', () => {
     const published = compose.split('\n').filter((line) => /^\s*- "[^"]*:\d+"\s*$/.test(line)).map((line) => line.trim());
     expect(published).toEqual([
       '- "127.0.0.1:${PORT:-4004}:4004"',
+      '- "127.0.0.1:${PORT_2:-4005}:4004"',
       '- "127.0.0.1:${POSTGRES_HOST_PORT:-5434}:5432"',
       '- "${HTTPS_PORT:-443}:443"'
     ]);
     expect(compose).toMatch(/proxy:[\s\S]*profiles:\s*\n\s*- tls/);
     const caddyfile = fs.readFileSync(path.join(rootDir, 'docker/proxy/Caddyfile'), 'utf8');
-    expect(caddyfile).toContain('reverse_proxy backend:4004');
+    expect(caddyfile).not.toMatch(/^\s*reverse_proxy/m); // stack.sh writes it, for the active backend
     expect(caddyfile).toContain('tls /run/certs/server.crt /run/certs/server.key');
   });
   test.each(['.env.example', '.env.docker.example', 'docs/DOCKER.md'])('%s does not say that the login screen takes S4_PASSWORD', (file) => {
@@ -185,11 +207,25 @@ describe('Docker Configuration Integrity', () => {
     expect(backend).toMatch(/ulimits:\s*\n\s*core:\s*\n\s*soft: 0\s*\n\s*hard: 0/);
   });
 
+  test('two backend places with the same settings; a plain "up" starts neither, the development override starts one', () => {
+    const load = (file) => require('yaml').parse(fs.readFileSync(path.join(rootDir, file), 'utf8').replace('!reset []', 'reset'), { merge: true });
+    const { services } = load('docker-compose.yml');
+    const { container_name: name1, profiles: profile1, ports: ports1, ...first } = services.backend;
+    const { container_name: name2, profiles: profile2, ports: ports2, ...second } = services['backend-2'];
+    expect(second).toEqual(first);
+    expect(first.environment).toContain('APP_RELEASE=${BACKEND_TAG:-latest}');
+    expect([profile1, profile2]).toEqual([['backend'], ['backend-2']]);
+    expect(new Set([name1, name2, ...ports1, ...ports2]).size).toBe(4);
+    expect(services.proxy.depends_on).toBeUndefined(); // it runs on while the backends change
+    expect(services.proxy.image).toMatch(/^caddy:\d+\.\d+\.\d+-alpine$/);
+    expect(load('docker-compose.dev.yml').services.backend.profiles).toBe('reset');
+  });
+
   test('the TLS proxy answers 404 for the health endpoints and proxies everything else (audit S-6)', () => {
     const caddyfile = fs.readFileSync(path.join(rootDir, 'docker/proxy/Caddyfile'), 'utf8');
     expect(caddyfile).toMatch(/@health path \/health \/health\/\*/);
     expect(caddyfile).toMatch(/handle @health \{\s*respond 404\s*\}/);
-    expect(caddyfile).toMatch(/handle \{\s*reverse_proxy backend:4004\s*\}/);
+    expect(caddyfile).toMatch(/handle \{\s*import \/etc\/caddy-state\/upstream\.caddy\s*\}/);
   });
 
   test('docker-compose.yml lets the app trust one proxy by default, so the sign-in limit sees the client address behind the tls proxy', () => {

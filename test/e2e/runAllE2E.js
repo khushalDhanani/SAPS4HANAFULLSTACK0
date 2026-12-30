@@ -17,6 +17,7 @@ const { verifyNegativeUi, SHARDS: NEGATIVE_UI_SHARDS } = require('./negative/ver
 const { verifyAdministrationMenu } = require('./negative/verifyAdministrationMenu.e2e');
 const { verifyRoleRightsScreens } = require('./admin/verifyRoleRightsScreens.e2e');
 const { verifySapPasswordPrompt } = require('./shell/verifySapPasswordPrompt.e2e');
+const { verifyVersionNotice } = require('./shell/verifyVersionNotice.e2e');
 const { verifyPlantIsolation } = require('./negative/verifyPlantIsolation.e2e');
 const { verifyWriteAuthorization } = require('./negative/verifyWriteAuthorization.e2e');
 const { verifyRoleMatrix, SHARDS: ROLE_MATRIX_SHARDS } = require('./negative/verifyRoleMatrix.e2e');
@@ -142,6 +143,7 @@ async function runSuitesAndSummarize(options) {
     { name: 'Administration menu (isolated server)', file: 'negative/verifyAdministrationMenu.e2e.js', fn: verifyAdministrationMenu, sapFree: true },
     { name: 'Roles & Rights admin UI (isolated server)', file: 'admin/verifyRoleRightsScreens.e2e.js', fn: verifyRoleRightsScreens, sapFree: true },
     { name: 'SAP password prompt after a restart (mocked)', file: 'shell/verifySapPasswordPrompt.e2e.js', fn: verifySapPasswordPrompt, sapFree: true },
+    { name: 'New version notice in an open tab (mocked)', file: 'shell/verifyVersionNotice.e2e.js', fn: verifyVersionNotice, sapFree: true },
     // Authorization: plant isolation as a plant-scoped Viewer (READ-ONLY) and write denial on an isolated server without SAP
     { name: 'Plant isolation', file: 'negative/verifyPlantIsolation.e2e.js', fn: verifyPlantIsolation },
     { name: 'Write authorization (isolated server)', file: 'negative/verifyWriteAuthorization.e2e.js', fn: verifyWriteAuthorization, sapFree: true },

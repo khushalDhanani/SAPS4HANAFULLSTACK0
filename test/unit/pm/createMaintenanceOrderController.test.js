@@ -19,7 +19,7 @@ describe('CreateMaintenanceOrder', () => {
         const c = new Controller();
         Object.assign(c, {
             getView: () => ({ getModel: () => model }), getOwnerComponent: () => null, getText: (_k, args, f) => f.replace(/\{(\d)\}/g, (_m, i) => args[i]),
-            blockSubmitIfNotConfirmed: realBlockSubmit(), _canCreateOrder: () => true, _loadValueHelps: jest.fn()
+            blockSubmitIfNotConfirmed: realBlockSubmit(), _canCreateOrder: () => true, trackInput: jest.fn(), _loadValueHelps: jest.fn()
         });
         return { c, data, toast, box };
     }

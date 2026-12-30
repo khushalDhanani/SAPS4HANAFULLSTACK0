@@ -168,7 +168,7 @@ module.exports = class AuthServiceHandler extends cds.ApplicationService {
   }
 
   /**
-   * After a server restart a saved session has no SAP password (srv/auth/sapSessionStore.js restore). SAP checks the
+   * After a server restart a saved session may have no SAP password (srv/auth/sapSessionStore.js restore). SAP checks the
    * password of the session's own user, under the same failed sign-in limits as login; no role lookup is repeated.
    */
   async _handleReauthenticate(req) {
@@ -182,14 +182,14 @@ module.exports = class AuthServiceHandler extends cds.ApplicationService {
 
     const oHttpReq = req.http?.req || req._?.req;
     const sClientIp = oHttpReq?.ip || "";
-    if (!(await loginThrottle.ready())) return { authenticated: false, message: SIGN_IN_UNAVAILABLE };
-    const throttle = loginThrottle.check(sUser, sClientIp);
+    if (!(await loginThrottle.ready(sUser, sClientIp))) return { authenticated: false, message: SIGN_IN_UNAVAILABLE };
+    const throttle = await loginThrottle.reserve(sUser, sClientIp);
+    if (throttle.unavailable) return { authenticated: false, message: SIGN_IN_UNAVAILABLE };
     if (!throttle.allowed) {
       LOG.warn(`reauthenticate refused for ${sUser.toLowerCase()}: too many failed attempts`);
       const minutes = Math.max(1, Math.ceil(throttle.retryAfterSec / 60));
       return { authenticated: false, message: `Too many failed sign-in attempts. Try again in ${minutes} minute(s).` };
     }
-    const release = loginThrottle.begin(sUser);
     try {
       // As in login: the password of the SAP connection user is never a user's password, and is not sent to SAP.
       const sConnPass = (process.env.S4_PASSWORD || "").trim();
@@ -205,9 +205,10 @@ module.exports = class AuthServiceHandler extends cds.ApplicationService {
       }
       await loginThrottle.recordSuccess(sUser);
       if (!sapSessionStore.setPassword(sid, sPass)) return req.error(401, "Your session has ended. Please sign in again.");
+      await sapSessionStore.savePassword(sid);
       return { authenticated: true, message: "SAP password accepted." };
     } finally {
-      release();
+      await throttle.release();
     }
   }
 
@@ -239,7 +240,7 @@ module.exports = class AuthServiceHandler extends cds.ApplicationService {
     try {
       return await this._signIn(req, attempt);
     } finally {
-      attempt.release();
+      await attempt.release();
     }
   }
 
@@ -302,10 +303,11 @@ module.exports = class AuthServiceHandler extends cds.ApplicationService {
     };
 
     // A failed attempt that cannot be counted durably could lock the user in SAP: SAP is not asked then.
-    if (!(await loginThrottle.ready())) return { authenticated: false, message: SIGN_IN_UNAVAILABLE };
+    if (!(await loginThrottle.ready(sUser, sClientIp))) return { authenticated: false, message: SIGN_IN_UNAVAILABLE };
 
     // Before any credential check: a locked-out caller learns nothing and SAP sees no further logon attempt.
-    const throttle = loginThrottle.check(sUser, sClientIp);
+    const throttle = await loginThrottle.reserve(sUser, sClientIp);
+    if (throttle.unavailable) return { authenticated: false, message: SIGN_IN_UNAVAILABLE };
     if (!throttle.allowed) {
       LOG.warn(`login refused for ${sUserLower}: too many failed attempts${throttle.reason === 'total' ? ' (long-window limit, LOGIN_MAX_FAILURES_PER_USER_TOTAL)' : ''}`);
       const minutes = Math.max(1, Math.ceil(throttle.retryAfterSec / 60));
@@ -315,8 +317,7 @@ module.exports = class AuthServiceHandler extends cds.ApplicationService {
         message: `Too many failed sign-in attempts. Try again in ${wait}.`
       };
     }
-    // No await since check(): parallel attempts for one user cannot all pass it before SAP answers the first.
-    attempt.release = loginThrottle.begin(sUser);
+    attempt.release = throttle.release;
 
     // The SAP connection user (S4_USERNAME / S4_PASSWORD) is the technical logon the app itself uses. It is never an
     // application user: its name and its password are refused here, ahead of every branch and before SAP is asked.

@@ -25,10 +25,13 @@ function fakes({ deployError, deployed }) {
     log: jest.fn(() => log)
   };
   const statements = [];
-  const tx = { run: jest.fn(async (s) => { statements.push(s); }) };
+  const tx = { run: jest.fn(async (s) => {
+    statements.push(s);
+    if (s.includes('cds_model')) return [{ csn: JSON.stringify({ definitions: deployed }) }];
+    return s.includes('pg_indexes') ? [{ indexname: 'ux_userrole_active' }] : undefined;
+  }) };
   const db = {
-    tx: jest.fn(async (_opts, fn) => fn(tx)),
-    run: jest.fn(async () => [{ csn: JSON.stringify({ definitions: deployed }) }])
+    tx: jest.fn(async (_opts, fn) => fn(tx))
   };
   return { cds, db, log, statements };
 }
@@ -39,7 +42,9 @@ describe('deploySchema', () => {
     const f = fakes({});
     await deploySchema(f.db, f.cds);
     expect(f.statements[0]).toBe("SELECT pg_advisory_xact_lock(hashtext('saps4hana.deploy'))");
-    expect(f.statements.length).toBeGreaterThan(1);
+    const indexes = f.statements.filter((s) => /^CREATE/.test(s)).join('\n');
+    expect(indexes).toContain('ux_userscope_active');
+    expect(indexes).not.toContain('ux_userrole_active'); // it is there: creating it again would lock the table
     expect(f.log.warn).not.toHaveBeenCalled();
   });
 
@@ -71,7 +76,19 @@ describe('deploySchema', () => {
   ])('%s stops the start without reading the deployed model', async (_case, err) => {
     const f = fakes({ deployError: err });
     await expect(deploySchema(f.db, f.cds)).rejects.toBe(err);
-    expect(f.db.run).not.toHaveBeenCalled();
+    expect(f.statements.join()).not.toContain('cds_model');
+  });
+
+  test('a table in use is tried again, but not for ever', async () => {
+    jest.spyOn(global, 'setTimeout').mockImplementation((fn) => { setImmediate(fn); });
+    const locked = Object.assign(new Error('canceling statement due to lock timeout'), { code: '55P03' });
+    const f = fakes({});
+    f.db.tx.mockRejectedValueOnce(locked);
+    await deploySchema(f.db, f.cds);
+    expect(f.db.tx).toHaveBeenCalledTimes(2);
+    f.db.tx.mockRejectedValue(locked);
+    await expect(deploySchema(f.db, f.cds)).rejects.toBe(locked);
+    jest.restoreAllMocks();
   });
 });
 

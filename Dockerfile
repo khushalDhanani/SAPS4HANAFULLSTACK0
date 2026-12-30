@@ -74,6 +74,12 @@ COPY --chown=node:node app/fiori-app/ui5.yaml ./app/fiori-app/
 COPY --chown=node:node app/fiori-app/webapp ./app/fiori-app/webapp
 COPY --chown=node:node --from=ui5-builder /build/app/fiori-app/dist ./app/fiori-app/dist
 
+# Which commit this image was built from, answered at /version. After the npm ci steps, so they stay in the build cache.
+ARG APP_COMMIT=""
+ENV APP_COMMIT=$APP_COMMIT
+# Also into the UI files: an open tab compares its own version with /version (service/VersionService.js).
+RUN sed -i "s/@@APP_COMMIT@@/$APP_COMMIT/" app/fiori-app/webapp/service/VersionService.js app/fiori-app/dist/Component-preload.js
+
 # Expose standard CAP application port
 EXPOSE 4004
 
@@ -85,5 +91,5 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
 ENTRYPOINT ["/usr/bin/dumb-init", "--"]
 
 # Launch through cds serve (as npm start does), which loads server.js and installs CAP's SIGTERM handler: docker stop
-# then stops new requests and lets running ones (SAP calls up to 30 s) finish; see force_exit_timeout in package.json.
+# then stops new requests and lets running ones (up to 60 s) finish; see the shutdown listener in server.js.
 CMD ["node", "node_modules/@sap/cds/bin/serve.js"]

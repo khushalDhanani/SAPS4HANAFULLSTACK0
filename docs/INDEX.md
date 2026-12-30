@@ -31,6 +31,7 @@ Superseded documents are deleted, not archived: Git history keeps them.
 | [ADR-0002](decisions/ADR-0002-application-data-classes.md) | Accepted | Before storing, copying or purging any data |
 | [ADR-0005](decisions/ADR-0005-self-hosted-production.md) | Accepted | Before deployment or runtime mode changes |
 | [ADR-0008](decisions/ADR-0008-sap-write-attempts.md) | Accepted | Before you change how an SAP write is recorded or repeated |
+| [ADR-0009](decisions/ADR-0009-deployment-without-interruption.md) | Accepted | Before you change the deployment, the two backend places or the session store |
 
 ## Deployment and operations
 

@@ -25,6 +25,8 @@ for _ in $(seq 1 60); do curl -fs -o /dev/null "$base/health" && break; sleep 1;
 check "health" "$(curl -s -o /dev/null -w '%{http_code}' "$base/health")" 200
 check "database ready, schema created" "$(curl -s -o /dev/null -w '%{http_code}' "$base/health/ready")" 200
 check "app page" "$(curl -s -o /dev/null -w '%{http_code}' "$base/fiori-app/webapp/index.html")" 200
+commit=$(curl -s "$base/version" | sed -n 's/.*"version":"\([^"]*\)".*/\1/p')
+check "UI bundle knows the commit it was built from" "$(curl -s "$base/fiori-app/webapp/Component-preload.js" | grep -c "[\"']${commit:-no commit}[\"']")" 1
 check "CSP header (report-only)" "$(curl -s -D - -o /dev/null "$base/fiori-app/webapp/index.html" | grep -ci '^content-security-policy-report-only:')" 1
 check "API refuses anonymous" "$(curl -s -o /dev/null -w '%{http_code}' "$base/odata/v4/purchase-order/")" 401
 check "API refuses forged Basic" "$(curl -s -o /dev/null -w '%{http_code}' -u admin:admin "$base/odata/v4/purchase-order/")" 401

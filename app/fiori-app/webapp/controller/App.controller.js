@@ -7,7 +7,10 @@ sap.ui.define([
     "saps4hana/fiori/service/AuthService",
     "saps4hana/fiori/controller/AppShellRouteTitleManager",
     "saps4hana/fiori/controller/AppShellNavigationManager",
-    "saps4hana/fiori/service/ODataClient"
+    "saps4hana/fiori/service/ODataClient",
+    "saps4hana/fiori/service/VersionService",
+    "sap/ui/core/InvisibleMessage",
+    "sap/ui/core/library"
 ], function (
     BaseController,
     JSONModel,
@@ -17,7 +20,10 @@ sap.ui.define([
     AuthService,
     AppShellRouteTitleManager,
     AppShellNavigationManager,
-    ODataClient
+    ODataClient,
+    VersionService,
+    InvisibleMessage,
+    coreLibrary
 ) {
     "use strict";
 
@@ -54,6 +60,7 @@ sap.ui.define([
                 showNavButton: false,
                 sideNavKey: "overview",
                 theme: ThemeService.getSavedTheme(),
+                newVersion: false,
                 logoUrl: sLogoPath || "assets/AeElementally.png"
             });
 
@@ -69,8 +76,21 @@ sap.ui.define([
             // Immediately synchronize shell for direct load / browser refresh
             this._syncInitialShellState();
 
+            var oAnnouncer = InvisibleMessage.getInstance();
+            VersionService.watch(function (bNew) {
+                if (bNew && !this._oShellModel.getProperty("/newVersion")) {
+                    oAnnouncer.announce(this.getText("newVersionText"), coreLibrary.InvisibleMessageMode.Polite);
+                }
+                this._oShellModel.setProperty("/newVersion", bNew);
+            }.bind(this));
+
             // Apply official SAPUI5 compact density class to the root view
             this.getView().addStyleClass(this.getOwnerComponent().getContentDensityClass());
+        },
+
+        /** Create screens with unsaved input: the browser asks first (BaseController.trackInput). */
+        onReloadNewVersion: function () {
+            window.location.reload();
         },
 
         /** The menu marks the pressed entry itself; when the user stays on the page, the page's own entry is marked again. */
