@@ -8,7 +8,7 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Current Status
 
-- **Deployments run beside the running version, users keep their sign-in and their postings (`2026-12-30 12:49 IST`) — PARTIAL (release `746969fe` runs on the server with the session store; not checked in a browser; S, A and B reviewed twice, C, D and E once; one finding of E accepted, all others fixed):** changes S, A, B, C, D and E of `egm-reviews/egm_lite_checklist.md`. Change E (notice in open tabs, `2026-12-30 12:38 IST`) is built and reviewed; three findings are fixed, one is accepted. Details in the Changes Log.
+- **Deployments run beside the running version, users keep their sign-in and their postings (`2026-12-30 12:49 IST`) — PARTIAL (release `0e0f7cdd` runs on the server with the session store; not checked in a browser; S, A and B reviewed twice, C, D and E once; one finding of E accepted, all others fixed):** changes S, A, B, C, D and E of `egm-reviews/egm_lite_checklist.md`. Change E (notice in open tabs, `2026-12-30 12:38 IST`) is built and reviewed; three findings are fixed, one is accepted. Details in the Changes Log.
 
 - **CI skips duplicate runs for an unchanged file tree (`2026-12-29 18:00 IST`) — PARTIAL (local, not committed, not tried on GitHub):** `tested` / `mark-tested` reuse a passing `ci-passed-<tree>` marker (1-day retention, same repository only, skipped on `workflow_dispatch`). Details in the Changes Log.
 
@@ -169,8 +169,8 @@ Checked and shortened on 2026-12-29 11:53 IST. A closed point and its proof are 
 
 **1. Ready, needs only the owner's approval**
 
-- Deployments without interruption (release `746969fe`): sign in and open a list in a browser. At the next deployment confirm that users stay signed in without a password question and that open tabs show the notice.
-- Release the corrected `stack.sh`: until then a reboot after a deployment leaves the HTTPS proxy down (`docker start saps4hana-proxy` repairs it). Let `healthcheck.sh` also check HTTPS.
+- Deployments without interruption (release `0e0f7cdd`): confirm in a browser that users were not asked for the password after the deployment and that open tabs showed the notice.
+- Release the `healthcheck.sh` that also checks HTTPS (needs the next deployment or a manual start).
 - GitHub: require approval for all external contributors, because the runner on the production server belongs to a public repository.
 - Live test of the release lock and the material search on one released order: needs the owner's written "go" that names the environment and the order.
 
@@ -221,6 +221,24 @@ Checked and shortened on 2026-12-29 11:53 IST. A closed point and its proof are 
 - Mac only: the local `backend` container still runs code from before the AI removal (rebuild it); the image `saps4hana-mm-agent` is unused; the owner removes the AI keys from the local settings files and revokes them at the providers.
 
 ## Changes Log
+
+### 2026-12-30 15:04 IST — Health check also asks HTTPS (PARTIAL, not on the server)
+
+- **REASON:** `healthcheck.sh` asked the backend directly, so the proxy outage after the reboot of today would have sent no email.
+- **CHANGE:** `healthcheck.sh` also opens the app page through the proxy (port from `HTTPS_PORT` in `.env`, only when `SERVER_NAME` is set) and prints `HTTPS DOWN` when only that fails for about 2 minutes. `docs/deployment/docker.md` names the new alert.
+- **TEST DECISION:** TEST UPDATED — `healthcheck.test.js` (2 new tests; the outage test fails with the old script). With `dockerConfig`, `runWithAlert`, `docsIndex` and `repoHygiene`: 49 of 49. ESLint clean.
+- **VERIFIED ON THE SERVER (READ-ONLY, script sent over SSH, not installed):** silent in the real state; `HTTPS DOWN` with a closed port in place of 443.
+- **NOT VERIFIED:** the alert email itself for this line (same way as the other alerts, `run-with-alert.sh` unchanged).
+- **NEXT:** the owner approves commit, push and release. `healthcheck.sh` is not a runtime file, so a merge into `main` alone does not deploy it: it reaches the server with the next deployment or a manual start.
+
+### 2026-12-30 15:03 IST — Release `0e0f7cdd` with the proxy correction is live; `main` merged back into `stable` (PARTIAL)
+
+- **RESULT:** the owner merged #166, #167 and #163 (`minimatch` 11.0.31, development package) and approved the deployment. Release `0e0f7cddad59-20261230145738` runs in `backend`. `main` was merged into `stable` (`a6610eab`, same files as `main`) and pushed; `development` gets it with the next pull request.
+- **VERIFIED ON THE SERVER (READ-ONLY):** HTTPS `/version` answers with `0e0f7cdd`, containers healthy, no errors in the log, the proxy was not restarted by the deployment and does not have Docker's mark "stopped by hand".
+- **DEPENDABOT:** its run for `tar` failed (`security_update_not_possible`): `@ui5/cli` and other development tools need version 7. `npm audit --omit=dev` reports 0. No action until these tools are updated.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — CI and CodeQL passed on `main` with the same files; for this entry `docsIndex` and `repoHygiene`.
+- **NOT VERIFIED:** a real reboot; in a browser: no password question after this deployment, notice in open tabs.
+- **NEXT:** the owner confirms the two browser points; let `healthcheck.sh` also check HTTPS.
 
 ### 2026-12-30 14:39 IST — After a server reboot the HTTPS proxy stayed down; script corrected (PARTIAL, not deployed)
 
