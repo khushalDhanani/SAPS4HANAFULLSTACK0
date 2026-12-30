@@ -57,7 +57,7 @@ case "$*" in
   'compose up -d session-store') [ -z "$STORE_FAILS" ];;
   'compose up -d --no-deps --no-build '*) [ -z "$START_FAILS" ] || exit 1; echo "$BACKEND_TAG" > "$STATE/c/$last";;
   'compose up -d --no-deps proxy') now="$(two && echo two || echo one)"; [ "$(cat "$STATE/proxy")" = "$now" ] || { echo "$now" > "$STATE/proxy"; load; };;
-  'compose kill -s USR1 proxy') [ -n "$IGNORES_SIGNAL" ] || load;;
+  'compose exec -T proxy kill -USR1 1') [ -n "$IGNORES_SIGNAL" ] || load;;
   'compose rm -f '*) [ -z "$REMOVE_FAILS" ] && rm -f "$STATE/c/$last";;
   'rm -f id-'*) rm -f "$STATE/c/\${last#id-}";;
   'inspect '*) [ -f "$STATE/c/\${last#id-}" ] && echo sha256:abc;;
@@ -106,7 +106,7 @@ esac`);
     expect(read('loaded')).toBe('backend-2');
     expect(read('server/docker/state/stack.env')).toBe(`ACTIVE=backend-2\nACTIVE_TAG=${release}\nPREVIOUS_TAG=old`);
     expect(git(server, 'rev-parse', 'HEAD')).toBe(target);
-    const order = [`backup of ${server} at ${before}`, 'docker compose build', 'docker compose up -d --no-deps --no-build backend-2', 'docker compose kill -s USR1 proxy', 'docker compose stop backend'];
+    const order = [`backup of ${server} at ${before}`, 'docker compose build', 'docker compose up -d --no-deps --no-build backend-2', 'docker compose exec -T proxy kill -USR1 1', 'docker compose stop backend'];
     const found = order.map((start) => calls().findIndex((call) => call.startsWith(start)));
     expect(found).toEqual([...found].sort((a, b) => a - b));
     expect(found[0]).toBeGreaterThan(-1);
@@ -365,7 +365,7 @@ esac`);
 
     test('a state file that cannot be written completely never replaces the one in place', () => {
       executable(path.join(root, 'bin/cat'), 'exit 1'); // a full disk
-      const run = spawnSync('bash', ['-c', '. "$1/stack.sh"; cd "$2"; if switch_to backend-2; then echo switched; fi', 'bash', TOOLS, server], { env: env(), encoding: 'utf8' });
+      const run = spawnSync('bash', ['-s', TOOLS, server], { env: env(), encoding: 'utf8', input: '. "$1/stack.sh"; cd "$2"; if switch_to backend-2; then echo switched; fi' });
       fs.rmSync(path.join(root, 'bin/cat'));
       expect(run.stdout).toBe('');
       expect(read('server/docker/state/upstream.caddy')).toBe('reverse_proxy backend:4004');

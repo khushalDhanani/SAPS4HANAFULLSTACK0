@@ -8,7 +8,7 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Current Status
 
-- **Deployments run beside the running version, users keep their sign-in and their postings (`2026-12-30 12:49 IST`) — PARTIAL (committed on `stable`, not deployed; S, A and B reviewed twice, C, D and E once; one finding of E accepted, all others fixed):** changes S, A, B, C, D and E of `egm-reviews/egm_lite_checklist.md`. C works only after the owner has set `SESSION_PASSWORD_KEY` and `SESSION_STORE_PASSWORD` in `/opt/sap/.env`; its first deployment still asks once. The first deployment with D interrupts HTTPS once for a few seconds and needs 1500 MB of available memory. **Until S runs on the server, deploy only when nobody is posting.** Change E (notice in open tabs, `2026-12-30 12:38 IST`) is built and reviewed; three findings are fixed, one is accepted. Details in the Changes Log.
+- **Deployments run beside the running version, users keep their sign-in and their postings (`2026-12-30 12:49 IST`) — PARTIAL (release `746969fe` runs on the server with the session store; not checked in a browser; S, A and B reviewed twice, C, D and E once; one finding of E accepted, all others fixed):** changes S, A, B, C, D and E of `egm-reviews/egm_lite_checklist.md`. Change E (notice in open tabs, `2026-12-30 12:38 IST`) is built and reviewed; three findings are fixed, one is accepted. Details in the Changes Log.
 
 - **CI skips duplicate runs for an unchanged file tree (`2026-12-29 18:00 IST`) — PARTIAL (local, not committed, not tried on GitHub):** `tested` / `mark-tested` reuse a passing `ci-passed-<tree>` marker (1-day retention, same repository only, skipped on `workflow_dispatch`). Details in the Changes Log.
 
@@ -169,7 +169,8 @@ Checked and shortened on 2026-12-29 11:53 IST. A closed point and its proof are 
 
 **1. Ready, needs only the owner's approval**
 
-- Deployments without interruption (changes S, A to F of `egm-reviews/egm_lite_checklist.md`, committed on `stable`): approve push and merge. Before the first deployment: read `free -m` (1500 MB) and `docker compose version` on the server, and set `SESSION_PASSWORD_KEY` and `SESSION_STORE_PASSWORD` in `/opt/sap/.env`. Choose a time without postings and announce it. Afterwards, with the second deployment, confirm in a browser that users stay signed in without a password question and that open tabs show the notice.
+- Deployments without interruption (release `746969fe`): sign in and open a list in a browser. At the next deployment confirm that users stay signed in without a password question and that open tabs show the notice.
+- Release the corrected `stack.sh`: until then a reboot after a deployment leaves the HTTPS proxy down (`docker start saps4hana-proxy` repairs it). Let `healthcheck.sh` also check HTTPS.
 - GitHub: require approval for all external contributors, because the runner on the production server belongs to a public repository.
 - Live test of the release lock and the material search on one released order: needs the owner's written "go" that names the environment and the order.
 
@@ -220,6 +221,45 @@ Checked and shortened on 2026-12-29 11:53 IST. A closed point and its proof are 
 - Mac only: the local `backend` container still runs code from before the AI removal (rebuild it); the image `saps4hana-mm-agent` is unused; the owner removes the AI keys from the local settings files and revokes them at the providers.
 
 ## Changes Log
+
+### 2026-12-30 14:39 IST — After a server reboot the HTTPS proxy stayed down; script corrected (PARTIAL, not deployed)
+
+- **WHAT HAPPENED:** the owner installed 153 Ubuntu updates and rebooted the server at 14:31 (kernel `6.8.0-163`). All containers came back except `saps4hana-proxy`, so users could not reach the app until it was started by hand (`docker start saps4hana-proxy`, approved by the owner). HTTPS `/version` answers with `746969fe` again. No data was affected.
+- **ROOT CAUSE:** `stack.sh` told the proxy to read its files again with `docker compose kill -s USR1`. Docker marks a container that gets any signal this way as stopped by hand (`HasBeenManuallyStopped`), and `unless-stopped` then does not start it after a reboot. Shown with two throwaway containers: `docker kill` sets the mark, the same signal from inside the container does not.
+- **CHANGE:** `tools/docker/stack.sh` sends the signal with `docker compose exec`. `tools/docker/deploy-test.js` checks after the deployments that proxy, backend, database and session store are not marked. `deploySapserver.test.js` adapted.
+- **TEST DECISION:** TEST UPDATED — `deploySapserver.test.js` 40 of 40; `deploy-test.js` on a new image: all checks passed, no failed request; ESLint clean.
+- **NOT VERIFIED:** a real reboot with the corrected script. Not committed, not deployed.
+- **UNTIL IT IS DEPLOYED:** the proxy started by hand today survives a reboot. A deployment through GitHub runs the `stack.sh` of the version it deploys, so the release with this change already uses the corrected signal. `stack.sh back` on the server still uses the old one.
+- **FINDING (not changed):** `healthcheck.sh` asks the backend directly, so an outage of the proxy alone sends no alert email. Automatic Ubuntu updates are switched off on the server.
+- **NEXT:** the owner approves commit, push and release; decide on the health check.
+
+### 2026-12-30 13:35 IST — Release `746969fe` runs on the server, with the password store (PARTIAL)
+
+- **RESULT:** the owner approved the deployment (GitHub run 52707555799, all tests passed). Release `746969fe37e4-20261230133317` runs in `backend-2`.
+- **VERIFIED ON THE SERVER (READ-ONLY):** HTTPS `/version` answers with `746969fe`, `/health/ready` is `UP`, no restarts, no errors in the log. `session-store` runs with a read-only disk, no volume and no published port. The proxy was not restarted by this deployment.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — documentation only (`docsIndex`, `repoHygiene`).
+- **NOT VERIFIED:** sign-in and pages in a browser, real SAP. That users are not asked for the password, and that open tabs show the notice, can be seen only with the next deployment.
+- **ROLLBACK:** `tools/docker/stack.sh back` returns to the version from before 2026-12-30 (`latest`).
+- **NEXT:** the owner signs in and opens one list. Confirm the two open points at the next deployment.
+
+### 2026-12-30 13:28 IST — CodeQL fix in `main`, server prepared, deployment not started (PARTIAL)
+
+- **RESULT:** #165 merged into `main` (`746969fe`) after CI and CodeQL passed. No runtime file changed, so nothing was deployed.
+- **SERVER (READ-ONLY check):** the version from before `d733b4b6` runs and is healthy, 29 GB of memory available, Docker Compose 2.40.3 (the deployment and `stack.sh back` worked with it), `SESSION_PASSWORD_KEY` and `SESSION_STORE_PASSWORD` set by the owner in the right form.
+- **CHANGE (not committed):** CodeQL still lists alert 22 (medium) on `deploySapserver.test.js:368`: a false alarm, the path is a quoted argument. The test now gives bash the script as input instead of using `-c`.
+- **TEST DECISION:** TEST UPDATED — `deploySapserver.test.js`, 40 of 40 pass; ESLint clean.
+- **NOT VERIFIED:** whether alert 22 closes; the new version, the password store and the notice on the server. The reason for the owner's `stack.sh back` is not known.
+- **NEXT:** the owner starts the deployment by hand at a time without postings (`docs/deployment/docker.md`, "Manual start"), then checks sign-in, a list and `/version`.
+
+### 2026-12-30 13:19 IST — Release `d733b4b6` deployed; the session store is not running (PARTIAL)
+
+- **RESULT:** the owner merged #162 into `main` at 13:06 IST and approved the deployment. The job ended successfully at 13:18 IST: release `d733b4b6b0ad-20261230131457` runs in `backend-2`, the old backend is removed. Read from the GitHub job log; the server itself was not checked.
+- **OPEN:** the log shows no start of `session-store` and no warning. `stack.sh` does that when `SESSION_PASSWORD_KEY` or `SESSION_STORE_PASSWORD` is not set in `/opt/sap/.env`. Until both are set, users stay signed in after a deployment but are asked for their SAP password (INFERRED, `.env` was not read).
+- **CORRECTION:** the entry of 13:07 IST says that #162 was open and nothing was deployed. #162 had been merged one minute before.
+- **NOT IN `main`:** the CodeQL fix `453c908a`, merged into `development` with #164 after CI passed. It changes only test code, CI and this file.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — documentation only (`docsIndex`, `repoHygiene`).
+- **LATER THE SAME DAY:** the owner ran `stack.sh back` (after 13:20 IST), so the version from before this release runs again (`latest`, in `backend`). The reason is not known. Seen in the owner's terminal; the server was not checked otherwise.
+- **NEXT:** the owner checks the sign-in in a browser and sets the two values; then a release with the CodeQL fix, which also proves the password store and the notice in open tabs.
 
 ### 2026-12-30 13:07 IST — CodeQL: two findings in test code fixed (PARTIAL)
 
