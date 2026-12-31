@@ -197,6 +197,10 @@ describe('Add Operation dialog: external operation', () => {
     test('PM02 and PM03 show the purchasing fields, only PM03 the service lines', () => {
         const { c } = open();
         expect(['PM02', ' pm02 ', 'PM01', 'PM03', '', undefined].map((k) => c.isExternalOperation(k))).toEqual([true, true, false, false, false, false]);
+        expect(['APPROVED', 'PENDING', 'REJECTED', 'NONE', 'DELETED', 'UNKNOWN', undefined].map((a) => [c.formatApprovalText(a), c.formatApprovalState(a)])).toEqual([
+            ['Approved', 'Success'], ['Waiting for approval', 'Warning'], ['Rejected', 'Error'], ['No approval set up in SAP', 'Error'],
+            ['Requisition deleted', 'None'], ['Approval status not available', 'None'], ['', 'None']
+        ]);
         expect(['PM02', 'pm03', 'PM01', undefined].map((k) => [c.isPurchased(k), c.isExternalService(k), c.formatAddOperationWidth(k)]))
             .toEqual([[true, false, '32rem'], [true, true, '72rem'], [false, false, '32rem'], [false, false, '32rem']]);
     });

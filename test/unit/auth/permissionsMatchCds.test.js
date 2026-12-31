@@ -24,11 +24,11 @@ const WEBAPP = path.join(ROOT, 'app/fiori-app/webapp');
 const PERMISSIONS = loadPermissions(DEFAULT_PATH);
 
 const SECURITY_BASELINE_DIGESTS = {
-  'srv/auth/permissions.json': '50c3e59354e2722f83321014a22a31d5d4ba8dc9513284b0d4d5d785a4c87436',
+  'srv/auth/permissions.json': '9fae1bf22cb5946b8026c30304355764ce59bc87d51bc077b7010466805af2aa',
   'srv/auth/permissions.js': 'a26c614c880d0939cea1ff432135ab0f336ca400ecb8dcc4f2dadaaf0b7240e8',
   'config/role-map.json': '394163771265a2505d055212d6540a4ee4a01926b1d213702d4993e0c276ea7b',
   'config/role-scope.json': 'aad9d5714d71b20dc24b358c4156342fcc9f4ab570461e4899d6255da2e2ad8d',
-  'srv/auth/appUsers.js': 'ebd85701a91179640dbbebe18ff9e6f9b2fdf32355ec00e29dee119e5ccc783c',
+  'srv/auth/appUsers.js': '743de7194382f4434720cc228e01a6360bb4da41e6c6783b02b557929efb9060',
   'srv/auth/sapRoleMapper.js': '477f20d4d6cd64afe9fa6f07d1b69e98c8e87ec36ca9e9100065bd4506cfb059',
   'srv/auth/scope.js': '1ff4c9c4fc99ddf680e232abe23c5d560e1dd673ab3ce83148bb1147c6ed5e83',
   'srv/auth/roleScope.js': '774f8fa778d849799410aa6622d2d0e67a34d6f68c75cba6858c16bed1ba91ef'
@@ -59,7 +59,7 @@ const MODULE_ROLES = {
   sd: ['SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager'],
   le: ['SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'WarehouseClerk', 'WarehouseManager'],
   wm: ['WarehouseClerk', 'WarehouseManager'],
-  pm: ['MaintenanceUser']
+  pm: ['MaintenanceUser', 'MaintenanceApprover']
 };
 
 function loadHelper() {

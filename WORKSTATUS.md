@@ -8,6 +8,7 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Current Status
 
+- **Approval of external work (`PM02`, `PM03`) with the release strategy of SAP (`2026-12-31 16:45 IST`) — PARTIAL (committed on `stable`, not pushed, not deployed):** the order shows the approval status of each purchase requisition; the new role `MaintenanceApprover` gets a list of the waiting ones and can approve, never their own. Rejecting stays in `ME54N`. Proven with simulated answers; the reads were checked live, READ-ONLY. **No approval was posted in SAP yet.** Details in the Changes Log.
 - **Less manual input on the PM create forms, package P1 (`2026-12-31 16:15 IST`) — PARTIAL (local, not committed, not deployed):** a notification fills order type and work center, equipment fills plants, work center and location, the notification form proposes `BD` and takes the plant from the equipment. Proven with simulated answers in the browser; the SAP reads were checked live, READ-ONLY. The owner confirmed that both forms fill correctly in the local app (`2026-12-31 16:18 IST`). No order or notification was created in SAP by this work. P2 and P3 wait for decisions: `docs/decisions/pm-input-automation-assessment-2026-12-31.md`.
 - **Both PM lists show the name of the creator (`2026-12-31 15:52 IST`) — PARTIAL (local, not committed, not deployed):** never the mark `IP10` and date that SAP writes for orders from maintenance plan scheduling. Checked with live SAP data through the adapters (READ-ONLY) and in the browser with simulated answers; the owner confirmed the names on the orders list in the local app with live SAP data (`2026-12-31 15:54 IST`); the notifications list is not confirmed there yet. Details in the Changes Log.
 
@@ -178,6 +179,8 @@ Checked and shortened on 2026-12-29 11:53 IST. A closed point and its proof are 
 - GitHub: require approval for all external contributors, because the runner on the production server belongs to a public repository.
 - Live test of the release lock and the material search on one released order: needs the owner's written "go" that names the environment and the order.
 
+- First real approval of a purchase requisition from the app: needs the owner's written "go" that names system, client, order and requisition, and a second user with the release right who did not create it.
+
 **2. Owner decides**
 
 - Make the public GitHub repository private: 177 SAP user IDs, names and an email address stay in the Git history. After that a push to `main` no longer deploys; the owner deploys by hand.
@@ -194,6 +197,7 @@ Checked and shortened on 2026-12-29 11:53 IST. A closed point and its proof are 
 
 **3. SAP Basis, ABAP or IT**
 
+- Approval of external work: purchasing groups `001` to `003`, `137` to `140` and requisition type `NB` have no release strategy, so SAP asks for no approval there. A change of price or quantity keeps a given approval (`T161S`, indicator `G`). SAP lets a creator release the own requisition (25 of 83); only the app stops that.
 - `SAP_ALL` (H4, High): a new connection user with the small role, `docs/deployment/sap-connection-user-role.md`. Also the 6 technical users and 7 locked personal users that hold it.
 - Off-server copy of `/opt/sap/backups/*.age` every day (H5, N5): IT confirms.
 - `S_SERVICE` entries for the PFCG roles of users who should keep the apps: 35 role grants were removed on 2026-12-09.
@@ -225,6 +229,24 @@ Checked and shortened on 2026-12-29 11:53 IST. A closed point and its proof are 
 - Mac only: the local `backend` container still runs code from before the AI removal (rebuild it); the image `saps4hana-mm-agent` is unused; the owner removes the AI keys from the local settings files and revokes them at the providers.
 
 ## Changes Log
+
+### 2026-12-31 16:45 IST — Approval of external maintenance operations (`PM02`, `PM03`) — PARTIAL
+
+- **REASON:** the owner asked for an approval of external work with the standard of SAP and approved the plan ("Approve plan"), with rejection in `ME54N`. `PM01` needs no approval.
+- **HOW IT WORKS:** SAP makes a purchase requisition for the operation and blocks it by release strategy. The app reads that status and posts the release as the signed-in user. It keeps no approval data of its own.
+- **CHANGED, screens:** requisition number with status on operations and components; a note in "Add Operation" for `PM02` and `PM03`; on the orders list the button "Approvals of External Work" with value, creator, waiting days and "Approve".
+- **CHANGED, server:** `listPendingRequisitions` (reads only) and `approveRequisition`. Before the release the server checks against SAP: role, plants of the approver role, the requisition belongs to an external operation of the order, it still waits, the creator is known and is not the caller, the value is the one the approver saw. With more or fewer than one open release step nothing is posted. Success only when SAP shows the requisition as released. A repeated request gives the first result.
+- **CHANGED, role:** new role `MaintenanceApprover` (explicit grant only, with plants of its own, together with a role that reads orders) and right `pmApproveRequisition`, also for Admin. The checksums of the two frozen files `srv/auth/permissions.json` and `srv/auth/appUsers.js` in `permissionsMatchCds.test.js` were updated for it.
+- **FILES:** new `requisitionApproval.js` in `srv/integration/s4hana/pm/maintenance-order/` and `srv/pm/maintenance-order/`, `PendingApprovals.js`, `PendingApprovalsDialog.fragment.xml`; changed adapter, service, `sapServiceRegistry.js`, role files and seeds, three views, both `i18n` files, `tools/import-users.js`, example files, tests and documents.
+- **SAP CONTRACT:** `docs/abap/system-metadata.md`, "Purchase requisitions of external operations". Reads: `C_PURREQUISITION_FS_SRV`, `API_MAINTENANCEORDER;v=2`, `BAPI_REQUISITION_GETRELINFO`. Write: `BAPI_REQUISITION_RELEASE_GEN` with `BAPI_TRANSACTION_COMMIT`.
+- **SAP CHECK (READ-ONLY, `DS4`, client 220, connection user):** 35 waiting requisitions in 1.7 s; value, status and purchasing group of the requisitions looked at agree with SAP. **Found and fixed by this check:** SAP answered the value 0 unless price and quantity are asked for too, and the first version took 14.5 s.
+- **TEST DECISION:** TEST ADDED.
+- **RESULT:** `npm run test:coverage` exit 0: 481 suites, 6310 tests pass, 13 skipped; lines 98.66%, statements 97.39%, branches 86.15%, functions 98.29%. Unit tests alone: 424 suites, 5639 tests pass; lines 98.12%, statements 96.59% (below 98%), branches 84.91% (below 98%), functions 95.45% (below 98%). Browser with simulated answers on an isolated server without SAP: `verifyMaintenanceActions` 36 of 36, 4 cases new; role matrix: API for 15 users and screens of the 3 maintenance users pass. The Playwright browser is not installed on this Mac, so the installed Google Chrome was used with an empty profile. Lint, UI5 lint, CDS compile, secret scan and `git diff --check`: no findings. On the way: one browser case failed because the test read the page too early (test fixed), and two matrix rules failed until the new actions were listed.
+- **NOT VERIFIED:** a real approval; the reads and the release with an ordinary user's rights; the pages with a personal SAP sign-in; what happens to the requisition when a completed order is opened again; the production system. `cds-mcp` could not compile the model; `npx cds compile srv/` was used instead and passes.
+- **ASSUMPTIONS:** a requisition belongs to one order (INFERRED); the approver's app user or SAP session user equals the creator field of SAP when it is the same person.
+- **BACKUP AND ROLLBACK:** no table changes. The start adds rows for the role and the right to the authorization tables; take the usual backup before the deployment. Rollback is the previous app version; these rows then stay without effect. Approvals already posted stay in SAP.
+- **COMMIT:** approved by the owner on 2026-12-31, on local `stable` only.
+- **NEXT:** the owner decides about the first real approval in SAP and about the push.
 
 ### 2026-12-31 16:18 IST — Owner confirmed both PM create forms in the local app
 

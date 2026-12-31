@@ -12,6 +12,7 @@ const { classifyBapiReturn } = require('../maintenance-notification/mapper');
 const { resolveFunctionalLocationInternal } = require('../resolveFunctionalLocation');
 const { orderCreatorNames } = require('../creatorNames');
 const gatePass = require('./gatePass');
+const approval = require('./requisitionApproval');
 const { serviceTables, searchServices } = require('./serviceLines');
 
 const SERVICE_PATH = '/sap/opu/odata/sap/API_MAINTENANCEORDER;v=2';
@@ -693,7 +694,8 @@ class MaintenanceOrderAdapter {
             duration: op.MaintOrderOperationDuration !== undefined ? `${op.MaintOrderOperationDuration} ${op.MaintOrdOperationDurationUnit || ''}`.trim() : '',
             actualWork: op.ActualWorkQuantity !== undefined ? String(op.ActualWorkQuantity).trim() : '',
             status: String(op.SystemStatusText || '').trim(),
-            purchaseRequisition: String(op.PurchaseRequisition || '').trim()
+            purchaseRequisition: String(op.PurchaseRequisition || '').trim(),
+            purchaseRequisitionItem: String(op.PurchaseRequisitionItem || '').trim()
         }));
         const components = rawOps.flatMap((op) => {
             const list = (op.to_MaintOrderOpComponent_2 && Array.isArray(op.to_MaintOrderOpComponent_2.results))
@@ -710,12 +712,14 @@ class MaintenanceOrderAdapter {
                 storageLocation: String(c.StorageLocation || '').trim(),
                 itemCategory: String(c.MaintComponentItemCategory || '').trim(),
                 reservation: String(c.Reservation || '').trim(),
-                price: c.MaintOrderOpComponentPrice !== undefined ? `${c.MaintOrderOpComponentPrice} ${c.MaintOrdOpComponentCurrency || ''}`.trim() : ''
+                price: c.MaintOrderOpComponentPrice !== undefined ? `${c.MaintOrderOpComponentPrice} ${c.MaintOrdOpComponentCurrency || ''}`.trim() : '',
+                purchaseRequisition: String(c.PurchaseRequisition || '').trim(),
+                purchaseRequisitionItem: String(c.PurchaseRequisitionItem || '').trim()
             }));
         });
         const statusCodes = _splitStatusCodes(formatted.systemStatusText);
         const isReleased = statusCodes.includes('REL');
-        return {
+        return approval.addApprovalStatus(this.client, {
             ...enriched,
             isReleased,
             componentsAllowed: isReleased && !NO_COMPONENT_STATUSES.some((code) => statusCodes.includes(code)),
@@ -723,7 +727,7 @@ class MaintenanceOrderAdapter {
             controllingArea: String(raw.ControllingArea || '').trim(),
             operations: ops,
             components
-        };
+        });
     }
 
     /**
@@ -1478,6 +1482,35 @@ class MaintenanceOrderAdapter {
     /** Creates the 301 reservation for a gate pass. See gatePass.js. */
     async createGatePass(maintenanceOrder, request, input) {
         return gatePass.createGatePass(this.rfc || new RfcClient(), maintenanceOrder, request, input);
+    }
+
+    /** READ-ONLY: external operations waiting for approval, with the name of the purchasing group. See requisitionApproval.js. */
+    async listPendingRequisitions() {
+        try {
+            const rows = await approval.listPending(this.client);
+            const names = rows.length ? await this.searchPurchasing('purchasingGroup').catch((err) => {
+                LOG.warn(`Names of the purchasing groups not read: ${err?.message || err}`);
+                return [];
+            }) : [];
+            const byCode = new Map(names.map((n) => [n.code, n.name]));
+            return rows.map((row) => ({ ...row, purchasingGroupName: byCode.get(row.purchasingGroup) || '' }));
+        } catch (err) {
+            throw _toAdapterError(err, 'listPendingRequisitions');
+        }
+    }
+
+    /** READ-ONLY: one requisition as it is in SAP now. */
+    async readRequisition(purchaseRequisition) {
+        return approval.readRequisition(this.client, purchaseRequisition).catch((err) => { throw _toAdapterError(err, 'readRequisition'); });
+    }
+
+    /** Releases a requisition in SAP. */
+    async approveRequisition(purchaseRequisition) {
+        return approval.approve(this.client, this.rfc || new RfcClient(), purchaseRequisition);
+    }
+
+    currentSapUser() {
+        return approval.currentSapUser();
     }
 
     async _callOrderFunctionImport(maintenanceOrder, functionImport, contextLabel, extraQuery = '') {

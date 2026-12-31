@@ -37,6 +37,20 @@ sap.ui.define([
         isExternalOperation: function (sControlKey) { return isKey(sControlKey, "PM02"); },
         isExternalService: function (sControlKey) { return isKey(sControlKey, "PM03"); },
         isPurchased: function (sControlKey) { return isKey(sControlKey, "PM02") || isKey(sControlKey, "PM03"); },
+        /** Approval of the purchase requisition in SAP. */
+        formatApprovalText: function (sStatus) {
+            return {
+                APPROVED: this.getText("maintOrderUiApprovalApproved", null, "Approved"),
+                PENDING: this.getText("maintOrderUiApprovalPending", null, "Waiting for approval"),
+                REJECTED: this.getText("maintOrderUiApprovalRejected", null, "Rejected"),
+                NONE: this.getText("maintOrderUiApprovalNone", null, "No approval set up in SAP"),
+                DELETED: this.getText("maintOrderUiApprovalDeleted", null, "Requisition deleted"),
+                UNKNOWN: this.getText("maintOrderUiApprovalUnknown", null, "Approval status not available")
+            }[sStatus] || "";
+        },
+        formatApprovalState: function (sStatus) {
+            return { APPROVED: "Success", PENDING: "Warning", REJECTED: "Error", NONE: "Error" }[sStatus] || "None";
+        },
         formatAddOperationWidth: function (sControlKey) { return isKey(sControlKey, "PM03") ? "72rem" : "32rem"; },
 
         /** What the operation needs beside its own fields, or null after telling the user what is missing. */

@@ -25,6 +25,13 @@
                     </VBox>
                     <HBox wrap="Wrap" class="pmPageHeaderActions">
                         <Button
+                            id="pmPendingApprovalsBtn"
+                            text="{i18n>pmApprovalsTitle}"
+                            icon="sap-icon://approvals"
+                            visible="{= ${auth>/perm/pmApproveRequisition} === true }"
+                            press=".onOpenPendingApprovals"
+                            class="sapUiTinyMarginEnd" />
+                        <Button
                             id="pmMaintOrdersCreateBtn"
                             text="{i18n>maintOrdersCreateButton}"
                             icon="sap-icon://add"

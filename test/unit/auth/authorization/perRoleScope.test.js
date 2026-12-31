@@ -108,6 +108,22 @@ describe('per-role plant / warehouse scope (mapped mode)', () => {
     expect(plantScope(user)).toEqual(['1120', '1130']);
   });
 
+  test('approving follows the plants of the approver role, not those of the role that reads orders (2026-12-31)', async () => {
+    const srv = { name: 'saps4hana.pm.MaintenanceOrderService', operations: { approveRequisition: {}, listPendingRequisitions: {} } };
+    const plantsFor = async (approver) => {
+      const byRole = { MaintenanceUser: { plants: ['*'], warehouses: [] }, ...(approver && { MaintenanceApprover: approver }) };
+      const user = userOf({ username: 'APPROVER', scope: { plants: ['*'], warehouses: [], byRole } }, ['MaintenanceUser', 'MaintenanceApprover']);
+      const seen = [];
+      for (const event of ['listPendingRequisitions', 'approveRequisition']) {
+        expect((await authorizeCapRequest({ srv, req: { event, user, data: {} }, db, cache })).allowed).toBe(true);
+        seen.push(plantScope(user));
+      }
+      return seen;
+    };
+    expect(await plantsFor({ plants: ['1120'], warehouses: [] })).toEqual([['1120'], ['1120']]);
+    expect(await plantsFor(null)).toEqual([[], []]);
+  });
+
   test('database mode leaves scope to the role-bound UserScope rows', async () => {
     process.env.APP_USER_ROLE_SOURCE = 'database';
     const user = userOf(SESSION);

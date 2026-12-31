@@ -10,6 +10,13 @@
         busy="{pmOrderDetail>/opBusy}"
         busyIndicatorDelay="0">
         <content>
+            <MessageStrip
+                id="pmAddOpApprovalNote"
+                text="{= ${pmOrderDetail>/opNames/purchasingGroup} ? ${i18n>maintOrderUiApprovalNote} + ' ' + ${i18n>maintOrderUiApprovalTeam} + ' ' + ${pmOrderDetail>/opNames/purchasingGroup} + '.' : ${i18n>maintOrderUiApprovalNote} }"
+                type="Information"
+                showIcon="true"
+                visible="{path: 'pmOrderDetail>/opForm/controlKey', formatter: '.isPurchased'}"
+                class="sapUiSmallMargin" />
             <f:SimpleForm editable="true" layout="ResponsiveGridLayout" labelSpanXL="4" labelSpanL="4" labelSpanM="4" labelSpanS="12" columnsXL="1" columnsL="1" columnsM="1">
                 <f:content>
                     <Label text="{i18n>maintOrderUiOperation}" required="true" />

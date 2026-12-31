@@ -32,7 +32,8 @@ const DELEGATED_BUSINESS_ROLES = new Set([
   'WarehouseClerk',
   'WarehouseManager',
   'MaintenanceUser',
-  'MaintenanceViewer'
+  'MaintenanceViewer',
+  'MaintenanceApprover'
 ]);
 
 const SENSITIVE_ADMIN_RIGHTS = new Set([

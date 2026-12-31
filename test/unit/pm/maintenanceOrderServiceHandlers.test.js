@@ -26,6 +26,11 @@ describe('MaintenanceOrderService handlers & drawing lifecycle', () => {
             addComponent: jest.fn(async (input) => ({ ok: true, mat: input.product })),
             readGatePass: jest.fn(async () => ({ reservation: '', items: [{ item: '0001', plant: '1520', reason: '' }] })),
             createGatePass: jest.fn(async () => ({ reservation: '536300' })),
+            listPendingRequisitions: jest.fn(async () => ['4000056006', '4000099999'].map((maintenanceOrder, i) => ({
+                maintenanceOrder, purchaseRequisition: `1000000${i + 1}`, approvalStatus: 'PENDING', creators: ['PM-APPROVER'] }))),
+            readRequisition: jest.fn(async (no) => ({ purchaseRequisition: no, approvalStatus: 'PENDING', totalValue: '5.00 INR', creators: ['MAKER'] })),
+            approveRequisition: jest.fn(async (no) => ({ purchaseRequisition: no, approvalStatus: 'APPROVED' })),
+            currentSapUser: jest.fn(() => ''),
             releaseOrder: jest.fn(async (id) => ({ maintenanceOrder: id, status: 'REL' })),
             scheduleOrder: jest.fn(async (id) => ({ maintenanceOrder: id, scheduled: true })),
             tecoOrder: jest.fn(async (id) => ({ maintenanceOrder: id, status: 'TECO' })),
@@ -89,6 +94,39 @@ describe('MaintenanceOrderService handlers & drawing lifecycle', () => {
 
     const user1120 = new cds.User({ id: 'pm-user-1120', roles: ['MaintenanceUser'], attr: { Plant: ['1120'] } });
     const adminAll = new cds.User({ id: 'pm-admin', roles: ['Admin', 'MaintenanceUser'] });
+
+    describe('approval of external operations', () => {
+        const approver = new cds.User({ id: 'pm-approver', roles: ['MaintenanceApprover'], attr: { Plant: ['1120'] } });
+        const input = { maintenanceOrder: '4000056006', purchaseRequisition: '10000001', totalValue: '5.00 INR' };
+        const withOperation = () => mockAdapter.getDetail.mockResolvedValueOnce({ maintenancePlanningPlant: '1120', maintenancePlant: '1120', operations: [{ controlKey: 'PM02', purchaseRequisition: '10000001' }] });
+        const approve = (user, headers) => service.tx({ user, headers }).send({ event: 'approveRequisition', data: { input }, headers });
+
+        test('the list holds the orders of the own plants only and names own requisitions', async () => {
+            const rows = await service.tx({ user: approver }).send('listPendingRequisitions', {});
+            expect(rows).toEqual([{ maintenanceOrder: '4000056006', purchaseRequisition: '10000001', ownRequisition: true }]);
+        });
+
+        test('plants that cannot be read are an error, never an unfiltered list', async () => {
+            mockAdapter.readPlants.mockRejectedValueOnce(new Error('down'));
+            const rows = await service.tx({ user: approver }).send('listPendingRequisitions', {}).catch((e) => e);
+            expect(rows).toBeInstanceOf(Error);
+            expect(rows.message).toMatch(/no approvals are shown/);
+        });
+
+        test('only an approver may list and approve; creating orders is not enough', async () => {
+            await expect(approve(user1120)).rejects.toMatchObject({ code: 403 });
+            await expect(service.tx({ user: user1120 }).send('listPendingRequisitions', {})).rejects.toMatchObject({ code: 403 });
+            expect(mockAdapter.approveRequisition).not.toHaveBeenCalled();
+        });
+
+        test('approves in SAP once; the same request again gives the result without a second posting', async () => {
+            const headers = { 'idempotency-key': `approve-${cds.utils.uuid()}` };
+            withOperation();
+            await expect(approve(approver, headers)).resolves.toEqual({ purchaseRequisition: '10000001', approvalStatus: 'APPROVED' });
+            await expect(approve(approver, headers)).resolves.toEqual({ purchaseRequisition: '10000001', approvalStatus: 'APPROVED' });
+            expect(mockAdapter.approveRequisition).toHaveBeenCalledTimes(1);
+        });
+    });
 
     describe('addComponent and the status of the order, also for an administrator', () => {
         const add = () => service.tx({ user: adminAll }).send('addComponent', { input: { maintenanceOrder: '4000056006', plant: '1120', product: '8300000264' } });

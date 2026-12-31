@@ -1,6 +1,7 @@
 code,description
 Admin,Business super-user: all business module reads and writes plus SAP user lock/unlock and SAP log reading (no authorization governance)
 BusinessAdmin,Delegated business-role and organizational scope administration
+MaintenanceApprover,Approve purchase requisitions of external maintenance operations - explicit grant with plants and together with a role that reads maintenance orders
 MaintenanceUser,Read maintenance orders and notifications and create maintenance notifications
 MaintenanceViewer,Maintenance orders and notifications (display)
 PurchasingManager,Read and create purchase orders

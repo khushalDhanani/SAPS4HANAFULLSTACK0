@@ -8,6 +8,7 @@ const { rejectWithSapError } = require('../../common/sapRequestError');
 const { isUnrestricted, findPlantOutside, assertOrderInScope } = require('./orderPlantScope');
 const { validateDrawingUpload, MIME_BY_EXT } = require('./drawingValidator');
 const { uploadDrawing, drawingIdFor, UPLOADING } = require('./drawingUpload');
+const { approvePending, markOwn } = require('./requisitionApproval');
 const { withOptionalIdempotency, alreadySaved } = require('../../common/transactionAttempt');
 const LOG = require('../../common/logger')('maintenance-order-service');
 
@@ -167,7 +168,7 @@ class MaintenanceOrderService extends cds.ApplicationService {
             });
         };
 
-        const filterRowsByOrderPlantScope = async (user, rows) => {
+        const filterRowsByOrderPlantScope = async (user, rows, what = 'documents') => {
             if (isUnrestricted(user)) return rows;
             const plainNumber = (row) => String(row.maintenanceOrder || '').trim().replace(/^0+/, '');
             const orders = [...new Set(rows.map(plainNumber).filter(Boolean))];
@@ -177,7 +178,7 @@ class MaintenanceOrderService extends cds.ApplicationService {
                 read = await adapter.readPlants(orders);
             } catch (err) {
                 if (err.status === 401) throw err; // opens the SAP password prompt
-                throw Object.assign(new Error('The plants of the maintenance orders could not be read from SAP, so no documents are shown. Try again.'),
+                throw Object.assign(new Error(`The plants of the maintenance orders could not be read from SAP, so no ${what} are shown. Try again.`),
                     { status: 503, statusCode: 503, $sanitize: false, cause: err });
             }
             const visible = new Set(read.rows
@@ -193,6 +194,23 @@ class MaintenanceOrderService extends cds.ApplicationService {
             }
             return rows.filter((row) => visible.has(plainNumber(row)));
         };
+
+        this.on('listPendingRequisitions', run(async (_data, req) => {
+            const rows = await filterRowsByOrderPlantScope(req.user, await adapter.listPendingRequisitions(), 'approvals');
+            return rows.map((row) => markOwn(adapter, req.user, row));
+        }));
+        this.on('approveRequisition', run((data, req) => {
+            const input = data.input || data;
+            return withOptionalIdempotency(req, {
+                flow: 'PM_ORD_APPROVE_REQUISITION',
+                userId: req.user?.id || 'anonymous',
+                payload: input,
+                log: LOG,
+                extractDocumentNumber: (res) => res?.purchaseRequisition,
+                formatReplay: (purchaseRequisition) => ({ purchaseRequisition, approvalStatus: 'APPROVED' }),
+                run: () => approvePending(adapter, req.user, input)
+            });
+        }));
 
         this.on('listDrawings', run(async (data, req) => {
             const { SupplierDrawing } = getDrawingEntities();

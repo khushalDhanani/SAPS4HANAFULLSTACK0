@@ -13,6 +13,13 @@
  */
 
 const ODATA_SERVICES = Object.freeze({
+  C_PURREQUISITION_FS_SRV: Object.freeze({
+    serviceName: 'C_PURREQUISITION_FS_SRV',
+    gatewayServiceId: 'ZC_PURREQUISITION_FS_SRV_0001',
+    basePath: '/sap/opu/odata/sap/C_PURREQUISITION_FS_SRV',
+    module: 'pm',
+    probePath: '/sap/opu/odata/sap/C_PURREQUISITION_FS_SRV/C_PurRequisitionItemFs?$top=1&$select=PurchaseRequisition'
+  }),
   C_PURCHASEORDER_FS_SRV: Object.freeze({
     serviceName: 'C_PURCHASEORDER_FS_SRV',
     gatewayServiceId: 'ZC_PURCHASEORDER_FS_SRV_0001',
@@ -277,14 +284,16 @@ const CAP_SERVICE_ENTITLEMENTS = Object.freeze({
     module: 'pm',
     readOData: Object.freeze(['API_MAINTENANCEORDER_V2', 'EAM_ORDER_MONITOR', 'EAM_OBJPG_TECHNICALOBJECT_SRV', 'API_MAINTNOTIFICATION']),
     writeOData: Object.freeze([]),
-    optionalOData: Object.freeze(['C_PURCHASEORDER_FS_SRV', 'MM_PUR_PO_MAINT_V2_SRV']), // value helps: external operations; supplier of a document
+    // value helps: external operations; supplier of a document; approval of external operations (requisitionApproval.js)
+    optionalOData: Object.freeze(['C_PURCHASEORDER_FS_SRV', 'MM_PUR_PO_MAINT_V2_SRV', 'C_PURREQUISITION_FS_SRV']),
     rfcFunctions: Object.freeze([
       'BAPI_ALM_ORDER_MAINTAIN', 'BAPI_TRANSACTION_COMMIT', 'BAPI_TRANSACTION_ROLLBACK', 'RFC_READ_TABLE',
       'BAPI_DOCUMENT_CREATE2', 'BAPI_DOCUMENT_GETDETAIL2', 'BAPI_DOCUMENT_SETSTATUS',
       // Supplier drawing upload: original into DMS, attachment on the order (DmsDocumentAdapter)
       'CVAPI_DOC_CHECKIN', 'SO_FOLDER_ROOT_ID_GET', 'SO_DOCUMENT_INSERT_API1', 'BINARY_RELATION_CREATE_COMMIT',
       'CVAPI_DOC_CHECKOUTVIEW', // file of a drawing kept in SAP (orderDocuments.js)
-      'BAPI_RESERVATION_CREATE1' // gate pass request (gatePass.js)
+      'BAPI_RESERVATION_CREATE1', // gate pass request (gatePass.js)
+      'BAPI_REQUISITION_GETRELINFO', 'BAPI_REQUISITION_RELEASE_GEN' // approval of external operations (requisitionApproval.js)
     ]),
     tables: Object.freeze(['JEST', 'TJ02T', 'TJ30T', 'T399X', 'T356_T', 'MAKT', 'MARA', 'MARC', 'RESB', 'EQST', 'TPST', 'STPO', 'T001L', 'CSKT',
       'DRAD', 'DRAW', 'TDWO', // drawings linked in SAP (orderDocuments.js)

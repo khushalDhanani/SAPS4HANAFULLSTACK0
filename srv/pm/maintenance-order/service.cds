@@ -82,6 +82,8 @@ service MaintenanceOrderService @(path: '/odata/v4/maintenance-order') {
         actualWork          : String(16);
         status              : String(40);
         purchaseRequisition : String(10);
+        purchaseRequisitionItem : String(5);
+        approvalStatus      : String(10); // APPROVED, PENDING, REJECTED, NONE (no release strategy), DELETED, UNKNOWN (not read)
     };
 
     type MaintenanceOrderComponentItem {
@@ -96,6 +98,9 @@ service MaintenanceOrderService @(path: '/odata/v4/maintenance-order') {
         itemCategory      : String(1);
         reservation       : String(10);
         price             : String(24);
+        purchaseRequisition : String(10);
+        purchaseRequisitionItem : String(5);
+        approvalStatus    : String(10); // as in MaintenanceOrderOperationItem
     };
 
     type MaintenanceOrderDetail {
@@ -545,4 +550,46 @@ service MaintenanceOrderService @(path: '/odata/v4/maintenance-order') {
         'MaintenanceUser'
     ])
     action   reviewDrawing(drawingId: UUID, decision: String(20), comment: String(255))         returns SupplierDrawingSummary;
+
+    /** One external operation (PM02, PM03) whose purchase requisition waits for its release in SAP. */
+    type PendingRequisition {
+        maintenanceOrder    : String(12);
+        operation           : String(4);
+        description         : String(40);
+        plant               : String(4);
+        purchaseRequisition : String(10);
+        itemCount           : Integer;
+        totalValue          : String(200); // whole requisition, for example "30,000.00 INR"; empty: not readable
+        purchasingGroup     : String(3);
+        purchasingGroupName : String(40);
+        createdByName       : String(80);
+        createdOn           : String(10); // YYYY-MM-DD
+        waitingDays         : Integer;
+        ownRequisition      : Boolean; // created by the caller, who may not approve it
+    };
+
+    type ApproveRequisitionInput {
+        maintenanceOrder    : String(12);
+        purchaseRequisition : String(10);
+        totalValue          : String(200); // as shown to the approver; another value in SAP refuses the approval
+    };
+
+    type RequisitionApproval {
+        purchaseRequisition : String(10);
+        approvalStatus      : String(10);
+    };
+
+    // Reads only. An action, because an action is checked with the plants of the approver role, a function with those of any role that reads orders.
+    @(requires: [
+        'Admin',
+        'MaintenanceApprover'
+    ])
+    action   listPendingRequisitions()                                                          returns array of PendingRequisition;
+
+    // Releases the requisition in SAP with the release right of the signed-in user.
+    @(requires: [
+        'Admin',
+        'MaintenanceApprover'
+    ])
+    action   approveRequisition(input: ApproveRequisitionInput)                                 returns RequisitionApproval;
 }

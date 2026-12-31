@@ -1,0 +1,70 @@
+<core:FragmentDefinition
+    xmlns="sap.m"
+    xmlns:core="sap.ui.core">
+    <Dialog
+        id="pmApprovalsDialog"
+        title="{i18n>pmApprovalsTitle}"
+        contentWidth="80rem"
+        initialFocus="pmApprovalsCloseBtn"
+        resizable="true"
+        busy="{pmApprovals>/busy}"
+        busyIndicatorDelay="0">
+        <content>
+            <MessageStrip
+                id="pmApprovalsError"
+                text="{pmApprovals>/error}"
+                type="Error"
+                showIcon="true"
+                visible="{= !!${pmApprovals>/error} }"
+                class="sapUiSmallMargin" />
+            <MessageStrip
+                id="pmApprovalsRejectNote"
+                text="{i18n>pmApprovalsRejectNote}"
+                type="Information"
+                showIcon="true"
+                class="sapUiSmallMargin" />
+            <core:InvisibleText id="pmApprovalsTableName" text="{i18n>pmApprovalsTitle}" />
+            <Table id="pmApprovalsTable" ariaLabelledBy="pmApprovalsTableName" items="{pmApprovals>/items}" noDataText="{i18n>pmApprovalsNoData}" growing="true" growingThreshold="50">
+                <columns>
+                    <Column importance="High"><Text text="{i18n>maintOrderUiPurchaseReq}" /></Column>
+                    <Column minScreenWidth="Tablet" demandPopin="true" popinDisplay="Inline"><Text text="{i18n>pmApprovalsOrder}" /></Column>
+                    <Column minScreenWidth="Tablet" demandPopin="true" popinDisplay="Inline"><Text text="{i18n>pmColDescription}" /></Column>
+                    <Column hAlign="End" importance="High"><Text text="{i18n>pmApprovalsValue}" /></Column>
+                    <Column minScreenWidth="Desktop" demandPopin="true" popinDisplay="Inline"><Text text="{i18n>maintOrderUiPlant}" /></Column>
+                    <Column minScreenWidth="Desktop" demandPopin="true" popinDisplay="Inline"><Text text="{i18n>maintOrderUiPurchasingGroup}" /></Column>
+                    <Column minScreenWidth="Desktop" demandPopin="true" popinDisplay="Inline"><Text text="{i18n>pmColCreatedBy}" /></Column>
+                    <Column minScreenWidth="Desktop" demandPopin="true" popinDisplay="Inline"><Text text="{i18n>pmApprovalsWaiting}" /></Column>
+                    <Column importance="High"><Text text="{i18n>maintOrderUiAction}" /></Column>
+                </columns>
+                <items>
+                    <ColumnListItem>
+                        <cells>
+                            <ObjectIdentifier title="{pmApprovals>purchaseRequisition}" />
+                            <ObjectIdentifier title="{pmApprovals>maintenanceOrder}" text="{pmApprovals>operation}" />
+                            <Text text="{pmApprovals>description}" />
+                            <Text text="{= ${pmApprovals>totalValue} || ${i18n>pmApprovalsNoValue} }" />
+                            <Text text="{pmApprovals>plant}" />
+                            <Text text="{= ${pmApprovals>purchasingGroup} + (${pmApprovals>purchasingGroupName} ? ' — ' + ${pmApprovals>purchasingGroupName} : '') }" />
+                            <Text text="{pmApprovals>createdByName}" />
+                            <ObjectIdentifier title="{path: 'pmApprovals>waitingDays', formatter: '.formatApprovalWaiting'}" text="{path: 'pmApprovals>createdOn', formatter: '.formatDisplayDate'}" />
+                            <VBox>
+                                <Button
+                                    text="{i18n>pmApprovalsApprove}"
+                                    type="Accept"
+                                    enabled="{= ${pmApprovals>ownRequisition} !== true &amp;&amp; !!${pmApprovals>totalValue} }"
+                                    press=".onApproveRequisition" />
+                                <Text text="{i18n>pmApprovalsOwn}" visible="{= ${pmApprovals>ownRequisition} === true }" class="textMuted" />
+                            </VBox>
+                        </cells>
+                    </ColumnListItem>
+                </items>
+            </Table>
+        </content>
+        <beginButton>
+            <Button id="pmApprovalsRefreshBtn" text="{i18n>pmRefreshTooltip}" press=".onRefreshPendingApprovals" />
+        </beginButton>
+        <endButton>
+            <Button id="pmApprovalsCloseBtn" text="{i18n>maintOrderUiClose}" press=".onClosePendingApprovals" />
+        </endButton>
+    </Dialog>
+</core:FragmentDefinition>
