@@ -4,6 +4,7 @@
 
 const { RfcClient } = require('../../srv/integration/s4hana/RfcClient');
 const { SapAuthorizationReader } = require('../../srv/integration/s4hana/admin/SapAuthorizationReader');
+const { fetchAndMapRolesDetailed } = require('../../srv/auth/sapRoleMapper');
 
 const ENV = { S4_DESTINATION_URL: 'https://sap.local:44300', S4_RFC_SYSNR: '00', S4_CLIENT: '100', S4_USERNAME: 'U', S4_PASSWORD: 'P', S4_RFC_TIMEOUT_MS: '30' };
 const later = (ms, value) => new Promise((resolve) => setTimeout(() => resolve(value), ms));
@@ -149,5 +150,34 @@ describe('SapAuthorizationReader.withSharedConnection', () => {
 
     expect(users[0].profiles).toEqual(['SAP_ALL']);
     expect(Client).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('sign-in role lookup (fetchAndMapRolesDetailed)', () => {
+  const noMap = { readFileSync: () => { throw Object.assign(new Error('absent'), { code: 'ENOENT' }); }, existsSync: () => false };
+  const signIn = (rfc) => fetchAndMapRolesDetailed(
+    'jsmith', async () => ({ roles: [{ name: 'Z_FX_SALES' }] }), {}, '/fake/absent.json', noMap,
+    new SapAuthorizationReader({ rfcClient: rfc, retryDelays: [0] })
+  );
+  const tablesRead = (client) => client.call.mock.calls.map(([, params]) => params.QUERY_TABLE).sort();
+
+  test('reads all authorization tables of the user over one SAP connection and closes it', async () => {
+    const client = fakeClient();
+    const { Client, rfc } = setup(client);
+
+    await signIn(rfc);
+
+    expect(tablesRead(client)).toEqual(['AGR_1251', 'AGR_1252', 'AGR_TCODES']);
+    expect(Client).toHaveBeenCalledTimes(1);
+    expect(client.close).toHaveBeenCalledTimes(1);
+  });
+
+  test('gives no role when a table read is refused, and leaves no connection open', async () => {
+    const clients = Array.from({ length: 6 }, () => fakeClient(async () => { throw Object.assign(new Error('refused'), { key: 'NOT_AUTHORIZED' }); }));
+    const { Client, rfc } = setup(...clients);
+
+    await expect(signIn(rfc)).resolves.toEqual({ roles: [], validUntil: null, scope: { plants: [], warehouses: [] } });
+
+    for (const client of clients.slice(0, Client.mock.calls.length)) expect(client.close).toHaveBeenCalledTimes(1);
   });
 });

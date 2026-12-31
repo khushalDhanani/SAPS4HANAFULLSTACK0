@@ -29,7 +29,7 @@ const SECURITY_BASELINE_DIGESTS = {
   'config/role-map.json': '394163771265a2505d055212d6540a4ee4a01926b1d213702d4993e0c276ea7b',
   'config/role-scope.json': 'aad9d5714d71b20dc24b358c4156342fcc9f4ab570461e4899d6255da2e2ad8d',
   'srv/auth/appUsers.js': 'ebd85701a91179640dbbebe18ff9e6f9b2fdf32355ec00e29dee119e5ccc783c',
-  'srv/auth/sapRoleMapper.js': '26c907e20a4907c3ef44b2dcc198fbd2c94a02ecbdfcad894c137f66f0ea035d',
+  'srv/auth/sapRoleMapper.js': '477f20d4d6cd64afe9fa6f07d1b69e98c8e87ec36ca9e9100065bd4506cfb059',
   'srv/auth/scope.js': '1ff4c9c4fc99ddf680e232abe23c5d560e1dd673ab3ce83148bb1147c6ed5e83',
   'srv/auth/roleScope.js': '774f8fa778d849799410aa6622d2d0e67a34d6f68c75cba6858c16bed1ba91ef'
 };
