@@ -30,6 +30,7 @@ const DEFAULT_HTTP_PAGE_SIZE = 200;
 const DEFAULT_HTTP_CONCURRENCY = Math.min(20, Math.max(1, Number(process.env.SAP_SYNC_HTTP_CONCURRENCY) || 10));
 const DEFAULT_RETRY_DELAYS_MS = [250, 750];
 const MAX_TABLE_CALLS = 10000;
+const SERVICE_NAME_TTL_MS = 60 * 60 * 1000;
 
 const PLANT_PATTERN = /^[A-Z0-9*]{1,4}$/;
 const WAREHOUSE_PATTERN = /^[A-Z0-9*]{1,3}$/;
@@ -215,6 +216,7 @@ class SapAuthorizationReader {
     this._pageSize = pageSize;
     this._httpConcurrency = httpConcurrency;
     this._retryDelays = retryDelays;
+    this._serviceNames = new Map(); // S_SERVICE hash -> { names, until }: the same for every user, so not kept per session
   }
 
   /** Runs `fn(reader)` with a reader whose RFC reads share one SAP connection. */
@@ -433,17 +435,23 @@ class SapAuthorizationReader {
    * Resolves SAP S_SERVICE SRV_NAME hash tokens via `USOBHASH` (`PGMID = 'R3TR'`, `OBJECT IN ('IWSG', 'IWSV')`)
    * to actual SAP Gateway technical service IDs (e.g. `ZAPI_MAINTNOTIFICATION_0001`) and external service names.
    * Sets `ok: false` if any `USOBHASH` query fails so callers fail closed without mistaking a read failure for empty grants.
+   * This reader remembers found names for SERVICE_NAME_TTL_MS; a hash without a name is asked again every time.
    */
   async readServiceHashesViaRfc(hashNames = []) {
     const cleanHashes = [...new Set(
       (hashNames || []).map((h) => String(h || '').trim().toUpperCase()).filter((h) => h && h !== '*')
     )];
     const resolved = new Map();
-    if (cleanHashes.length === 0) return { resolved, ok: true };
+    const unknown = [];
+    for (const hash of cleanHashes) {
+      const known = this._serviceNames.get(hash);
+      if (known && Date.now() < known.until) resolved.set(hash, known.names);
+      else unknown.push(hash);
+    }
 
     let ok = true;
-    for (let i = 0; i < cleanHashes.length; i += 25) {
-      const batch = cleanHashes.slice(i, i + 25);
+    for (let i = 0; i < unknown.length; i += 25) {
+      const batch = unknown.slice(i, i + 25);
       let rows = [];
       try {
         rows = await readPagedTable(this._rfc, {
@@ -477,6 +485,9 @@ class SapAuthorizationReader {
           target.add(tokens[0]);
         }
       }
+    }
+    for (const hash of unknown) {
+      if (resolved.has(hash)) this._serviceNames.set(hash, { names: resolved.get(hash), until: Date.now() + SERVICE_NAME_TTL_MS });
     }
 
     return { resolved, ok };

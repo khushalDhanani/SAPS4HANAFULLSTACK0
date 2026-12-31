@@ -177,6 +177,54 @@ describe('SapAuthorizationReader — edges and failure paths', () => {
       expect(ok).toBe(false);
       expect([...resolved.keys()]).toEqual(['H26']);
     });
+
+    describe('remembered service names', () => {
+      afterEach(() => jest.useRealTimers());
+      const row = (hash, name) => ({ NAME: hash, PGMID: 'R3TR', OBJECT: 'IWSG', OBJ_NAME: name });
+      const asked = (rfc) => rfc.reads.map((r) => (r.where.join(' ').match(/H\d+/g) || []));
+      const names = ({ resolved }) => Object.fromEntries([...resolved].map(([hash, set]) => [hash, [...set]]));
+
+      test('a reader asks SAP only for hashes it has no name for, also over a shared connection', async () => {
+        const rfc = rfcFake({ USOBHASH: [row('H1', 'ZSRV_1'), row('H2', 'ZSRV_2')] });
+        rfc.withSharedConnection = (fn) => fn(rfc);
+        const signIn = reader(rfc);
+        await signIn.withSharedConnection((r) => r.readServiceHashesViaRfc(['H1', 'H9']));
+        const second = await signIn.withSharedConnection((r) => r.readServiceHashesViaRfc(['H1', 'H2', 'H9']));
+        expect(asked(rfc)).toEqual([['H1', 'H9'], ['H2', 'H9']]);
+        expect(names(second)).toEqual({ H1: ['ZSRV_1'], H2: ['ZSRV_2'] });
+        expect(second.ok).toBe(true);
+
+        await reader(rfc).readServiceHashesViaRfc(['H1']); // a new reader, as in every role sync
+        expect(asked(rfc)[2]).toEqual(['H1']);
+      });
+
+      test('a name is asked again after an hour, and the new answer counts', async () => {
+        jest.useFakeTimers();
+        let name = 'ZOLD';
+        const rfc = rfcFake({ USOBHASH: () => [row('H1', name)] });
+        const signIn = reader(rfc);
+        await signIn.readServiceHashesViaRfc(['H1']);
+        name = 'ZNEW';
+        jest.advanceTimersByTime(60 * 60 * 1000 - 1);
+        expect(names(await signIn.readServiceHashesViaRfc(['H1']))).toEqual({ H1: ['ZOLD'] });
+        jest.advanceTimersByTime(1);
+        expect(names(await signIn.readServiceHashesViaRfc(['H1']))).toEqual({ H1: ['ZNEW'] });
+        expect(rfc.reads).toHaveLength(2);
+      });
+
+      test('a failed read is not remembered', async () => {
+        let fail = true;
+        const rfc = rfcFake({ USOBHASH: () => {
+          if (fail) throw Object.assign(new Error('no authorization'), { status: 403 });
+          return [row('H1', 'ZSRV_1')];
+        } });
+        const signIn = reader(rfc);
+        expect((await signIn.readServiceHashesViaRfc(['H1'])).ok).toBe(false);
+        fail = false;
+        const again = await signIn.readServiceHashesViaRfc(['H1']);
+        expect([again.ok, names(again)]).toEqual([true, { H1: ['ZSRV_1'] }]);
+      });
+    });
   });
 
   describe('readAllUsersViaRfc', () => {
