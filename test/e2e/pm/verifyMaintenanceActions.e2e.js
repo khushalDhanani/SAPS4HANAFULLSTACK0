@@ -5,7 +5,7 @@
  * Changes on the maintenance order page (pm/maintenance-orders/{orderId}), write guard on. Every answer of
  * /odata/v4/maintenance-order is MOCKED, so this proves the screen only, never SAP:
  * release, schedule and technical completion (question, one request, result, refusal, not read back), cost center,
- * operation, component, drawings from SAP, drawing upload and review, a completed order that offers no change, and the create form with a late answer.
+ * operation, component, drawings from SAP, drawing upload and review, a completed order that offers no change, and the create form: a late answer, and what a notification or equipment fills.
  */
 
 const { openHash } = require('../support/screenCheck');
@@ -597,10 +597,68 @@ const CASES = [
             same(errs, 'different keys', new Set(net.writes.map((w) => w.key)).size, 2);
             return errs;
         }
+    },
+    {
+        name: 'Create: a typed notification fills the form, and the order is sent without more input',
+        hash: CREATE, proposals: true,
+        answers: { createOrder: { maintenanceOrder: ORDER, maintenanceNotification: NOTIFICATION } },
+        run: async (s, net) => {
+            const errs = [];
+            await openOptional(s);
+            await input(s, 'inpMaintOrderNotif').fill(NOTIFICATION);
+            await input(s, 'inpMaintOrderNotif').press('Tab');
+            await s.settle();
+            if (!(await ui(s, 'pmCreateOrderFilledStrip').innerText()).includes(NOTIFICATION)) errs.push('the page does not say where the values come from');
+            await ui(s, 'btnMaintOrderSubmit').click();
+            await s.settle();
+            same(errs, 'order sent', net.writes.map((w) => w.body.input), [{
+                maintenanceNotification: NOTIFICATION, maintenanceOrderType: 'ZBDN', maintenanceOrderDesc: 'E2E pump leaks', maintenancePlanningPlant: '1120',
+                maintenancePlant: '1120', mainWorkCenter: 'MECH', equipment: '20000001', functionalLocation: 'E2E-FL1', maintPriority: '2'
+            }]);
+            return errs;
+        }
+    },
+    {
+        name: 'Create: equipment fills plants, work center and location; the next equipment replaces them; own input stays',
+        hash: CREATE, proposals: true,
+        run: async (s) => {
+            const errs = [];
+            const values = () => Promise.all(['PlanPlant', 'MaintPlant', 'WorkCenter', 'FuncLoc'].map((f) => input(s, `inpMaintOrder${f}`).inputValue()));
+            const equipment = async (number) => {
+                await input(s, 'inpMaintOrderEquip').fill(number);
+                await input(s, 'inpMaintOrderEquip').press('Tab');
+                await s.settle();
+            };
+            await openOptional(s);
+            await equipment('20000001');
+            same(errs, 'first equipment', await values(), ['1120', '1120', 'MECH', 'E2E-FL1']);
+            if (!/E2E Works/.test(await s.page.locator('[id$="--pmCreateOrderPage"]').innerText())) errs.push('the name of the plant is not shown');
+            await equipment('20000002');
+            same(errs, 'next equipment', await values(), ['1130', '1130', 'ELEC', '']);
+            await input(s, 'inpMaintOrderWorkCenter').fill('INST');
+            await input(s, 'inpMaintOrderWorkCenter').press('Tab');
+            await equipment('20000001');
+            same(errs, 'own work center after another equipment', await values(), ['1120', '1120', 'INST', 'E2E-FL1']);
+            return errs;
+        }
     }
 ];
 
+const openOptional = (s) => s.page.locator('[id$="--pmCreateOrderPage"] .sapMPanelExpandable [role="button"]').first().click();
+/** What the searches of the create form answer in the cases with `proposals`. */
+const PROPOSALS = {
+    getValueHelps: { orderTypes: [{ code: 'ZBDN', name: 'Breakdown' }], priorities: [{ code: '2', name: 'High' }], statusOptions: [] },
+    searchNotifications: { value: [{ code: NOTIFICATION, notificationType: 'BD', orderType: 'ZBDN', name: 'E2E pump leaks', plant: '1120', equipment: '20000001', functionalLocation: 'E2E-FL1', workCenter: 'MECH', workCenterPlant: '1120', priority: '2' }] },
+    searchEquipment: { value: [
+        { code: '20000001', name: 'E2E pump', plant: '1120', planningPlant: '1120', workCenter: 'MECH', workCenterPlant: '1120', functionalLocation: 'E2E-FL1', functionalLocationName: 'E2E hall' },
+        { code: '20000002', name: 'E2E motor', plant: '1130', planningPlant: '1130', workCenter: 'ELEC', workCenterPlant: '1130', functionalLocation: '' }
+    ] },
+    searchPlants: { value: [{ code: '1120', name: 'E2E Works' }, { code: '1130', name: 'E2E Other' }] },
+    searchWorkCenters: { value: [{ code: 'MECH', name: 'Mechanics' }, { code: 'ELEC', name: 'Electricians' }] }
+};
+
 const read = (name, c, net) => {
+    if (c.proposals) return PROPOSALS[name] || { value: [] };
     if (name === 'getDetail') return net.order;
     if (name === 'searchMaterials') return c.materialError ? { failed: c.materialError } : { value: c.materials || [] };
     if (name === 'getGatePass') return c.gatePass;

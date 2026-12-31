@@ -60,6 +60,11 @@ sap.ui.define([
         };
     }
 
+    /** Breakdown is the notification type in daily use; a user who may not create it gets the first allowed type. */
+    function defaultType(aTypes) {
+        return aTypes.find(function (t) { return t.code === "BD"; }) || aTypes[0];
+    }
+
     function emptyForm() {
         return {
             requestKey: "pm-notif-" + uid(),
@@ -208,15 +213,7 @@ sap.ui.define([
                 var sPlant = String(oPrefill.plant).trim().toUpperCase();
                 oModel.setProperty("/form/plant", oPrefill.plant);
                 this._lastPlant = sPlant;
-                ODataClient.get("/odata/v4/notification/searchPlants(query=" + PmListState.encodeODataString(oPrefill.plant) + ")")
-                    .then(function (res) {
-                        var aRows = (res && Array.isArray(res.value)) ? res.value : (Array.isArray(res) ? res : []);
-                        var oP = aRows.find(function (r) { return String(r.code || "").toUpperCase() === sPlant; });
-                        // The form may have been reset meanwhile.
-                        if (oP && oP.name && String(oModel.getProperty("/form/plant") || "").trim().toUpperCase() === sPlant) {
-                            oModel.setProperty("/selectedPlantName", oP.code + " — " + oP.name);
-                        }
-                    }).catch(function () {});
+                this._showPlantName(sPlant);
             }
             if (oPrefill.equipment) { oModel.setProperty("/form/equipment", oPrefill.equipment); }
             if (oPrefill.equipmentName) { oModel.setProperty("/selectedEquipName", oPrefill.equipment + " — " + oPrefill.equipmentName); }
@@ -246,7 +243,7 @@ sap.ui.define([
 
                     var sCurrentType = String(oModel.getProperty("/form/notificationType") || "").trim().toUpperCase();
                     if (!sCurrentType && aTypes.length > 0) {
-                        var oDefaultType = aTypes.find(function (t) { return t.code === "M1"; }) || aTypes[0];
+                        var oDefaultType = defaultType(aTypes);
                         sCurrentType = oDefaultType.code;
                         oModel.setProperty("/form/notificationType", sCurrentType);
                     }
@@ -325,10 +322,46 @@ sap.ui.define([
             oModel.setProperty("/selectedPriorityInfo", Object.assign({}, oPrio, { summaryText: aParts.join(" · ") }));
         },
 
+        /** Shows the SAP name of a plant, unless the field changed meanwhile. */
+        _showPlantName: function (sPlant) {
+            var oModel = this.getView().getModel("pmCreateNotifView");
+            ODataClient.get("/odata/v4/notification/searchPlants(query=" + PmListState.encodeODataString(sPlant) + ")")
+                .then(function (res) {
+                    var aRows = (res && Array.isArray(res.value)) ? res.value : (Array.isArray(res) ? res : []);
+                    var oFound = aRows.find(function (r) { return String(r.code || "").toUpperCase() === sPlant; });
+                    if (oFound && oFound.name && String(oModel.getProperty("/form/plant") || "").trim().toUpperCase() === sPlant) {
+                        oModel.setProperty("/selectedPlantName", oFound.code + " — " + oFound.name);
+                    }
+                }).catch(function () {});
+        },
+
+        /** The plant of the equipment, for an empty field or one that an earlier equipment filled; a plant the user entered stays. */
+        _proposePlant: function (sEquipmentPlant) {
+            var oModel = this.getView().getModel("pmCreateNotifView");
+            var sPlant = String(sEquipmentPlant || "").trim().toUpperCase();
+            var sCurrent = String(oModel.getProperty("/form/plant") || "").trim().toUpperCase();
+            if (!sPlant || (sCurrent && sCurrent !== this._sEquipmentPlant)) { return; }
+            this._sEquipmentPlant = sPlant;
+            if (sPlant === sCurrent) { return; }
+            this._lastPlant = sPlant; // so that this plant does not clear the equipment it came from
+            oModel.setProperty("/form/plant", sPlant);
+            oModel.setProperty("/selectedPlantName", "");
+            oModel.setProperty("/validation/plantState", "None");
+            oModel.setProperty("/validation/plantText", "");
+            this._showPlantName(sPlant);
+        },
+
+        /** The plant that limits the equipment search. A plant that only came from the equipment does not: the next one may be elsewhere. */
+        _equipmentSearchPlant: function () {
+            var sPlant = String(this.getView().getModel("pmCreateNotifView").getProperty("/form/plant") || "").trim().toUpperCase();
+            return sPlant === this._sEquipmentPlant ? "" : sPlant;
+        },
+
         _applyPlantChange: function (sPlantCode, sPlantName) {
             var oModel = this.getView().getModel("pmCreateNotifView");
             var sNewPlant = String(sPlantCode || "").trim().toUpperCase();
             var sPrevPlant = String(this._lastPlant || "").trim().toUpperCase();
+            this._sEquipmentPlant = "";
             oModel.setProperty("/form/plant", sNewPlant);
             if (sPlantName !== undefined) {
                 oModel.setProperty("/selectedPlantName", sPlantName ? (sNewPlant + " — " + sPlantName) : "");
@@ -367,6 +400,7 @@ sap.ui.define([
             }
             oModel.setProperty("/validation/techObjState", "None");
             oModel.setProperty("/validation/techObjText", "");
+            this._proposePlant(oEquipRow && oEquipRow.plant);
         },
 
         _debouncedSuggest: function (sKey, fnPath, sTargetProp, sQuery, sPlant) {
@@ -378,6 +412,7 @@ sap.ui.define([
             var iSeq = (this._suggestSeq[sKey] || 0) + 1;
             this._suggestSeq[sKey] = iSeq;
             var sPlantSnapshot = sPlant !== undefined ? String(sPlant || "").trim().toUpperCase() : undefined;
+            var sFormPlant = oModel.getProperty("/form/plant");
 
             this._suggestTimers[sKey] = setTimeout(function () {
                 var aArgs = ["query=" + PmListState.encodeODataString(String(sQuery || "").trim())];
@@ -388,7 +423,7 @@ sap.ui.define([
                 ODataClient.get(sUrl)
                     .then(function (res) {
                         if (iSeq !== that._suggestSeq[sKey]) { return; }
-                        if (sPlantSnapshot !== undefined && String(oModel.getProperty("/form/plant") || "").trim().toUpperCase() !== sPlantSnapshot) { return; }
+                        if (sPlantSnapshot !== undefined && oModel.getProperty("/form/plant") !== sFormPlant) { return; }
                         var aRows = (res && Array.isArray(res.value)) ? res.value : (Array.isArray(res) ? res : []);
                         oModel.setProperty(sTargetProp, aRows);
                     })
@@ -420,19 +455,12 @@ sap.ui.define([
             var oMatch = aSugg.find(function (r) { return String(r.code || "").toUpperCase() === sVal; });
             this._applyPlantChange(sVal, oMatch ? oMatch.name : undefined);
             if (sVal && !oMatch) {
-                ODataClient.get("/odata/v4/notification/searchPlants(query=" + PmListState.encodeODataString(sVal) + ")")
-                    .then(function (res) {
-                        var aRows = (res && Array.isArray(res.value)) ? res.value : (Array.isArray(res) ? res : []);
-                        var oFound = aRows.find(function (r) { return String(r.code || "").toUpperCase() === sVal; });
-                        if (oFound && oFound.name && String(oModel.getProperty("/form/plant") || "").trim().toUpperCase() === sVal) {
-                            oModel.setProperty("/selectedPlantName", oFound.code + " — " + oFound.name);
-                        }
-                    }).catch(function () {});
+                this._showPlantName(sVal);
             }
         },
 
         onSuggestEquipment: function (oEvent) {
-            var sPlant = this.getView().getModel("pmCreateNotifView").getProperty("/form/plant");
+            var sPlant = this._equipmentSearchPlant();
             this._debouncedSuggest("equipment", "/odata/v4/notification/searchEquipment", "/equipmentSuggestions", oEvent.getParameter("suggestValue"), sPlant);
         },
 
@@ -465,7 +493,8 @@ sap.ui.define([
                 return;
             }
             var sPlantSnapshot = String(oModel.getProperty("/form/plant") || "").trim().toUpperCase();
-            var sUrl = "/odata/v4/notification/searchEquipment(query=" + PmListState.encodeODataString(sVal) + ",plant=" + PmListState.encodeODataString(sPlantSnapshot) + ")";
+            var sSearchPlant = this._equipmentSearchPlant();
+            var sUrl = "/odata/v4/notification/searchEquipment(query=" + PmListState.encodeODataString(sVal) + ",plant=" + PmListState.encodeODataString(sSearchPlant) + ")";
             ODataClient.get(sUrl)
                 .then(function (res) {
                     if (iSeq !== that._equipLookupSeq) { return; }
@@ -646,7 +675,7 @@ sap.ui.define([
 
         _loadEquipmentVh: function (sQuery, oDialog) {
             var oModel = this.getView().getModel("pmCreateNotifView");
-            var sPlant = String(oModel.getProperty("/form/plant") || "").trim().toUpperCase();
+            var sPlant = this._equipmentSearchPlant();
             var sUrl = "/odata/v4/notification/searchEquipment(query=" + PmListState.encodeODataString(String(sQuery || "").trim()) + ",plant=" + PmListState.encodeODataString(sPlant) + ")";
             if (oDialog) { oDialog.setBusy(true); }
             ODataClient.get(sUrl)
@@ -771,10 +800,11 @@ sap.ui.define([
             }
             var aTypes = oModel.getProperty("/notificationTypes") || [];
             if (aTypes.length > 0) {
-                var oDefaultType = aTypes.find(function (t) { return t.code === "M1"; }) || aTypes[0];
+                var oDefaultType = defaultType(aTypes);
                 oForm.notificationType = oDefaultType.code;
             }
             this._lastPlant = "";
+            this._sEquipmentPlant = "";
             oModel.setProperty("/form", oForm);
             oModel.setProperty("/busy", false); // a request still running belongs to the old form
             oModel.setProperty("/submitBlocked", false);

@@ -294,12 +294,16 @@ service MaintenanceOrderService @(path: '/odata/v4/maintenance-order') {
     action   maintainAccountAssignment(maintenanceOrder: String(12), costCenter: String(10))    returns MaintenanceOrderDetail;
 
     type ValueHelpOption {
-        code               : String(40);
-        name               : String(100);
-        plant              : String(4);
-        functionalLocation : String(40);
-        unit               : String(10);
-        source             : String(40);
+        code                   : String(40);
+        name                   : String(100);
+        plant                  : String(4);
+        planningPlant          : String(4);
+        workCenter             : String(8);
+        workCenterPlant        : String(4);
+        functionalLocation     : String(40);
+        functionalLocationName : String(100);
+        unit                   : String(10);
+        source                 : String(40);
     };
 
     type MaintenanceOrderValueHelps {
@@ -352,8 +356,11 @@ service MaintenanceOrderService @(path: '/odata/v4/maintenance-order') {
     type NotificationOption {
         code               : String(12);
         notificationType   : String(4);
+        orderType          : String(4);
         name               : String(100);
         plant              : String(4);
+        workCenter         : String(8);
+        workCenterPlant    : String(4);
         equipment          : String(40);
         functionalLocation : String(40);
         priority           : String(1);

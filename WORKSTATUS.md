@@ -8,6 +8,7 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Current Status
 
+- **Less manual input on the PM create forms, package P1 (`2026-12-31 16:15 IST`) — PARTIAL (local, not committed, not deployed):** a notification fills order type and work center, equipment fills plants, work center and location, the notification form proposes `BD` and takes the plant from the equipment. Proven with simulated answers in the browser; the SAP reads were checked live, READ-ONLY. The owner confirmed that both forms fill correctly in the local app (`2026-12-31 16:18 IST`). No order or notification was created in SAP by this work. P2 and P3 wait for decisions: `docs/decisions/pm-input-automation-assessment-2026-12-31.md`.
 - **Both PM lists show the name of the creator (`2026-12-31 15:52 IST`) — PARTIAL (local, not committed, not deployed):** never the mark `IP10` and date that SAP writes for orders from maintenance plan scheduling. Checked with live SAP data through the adapters (READ-ONLY) and in the browser with simulated answers; the owner confirmed the names on the orders list in the local app with live SAP data (`2026-12-31 15:54 IST`); the notifications list is not confirmed there yet. Details in the Changes Log.
 
 - **Sign-in reads the SAP roles over one connection (`2026-12-31 14:32 IST`) and remembers the SAP service names for one hour — PASS (live with release `f519abaa`):** on the server 2.5 s until the roles are ready, 6.7 s in the first sign-in after a start; before 14.0 and 30.6 s. The owner approved the checksum of the frozen file `srv/auth/sapRoleMapper.js`; the full suite passes. Details in the Changes Log.
@@ -224,6 +225,41 @@ Checked and shortened on 2026-12-29 11:53 IST. A closed point and its proof are 
 - Mac only: the local `backend` container still runs code from before the AI removal (rebuild it); the image `saps4hana-mm-agent` is unused; the owner removes the AI keys from the local settings files and revokes them at the providers.
 
 ## Changes Log
+
+### 2026-12-31 16:18 IST — Owner confirmed both PM create forms in the local app
+
+- **RESULT:** the owner answered "Yes, both work" to the question whether both create forms fill correctly in the local app. This closes "the pages with a personal SAP sign-in" of the entry below. The owner did not say which values or cases were tried.
+- **CHANGED:** this log only. **TEST DECISION:** EXISTING TEST SUFFICIENT — documentation only (`repoHygiene`, `docsIndex`).
+- **STILL NOT VERIFIED:** a real create with filled values (needs the owner's written "go"); a user who may not read `TQ80`.
+- **NEXT:** the owner decides about the commit on `stable`. Push, pull request and deployment each need their own approval.
+
+### 2026-12-31 16:15 IST — PM create forms fill what SAP already knows (P1 of the automation assessment) — PARTIAL
+
+- **REASON:** the owner approved P1 ("Build P1") of `docs/decisions/pm-input-automation-assessment-2026-12-31.md`.
+- **CHANGED, Create Order:** a notification (picked, typed or handed over) also fills the order type, from SAP customizing `TQ80-AUART` and only if the planning plant has it, and the work center, else that of the equipment. Equipment (picked or typed) fills both plants, work center and functional location. The next equipment replaces what the previous one filled; what the user entered stays. A line above the form says where the values come from. Names beside codes are hidden when they do not belong to the code any more.
+- **CHANGED, Create Notification:** proposes type `BD` instead of `M1` (else the first allowed type). Equipment stands before the plant and fills it.
+- **FIXED on the way:** (1) finding 1 of the assessment entry: the functional location of the previous equipment stayed on the order. (2) Late order types of a plant that was changed meanwhile replaced the right ones.
+- **FILES:** `MaintenanceOrderAdapter.js`, `sapServiceRegistry.js` (`TQ80`), `srv/pm/maintenance-order/service.cds` (new fields in the search answers), both create controllers and views, both `i18n` files, three unit test files (one new: `createMaintenanceFormProposals.test.js`), two E2E files, assessment, `docs/INDEX.md`, `docs/e2e-coverage-matrix.md`.
+- **SAP CONTRACT:** only reads, services already in use: `C_ObjPgTechnicalObject` and `API_MAINTNOTIFICATION` with `MainWorkCenter`, `MainWorkCenterPlant`; `RFC_READ_TABLE` on `TQ80`, as the signed-in user, kept 10 minutes. The create request to SAP is unchanged. A failed read costs the proposal only.
+- **TEST DECISION:** TEST ADDED.
+- **RESULT:** `npm run test:coverage` exit 0: 479 suites, 6251 tests pass, 13 skipped; lines 98.66%, statements 97.37%, branches 86.1%, functions 98.31%. Unit tests alone: lines 98.11%, statements 96.57% (below 98%), branches 84.86% (below 98%), functions 95.41% (below 98%); that run had 1 failure (`sapServiceRegistryContract`: `TQ80` not declared), fixed and passed in the full run after it. Browser with simulated answers: `verifyMaintenanceActions` 32 of 32, `verifyNotificationActions` 19 of 19, 3 cases new. Lint, UI5 lint, UI5 build, CDS compile, secret scan and `git diff --check`: no findings.
+- **SAP CHECK (READ-ONLY, connection user):** one notification gives `ZBDN`, `MECH`, plant `1120`, and the plant has that order type; its equipment gives plants, work center and location. All 25 newest notifications have order type and work center.
+- **NOT VERIFIED:** the pages with a personal SAP sign-in; whether an ordinary user may read `TQ80` (without it the order type stays empty); a real create with filled values (needs the owner's "go"). `ui5-mcp` and `cds-mcp` answered with errors; existing project patterns, UI5 lint and the CDS compiler were used instead.
+- **OPEN:** Create Notification still says that no functional location is installed for machines below another equipment. On Create Order, notification and equipment stand in "Optional Fields", closed at the start.
+- **BACKUP AND ROLLBACK:** no database or SAP change; rollback is the previous app version.
+- **NEXT:** the owner tries both forms in the local app, then decides about the commit.
+
+### 2026-12-31 16:06 IST — Assessment: less manual input on the PM screens — document only, waits for review
+
+- **REASON:** the owner asked for an assessment of every way to reduce manual input on the PM screens, without any implementation.
+- **CHANGED:** new `docs/decisions/pm-input-automation-assessment-2026-12-31.md` and its row in `docs/INDEX.md`. No code, configuration, database or SAP object was changed.
+- **MAIN RESULT:** 18 opportunities (5 P1, 9 P2, 4 P3) and 7 ideas not recommended. The order type and work center of an order can come from its notification (149 of 149 and 143 of 143 matches), plant and work center from the equipment.
+- **FINDINGS (not fixed):** (1) Create Order keeps the functional location of the previous equipment when the equipment is changed (`CreateMaintenanceOrder.controller.js`, `onSelectEquipment`). (2) Create Notification proposes type `M1`; its order type `PM01` is not set up in the eight company plants. (3) The notification screen says that no functional location is installed for machines below another equipment, although SAP has one for 3,293 of them.
+- **SAP:** READ-ONLY: `RFC_READ_TABLE`, function interfaces, service metadata and OData GET, as the connection user. No write was sent. Two early reads used a wrong filter; their numbers were discarded and read again.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — documentation only (`docsIndex`, `repoHygiene`).
+- **RESULT:** `npx jest` on `repoHygiene`, `docsIndex` and `e2eCoverageMatrix`: 16 tests pass; `npm run scan:secrets` and `git diff --check`: exit 0.
+- **NOT VERIFIED:** screens in the browser with a personal SAP sign-in; reads as an ordinary SAP user; SAP's own derivation in a new order (needs a write). **ASSUMPTIONS:** marked INFERRED in the document.
+- **NEXT:** the owner reviews the document, answers its section 9 and approves package 1. No implementation before that.
 
 ### 2026-12-31 15:54 IST — Owner confirmed the creator names on the orders list — PARTIAL (local, not committed, not deployed)
 

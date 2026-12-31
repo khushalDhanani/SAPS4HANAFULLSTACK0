@@ -22,6 +22,12 @@ sap.ui.define([
         return "'" + encodeURIComponent(String(sVal || "").trim().replace(/'/g, "''")) + "'";
     }
 
+    /** SAP numbers with and without leading zeros are the same. */
+    function sameNumber(sA, sB) {
+        var fnPlain = function (s) { return String(s || "").trim().toUpperCase().replace(/^0+/, ""); };
+        return fnPlain(sA) === fnPlain(sB);
+    }
+
     function emptyValidation() {
         return {
             orderTypeState: "None",
@@ -65,6 +71,7 @@ sap.ui.define([
                 canCreate: this._canCreateOrder(),
                 errorText: "",
                 successText: "",
+                filledFromText: "",
                 orderTypes: [],
                 priorities: [],
                 selectedTypeInfo: { summaryText: "" },
@@ -131,6 +138,7 @@ sap.ui.define([
             oModel.setProperty("/successText", "");
             if (bPrefill) {
                 this._applyNotificationData(oPrefill);
+                this._lookupNotification(oPrefill.code, this._applyNotificationProposals);
                 oComp.setModel(null, "pmPrefillOrderNotif");
             }
             this._loadValueHelps(oModel.getProperty("/form/maintenancePlanningPlant"));
@@ -139,8 +147,10 @@ sap.ui.define([
         _loadValueHelps: function (sPlant) {
             var oModel = this.getView().getModel("pmCreateOrderView");
             var sCleanPlant = String(sPlant || "").trim().toUpperCase();
+            var iSeq = this._iTypesSeq = (this._iTypesSeq || 0) + 1;
             oModel.setProperty("/valueHelpBusy", true);
             ODataClient.get(BASE_PATH + "/getValueHelps(plant=" + encodeODataString(sCleanPlant) + ")").then(function (oData) {
+                if (iSeq !== this._iTypesSeq) { return; } // the plant changed meanwhile; its own answer follows
                 oModel.setProperty("/valueHelpBusy", false);
                 var aTypes = Array.isArray(oData && oData.orderTypes) ? oData.orderTypes : [];
                 var aPrios = Array.isArray(oData && oData.priorities) ? oData.priorities : [];
@@ -150,11 +160,13 @@ sap.ui.define([
                 if (sCleanPlant && sCurrentType && aTypes.length > 0 && !aTypes.some(function (t) { return t.code === sCurrentType; })) {
                     oModel.setProperty("/form/maintenanceOrderType", "");
                 }
+                this._sOrderTypesPlant = sCleanPlant;
+                this._proposeOrderType();
                 this._updateTypeInfo();
                 this._updatePriorityInfo();
             }.bind(this)).catch(function () {
-                oModel.setProperty("/valueHelpBusy", false);
-            });
+                if (iSeq === this._iTypesSeq) { oModel.setProperty("/valueHelpBusy", false); }
+            }.bind(this));
         },
 
         _updateTypeInfo: function () {
@@ -241,21 +253,110 @@ sap.ui.define([
         onSelectEquipment: function (oEvent) {
             var oItem = oEvent.getParameter("selectedItem");
             if (oItem) {
-                var oModel = this.getView().getModel("pmCreateOrderView");
                 var sKey = oItem.getKey();
-                var sName = oItem.getAdditionalText ? oItem.getAdditionalText() : "";
-                oModel.setProperty("/form/equipment", sKey);
-                oModel.setProperty("/selectedEquipName", sName ? (sKey + " — " + sName) : "");
-                var aSug = oModel.getProperty("/equipmentSuggestions") || [];
-                var oFound = aSug.find(function (e) { return e.code === sKey; });
-                if (oFound && oFound.plant && !oModel.getProperty("/form/maintenancePlanningPlant")) {
-                    oModel.setProperty("/form/maintenancePlanningPlant", oFound.plant);
-                    oModel.setProperty("/form/maintenancePlant", oFound.plant);
-                }
-                if (oFound && oFound.functionalLocation && !oModel.getProperty("/form/functionalLocation")) {
-                    oModel.setProperty("/form/functionalLocation", oFound.functionalLocation);
-                }
+                var aSug = this.getView().getModel("pmCreateOrderView").getProperty("/equipmentSuggestions") || [];
+                this._applyEquipment(aSug.find(function (e) { return e.code === sKey; }) || { code: sKey });
             }
+        },
+
+        /** A typed number gives the same proposals as a picked one. */
+        onEquipmentChange: function (oEvent) {
+            var sKey = String(oEvent.getParameter("value") || "").trim().toUpperCase();
+            if (sKey === this._sEquipment) { return; } // a picked suggestion also fires "change"
+            this._applyEquipment({ code: sKey });
+            if (sKey) { this._lookupEquipment(sKey, this._applyEquipment); }
+        },
+
+        /**
+         * Puts a proposal into a field that is empty or still holds the previous proposal; what the user entered stays.
+         * bReplace: the value belongs to the notification the user chose, so it replaces the field.
+         */
+        _propose: function (sField, sValue, bReplace) {
+            var oModel = this.getView().getModel("pmCreateOrderView");
+            var sCurrent = String(oModel.getProperty("/form/" + sField) || "").trim();
+            this._mProposed = this._mProposed || {};
+            if (!bReplace && sCurrent && sCurrent !== this._mProposed[sField]) { return; }
+            this._mProposed[sField] = sValue || "";
+            oModel.setProperty("/form/" + sField, sValue || "");
+        },
+
+        /** Runs fnDone with the rows of a search, unless the form was sent or started again meanwhile. A failed read only costs the proposal. */
+        _lookup: function (sCall, fnDone) {
+            var oModel = this.getView().getModel("pmCreateOrderView");
+            var sForm = oModel.getProperty("/idempotencyKey");
+            ODataClient.get(BASE_PATH + "/" + sCall).then(function (oRes) {
+                if (oModel.getProperty("/idempotencyKey") !== sForm || oModel.getProperty("/busy") || oModel.getProperty("/submitBlocked")) { return; }
+                fnDone.call(this, Array.isArray(oRes) ? oRes : ((oRes && oRes.value) || []));
+            }.bind(this)).catch(function () {});
+        },
+
+        _lookupEquipment: function (sCode, fnApply) {
+            this._lookup("searchEquipment(query=" + encodeODataString(sCode) + ",plant='')", function (aRows) {
+                var oRow = aRows.find(function (r) { return sameNumber(r.code, sCode); });
+                if (oRow && sameNumber(this.getView().getModel("pmCreateOrderView").getProperty("/form/equipment"), sCode)) { fnApply.call(this, oRow); }
+            });
+        },
+
+        /** Equipment picked or typed: fills both plants, the work center and the functional location from its SAP master data. */
+        _applyEquipment: function (oRow) {
+            var oModel = this.getView().getModel("pmCreateOrderView");
+            this._sEquipment = oRow.code || "";
+            this._mProposed = Object.assign({}, this._mProposed, { equipment: undefined }); // the user's own choice, not a proposal
+            oModel.setProperty("/form/equipment", this._sEquipment);
+            oModel.setProperty("/selectedEquipName", oRow.name ? (oRow.code + " — " + oRow.name) : "");
+            this._propose("functionalLocation", oRow.functionalLocation); // never the location of the previous equipment
+            oModel.setProperty("/selectedFlName", oRow.functionalLocationName ? (oRow.functionalLocation + " — " + oRow.functionalLocationName) : "");
+            if (!oRow.plant) {
+                if (oRow.code) { this._propose("mainWorkCenter", ""); } // it belonged to the previous equipment
+                oModel.setProperty("/filledFromText", "");
+                return;
+            }
+            var sBefore = oModel.getProperty("/form/maintenancePlanningPlant");
+            this._propose("maintenancePlanningPlant", oRow.planningPlant || oRow.plant);
+            this._propose("maintenancePlant", oRow.plant);
+            this._sEquipmentPlant = this._mProposed.maintenancePlant === oRow.plant ? oRow.plant : "";
+            this._showPlantNames();
+            if (oModel.getProperty("/form/maintenancePlanningPlant") !== sBefore) { this._loadValueHelps(oModel.getProperty("/form/maintenancePlanningPlant")); }
+            this._proposeWorkCenter(oRow);
+            oModel.setProperty("/filledFromText", this.getText("maintOrderUiFilledFromEquipment", [oRow.code], "Filled from equipment {0}. Check the values before you save."));
+        },
+
+        /** SAP looks for the work center in the maintenance plant, so one of another plant is not proposed. */
+        _proposeWorkCenter: function (oRow) {
+            var oModel = this.getView().getModel("pmCreateOrderView");
+            var sPlant = String(oModel.getProperty("/form/maintenancePlant") || "").trim().toUpperCase();
+            var sCode = oRow.workCenter && oRow.workCenterPlant === sPlant ? oRow.workCenter : "";
+            this._propose("mainWorkCenter", sCode);
+            if (sCode && oModel.getProperty("/form/mainWorkCenter") === sCode) {
+                this._showName("searchWorkCenters(query=" + encodeODataString(sCode) + ",plant=" + encodeODataString(sPlant) + ")", sCode, ["/selectedWorkCenterName"]);
+            }
+        },
+
+        /** Shows the SAP name of a filled code. The view hides a name that does not belong to the code in the field. */
+        _showName: function (sCall, sCode, aTargets) {
+            this._lookup(sCall, function (aRows) {
+                var oRow = aRows.find(function (r) { return r.code === sCode; });
+                if (!oRow || !oRow.name) { return; }
+                aTargets.forEach(function (sPath) { this.getView().getModel("pmCreateOrderView").setProperty(sPath, sCode + " — " + oRow.name); }.bind(this));
+            });
+        },
+
+        _showPlantNames: function () {
+            var oModel = this.getView().getModel("pmCreateOrderView");
+            var mTargets = {};
+            [["maintenancePlanningPlant", "/selectedPlanPlantName"], ["maintenancePlant", "/selectedMaintPlantName"]].forEach(function (a) {
+                var sPlant = oModel.getProperty("/form/" + a[0]);
+                if (sPlant) { (mTargets[sPlant] = mTargets[sPlant] || []).push(a[1]); }
+            });
+            Object.keys(mTargets).forEach(function (sPlant) {
+                this._showName("searchPlants(query=" + encodeODataString(sPlant) + ")", sPlant, mTargets[sPlant]);
+            }.bind(this));
+        },
+
+        /** The plant that limits the equipment search. A plant that only came from the equipment does not: the next one may be elsewhere. */
+        _equipmentSearchPlant: function () {
+            var sPlant = this.getView().getModel("pmCreateOrderView").getProperty("/form/maintenancePlant") || "";
+            return sPlant === this._sEquipmentPlant ? "" : sPlant;
         },
 
         onSelectFuncLoc: function (oEvent) {
@@ -272,19 +373,55 @@ sap.ui.define([
         _applyNotificationData: function (oNotif) {
             if (!oNotif) { return; }
             var oModel = this.getView().getModel("pmCreateOrderView");
-            oModel.setProperty("/form/maintenanceNotification", oNotif.code || "");
-            if (oNotif.name) { oModel.setProperty("/form/maintenanceOrderDesc", oNotif.name.slice(0, 40)); }
+            var sCode = oNotif.code || "";
+            this._sNotification = sCode;
+            oModel.setProperty("/form/maintenanceNotification", sCode);
+            this._propose("maintenanceOrderDesc", (oNotif.name || "").slice(0, 40), Boolean(oNotif.name));
+            this._propose("equipment", oNotif.equipment, Boolean(oNotif.equipment));
+            this._sEquipment = oModel.getProperty("/form/equipment");
+            this._propose("functionalLocation", oNotif.functionalLocation, Boolean(oNotif.functionalLocation));
+            this._propose("maintPriority", oNotif.priority, Boolean(oNotif.priority));
+            this._updatePriorityInfo();
             if (oNotif.plant) {
-                oModel.setProperty("/form/maintenancePlanningPlant", oNotif.plant);
-                oModel.setProperty("/form/maintenancePlant", oNotif.plant);
+                this._propose("maintenancePlanningPlant", oNotif.plant, true);
+                this._propose("maintenancePlant", oNotif.plant, true);
+                this._sEquipmentPlant = "";
+                this._showPlantNames();
                 this._loadValueHelps(oNotif.plant);
             }
-            if (oNotif.equipment) { oModel.setProperty("/form/equipment", oNotif.equipment); }
-            if (oNotif.functionalLocation) { oModel.setProperty("/form/functionalLocation", oNotif.functionalLocation); }
-            if (oNotif.priority) {
-                oModel.setProperty("/form/maintPriority", oNotif.priority);
-                this._updatePriorityInfo();
+            oModel.setProperty("/filledFromText", oNotif.name ? this.getText("maintOrderUiFilledFromNotification", [sCode], "Filled from notification {0}. Check the values before you save.") : "");
+            this._applyNotificationProposals(oNotif);
+        },
+
+        /** Order type (SAP customizing of the notification type) and work center. */
+        _applyNotificationProposals: function (oNotif) {
+            this._sOrderTypeProposal = oNotif.orderType || "";
+            this._proposeOrderType();
+            this._proposeWorkCenter(oNotif);
+            var oModel = this.getView().getModel("pmCreateOrderView");
+            var sEquipment = oModel.getProperty("/form/equipment");
+            if (oNotif.notificationType && sEquipment && !oModel.getProperty("/form/mainWorkCenter")) {
+                this._lookupEquipment(sEquipment, this._proposeWorkCenter);
             }
+        },
+
+        /** Reads a notification by its number. */
+        _lookupNotification: function (sCode, fnApply) {
+            this._lookup("searchNotifications(query=" + encodeODataString(sCode) + ")", function (aRows) {
+                var oRow = aRows.find(function (r) { return sameNumber(r.code, sCode); });
+                if (oRow && sameNumber(this.getView().getModel("pmCreateOrderView").getProperty("/form/maintenanceNotification"), sCode)) { fnApply.call(this, oRow); }
+            });
+        },
+
+        /** Only an order type the planning plant has is proposed; without a plant it waits for one. */
+        _proposeOrderType: function () {
+            var oModel = this.getView().getModel("pmCreateOrderView");
+            var sPlant = String(oModel.getProperty("/form/maintenancePlanningPlant") || "").trim().toUpperCase();
+            if (!sPlant || this._sOrderTypesPlant !== sPlant) { return; }
+            var sType = this._sOrderTypeProposal || "";
+            var bAllowed = (oModel.getProperty("/orderTypes") || []).some(function (t) { return t.code === sType; });
+            this._propose("maintenanceOrderType", bAllowed ? sType : "");
+            this._updateTypeInfo();
         },
 
         onSelectNotification: function (oEvent) {
@@ -295,6 +432,13 @@ sap.ui.define([
                 var oFound = aSug.find(function (n) { return n.code === sKey; });
                 this._applyNotificationData(oFound || { code: sKey });
             }
+        },
+
+        onNotificationChange: function (oEvent) {
+            var sCode = String(oEvent.getParameter("value") || "").trim();
+            if (sCode === this._sNotification) { return; } // a picked suggestion also fires "change"
+            this._sNotification = sCode;
+            if (sCode) { this._lookupNotification(sCode, this._applyNotificationData); }
         },
 
         onSuggestNotification: function (oEvent) {
@@ -345,7 +489,7 @@ sap.ui.define([
 
         onSuggestEquipment: function (oEvent) {
             var sVal = oEvent.getParameter("suggestValue") || "";
-            var sPlant = this.getView().getModel("pmCreateOrderView").getProperty("/form/maintenancePlant") || "";
+            var sPlant = this._equipmentSearchPlant();
             this._debouncedSuggest("equip", function () {
                 return ODataClient.get(BASE_PATH + "/searchEquipment(query=" + encodeODataString(sVal) + ",plant=" + encodeODataString(sPlant) + ")");
             }, "/equipmentSuggestions");
@@ -422,21 +566,12 @@ sap.ui.define([
         },
 
         onValueHelpEquipment: function () {
-            var sPlant = this.getView().getModel("pmCreateOrderView").getProperty("/form/maintenancePlant") || "";
+            var sPlant = this._equipmentSearchPlant();
             var fnSearch = function (sQ) { return ODataClient.get(BASE_PATH + "/searchEquipment(query=" + encodeODataString(sQ) + ",plant=" + encodeODataString(sPlant) + ")"); };
             fnSearch("").then(function (aRes) {
                 var aList = Array.isArray(aRes) ? aRes : (aRes && aRes.value ? aRes.value : []);
                 this._openSelectDialog(this.getText("maintOrderUiSelectEquipment", null, "Select Equipment"), aList, function (oSel) {
-                    var oModel = this.getView().getModel("pmCreateOrderView");
-                    oModel.setProperty("/form/equipment", oSel.code);
-                    oModel.setProperty("/selectedEquipName", oSel.name ? (oSel.code + " — " + oSel.name) : "");
-                    if (oSel.plant && !oModel.getProperty("/form/maintenancePlanningPlant")) {
-                        oModel.setProperty("/form/maintenancePlanningPlant", oSel.plant);
-                        oModel.setProperty("/form/maintenancePlant", oSel.plant);
-                    }
-                    if (oSel.functionalLocation && !oModel.getProperty("/form/functionalLocation")) {
-                        oModel.setProperty("/form/functionalLocation", oSel.functionalLocation);
-                    }
+                    this._applyEquipment(oSel);
                 }.bind(this), fnSearch);
             }.bind(this));
         },
@@ -461,6 +596,11 @@ sap.ui.define([
             oModel.setProperty("/selectedEquipName", "");
             oModel.setProperty("/selectedFlName", "");
             oModel.setProperty("/selectedWorkCenterName", "");
+            oModel.setProperty("/selectedPlanPlantName", "");
+            oModel.setProperty("/selectedMaintPlantName", "");
+            oModel.setProperty("/filledFromText", "");
+            this._mProposed = {};
+            this._sEquipment = this._sEquipmentPlant = this._sNotification = this._sOrderTypeProposal = "";
             oModel.setProperty("/idempotencyKey", _newIdempotencyKey("pm-ord-"));
             oModel.setProperty("/form", emptyForm());
             oModel.setProperty("/validation", emptyValidation());

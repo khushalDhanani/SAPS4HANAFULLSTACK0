@@ -747,6 +747,21 @@ class MaintenanceOrderAdapter {
         }
     }
 
+    /** Order type SAP customizing (TQ80) names for each PM notification type. A failed read only costs the proposal. */
+    async _getNotificationOrderTypes() {
+        const cached = this.orderTypeCache.get('byNotificationType');
+        if (cached) return cached;
+        try {
+            const rows = await (this.rfc || new RfcClient()).readTable('TQ80', ['QMART', 'AUART'], ["QMTYP = '01'"]);
+            const map = new Map(rows.map((r) => [String(r.QMART || '').trim(), String(r.AUART || '').trim()]));
+            if (map.size > 0) this.orderTypeCache.set('byNotificationType', map);
+            return map;
+        } catch (err) {
+            LOG.warn(`_getNotificationOrderTypes skipped: ${err?.message || err}`);
+            return new Map();
+        }
+    }
+
     /**
      * Returns order types (filtered by T399X scheduling parameters when plant is provided)
      * and SAP's priorities for Create Maintenance Order value helps.
@@ -874,14 +889,18 @@ class MaintenanceOrderAdapter {
         if (q) {
             filter += ` and ${searchFilter(q, { TechnicalObjectLabel: 40, Equipment: 18, TechnicalObjectDescription: 40 })}`;
         }
-        const select = 'Equipment,TechnicalObjectLabel,TechnicalObjectDescription,MaintenancePlant,MaintenancePlanningPlant,SuperiorTechnicalObjectLabel,SuperiorObjIsEquipOrFuncnlLoc';
+        const select = 'Equipment,TechnicalObjectLabel,TechnicalObjectDescription,MaintenancePlant,MaintenancePlanningPlant,MainWorkCenter,MainWorkCenterPlant,SuperiorTechnicalObjectLabel,SuperiorObjIsEquipOrFuncnlLoc,SuperiorTechnicalObjectName';
         const url = `${TECH_OBJECT_SERVICE}?$filter=${encodeURIComponent(filter)}&$select=${select}&$top=25&$format=json`;
         const res = await this.client.get(url);
         return (res?.data?.d?.results || []).map((r) => ({
             code: String(r.Equipment || r.TechnicalObjectLabel || '').trim(),
             name: String(r.TechnicalObjectDescription || '').trim(),
             plant: String(r.MaintenancePlant || r.MaintenancePlanningPlant || '').trim(),
-            functionalLocation: r.SuperiorObjIsEquipOrFuncnlLoc === 'EAMS_FL' ? String(r.SuperiorTechnicalObjectLabel || '').trim() : ''
+            planningPlant: String(r.MaintenancePlanningPlant || '').trim(),
+            workCenter: String(r.MainWorkCenter || '').trim(),
+            workCenterPlant: String(r.MainWorkCenterPlant || '').trim(),
+            functionalLocation: r.SuperiorObjIsEquipOrFuncnlLoc === 'EAMS_FL' ? String(r.SuperiorTechnicalObjectLabel || '').trim() : '',
+            functionalLocationName: r.SuperiorObjIsEquipOrFuncnlLoc === 'EAMS_FL' ? String(r.SuperiorTechnicalObjectName || '').trim() : ''
         })).filter((r) => r.code);
     }
 
@@ -921,23 +940,28 @@ class MaintenanceOrderAdapter {
             'TechnicalObjectLabel',
             'FunctionalLocationLabelName',
             'MaintenancePlanningPlant',
+            'MainWorkCenter',
+            'MainWorkCenterPlant',
             'MaintPriority'
         ].join(',');
         const parts = [`$select=${select}`, '$orderby=CreationDate desc,CreationTime desc', '$top=25', '$format=json'];
         if (q) {
             parts.push(`$filter=${encodeURIComponent(searchFilter(q, { MaintenanceNotification: 12, NotificationText: 40 }))}`);
         }
-        const res = await this.client.get(`${NOTIF_VH_URL}?${parts.join('&')}`);
+        const [res, orderTypes] = await Promise.all([this.client.get(`${NOTIF_VH_URL}?${parts.join('&')}`), this._getNotificationOrderTypes()]);
         return (res?.data?.d?.results || []).map((r) => {
             const rawCode = String(r.MaintenanceNotification || '').trim();
             const code = /^\d+$/.test(rawCode) ? rawCode.replace(/^0+/, '') : rawCode;
             return {
                 code,
                 notificationType: String(r.NotificationType || '').trim(),
+                orderType: orderTypes.get(String(r.NotificationType || '').trim()) || '',
                 name: String(r.NotificationText || '').trim(),
                 plant: String(r.MaintenancePlanningPlant || '').trim(),
                 equipment: String(r.TechnicalObjectLabel || '').trim(),
                 functionalLocation: String(r.FunctionalLocationLabelName || '').trim(),
+                workCenter: String(r.MainWorkCenter || '').trim(),
+                workCenterPlant: String(r.MainWorkCenterPlant || '').trim(),
                 priority: String(r.MaintPriority || '').trim()
             };
         }).filter((r) => r.code);
