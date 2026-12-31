@@ -34,6 +34,8 @@ Decided once SAP has accepted the user's own password, in this order:
    `AGR_1251`, `AGR_TCODES`, `USOBHASH` and `AGR_1252` READ-ONLY through `SapAuthorizationReader` (the SAP sync's reader,
    technical RFC user) and runs `sapCapabilityMatrix.deriveUserCapabilities`, the same function the SAP sync uses
    (`srv/auth/sapRoleMapper.js`). The plant / warehouse scope of the session comes from the same derivation.
+   Sign-in remembers the service names from `USOBHASH` for one hour (the same for every user); everything about the user
+   is read at each sign-in, and the SAP sync reads all of it each time.
    `config/role-map.json` holds only explicit Viewer overrides of exact SAP role names (`{"<SAP role>": ["Viewer"]}`;
    any other entry is refused at load); an override applies only when that SAP role justifies no write role.
 4. **Defaults**: when nothing is derived, or the BAPI call or the authorization-data read fails or times out, the user gets only
