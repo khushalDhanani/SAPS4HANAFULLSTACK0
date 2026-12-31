@@ -8,6 +8,8 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Current Status
 
+- **Sign-in reads the SAP roles over one connection (`2026-12-31 14:32 IST`) — PARTIAL (local, not committed, not deployed):** the role lookup takes about 3 s instead of 10 to 15 s (READ-ONLY comparison with SAP). The owner approved the checksum of the frozen file `srv/auth/sapRoleMapper.js`; the full suite passes. Details in the Changes Log.
+
 - **Deployments run beside the running version, users keep their sign-in and their postings (`2026-12-30 12:49 IST`) — PASS (release `ac31ac47` runs on the server with the session store; no password question and the notice in open tabs confirmed by the owner; S, A and B reviewed twice, C, D and E once; one finding of E accepted, all others fixed):** changes S, A, B, C, D and E of `egm-reviews/egm_lite_checklist.md`. Change E (notice in open tabs, `2026-12-30 12:38 IST`) is built and reviewed; three findings are fixed, one is accepted. Details in the Changes Log.
 
 - **CI skips duplicate runs for an unchanged file tree (`2026-12-29 18:00 IST`) — PARTIAL (local, not committed, not tried on GitHub):** `tested` / `mark-tested` reuse a passing `ci-passed-<tree>` marker (1-day retention, same repository only, skipped on `workflow_dispatch`). Details in the Changes Log.
@@ -169,6 +171,7 @@ Checked and shortened on 2026-12-29 11:53 IST. A closed point and its proof are 
 
 **1. Ready, needs only the owner's approval**
 
+- Faster sign-in: commit and release. After the release measure one sign-in on the server.
 - At the next planned server reboot, check that `saps4hana-proxy` starts by itself. Decide on automatic Ubuntu updates on the server (switched off).
 - GitHub: require approval for all external contributors, because the runner on the production server belongs to a public repository.
 - Live test of the release lock and the material search on one released order: needs the owner's written "go" that names the environment and the order.
@@ -220,6 +223,31 @@ Checked and shortened on 2026-12-29 11:53 IST. A closed point and its proof are 
 - Mac only: the local `backend` container still runs code from before the AI removal (rebuild it); the image `saps4hana-mm-agent` is unused; the owner removes the AI keys from the local settings files and revokes them at the providers.
 
 ## Changes Log
+
+### 2026-12-31 14:35 IST — Checksum for the faster sign-in approved; full suite passes — PARTIAL (local, not committed, not deployed)
+
+- **WHY:** the owner approved the change to the frozen file `srv/auth/sapRoleMapper.js` described in the entry below ("Approve checksum"). This closes its BLOCKER.
+- **CHANGE:** one digest in `test/unit/auth/permissionsMatchCds.test.js`. No other digest and no application code.
+- **TEST DECISION:** TEST UPDATED — `permissionsMatchCds.test.js` (19 of 19).
+- **VALIDATION:** the files of `test:coverage` in four parallel shards, each exit 0: 477 of 477 suites, 6,221 passed, 13 skipped. Merged coverage meets every limit of `jest.config.js`: lines 98.65%; below 98%: statements 97.36%, branches 86.11%; functions 98.3%. ESLint, secret scan and `git diff --check` pass. Unit-only coverage was not measured again (98.1% lines in the entry below; no application code changed since).
+- **NOT VERIFIED:** a sign-in in the browser with this change; the time on the server.
+- **ROLLBACK:** `git revert`; no data or setting affected. **ASSUMPTIONS:** none.
+- **NEXT:** the owner approves commit and push; pull requests and deployment need their own approval; then measure one sign-in on the server.
+
+### 2026-12-31 14:32 IST — Sign-in reads the SAP roles over one connection — PARTIAL (local, not committed, not deployed)
+
+- **WHY:** the owner reported slow sign-in and approved the fix ("Make the fix"). On the server two sign-ins of 2026-12-31 needed 30.6 s and 14.0 s until the roles were derived (times from the server log). The password check itself is fast: a refused one was answered in 0.15 s.
+- **ROOT CAUSE:** sign-in opened a new SAP connection for each table read, 73 for a user with 99 SAP roles. The role sync had the same fault, fixed on 2026-12-28; sign-in was left out then.
+- **CHANGE:** `srv/auth/sapRoleMapper.js` (`fetchAndMapRolesDetailed`) uses the existing `SapAuthorizationReader.withSharedConnection`. The rules that derive roles, plants and warehouses are unchanged, and a failed read still gives no role. `docs/deployment/rfc-production-readiness.md` names sign-in.
+- **SAP CONTRACT:** unchanged: `RFC_READ_TABLE` on `AGR_1251`, `AGR_TCODES`, `AGR_1252` and `USOBHASH`, as the SAP connection user, with the same timeout and retries.
+- **TEST DECISION:** TEST ADDED — two cases in `test/unit/rfcClientSharedConnection.test.js`; the one for a single connection failed before the fix.
+- **SAP COMPARISON (READ-ONLY, from the development Mac, one user, three runs each):** role lookup 10.5 to 14.7 s with 73 connections before, 2.9 to 3.0 s with 2 connections after. Same reads, same roles and scopes.
+- **VALIDATION:** full suite with coverage exit 1: 476 of 477 suites, 6,220 passed, 13 skipped, **1 failed** (the frozen-file guard, see BLOCKER); lines 98.65%, statements 97.36%, branches 86.12%, functions 98.3%. Unit only: 419 of 420 suites, the same single failure; lines 98.1%; below 98%: statements 96.56%, branches 84.86%, functions 95.37%. ESLint, secret scan, `git diff --check`, `repoHygiene` and `docsIndex` pass. Browser suites not run (no UI change).
+- **BLOCKER:** `permissionsMatchCds.test.js` fails on purpose: `srv/auth/sapRoleMapper.js` is one of the frozen security files. Its checksum is not updated; the owner approves that.
+- **NOT VERIFIED:** a sign-in in the browser with this change, the time on the server, and a network drop during sign-in (unit test only).
+- **OPEN:** 46 of the 73 reads are `USOBHASH`, one after the other. `LOGIN_PERF_DIAGNOSTICS=true` is set in the local `.env` for the measurement; the owner can remove it.
+- **ROLLBACK:** `git revert`; no data or setting affected. **ASSUMPTIONS:** none.
+- **NEXT:** the owner approves the checksum; then run the full suite again; commit, pull requests and deployment need their own approval.
 
 ### 2026-12-30 15:22 IST — Owner confirms the "new version" notice; deployment task finished (PASS)
 

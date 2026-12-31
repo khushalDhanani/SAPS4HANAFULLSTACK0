@@ -319,10 +319,14 @@ async function fetchAndMapRolesDetailed(username, fetchDetail, env = process.env
   let derived;
   try {
     // READ-ONLY table reads under the technical RFC user, the same reads as the SAP sync.
-    const [capabilityMap, agrScopeMap] = await Promise.all([
-      reader.readRoleCapabilitiesViaRfc(agrNames),
-      reader.readRoleOrgScopesViaRfc(agrNames)
+    // One SAP connection for all of them: opening one per read made sign-in slow.
+    const readAll = (r) => Promise.all([
+      r.readRoleCapabilitiesViaRfc(agrNames),
+      r.readRoleOrgScopesViaRfc(agrNames)
     ]);
+    const [capabilityMap, agrScopeMap] = typeof reader.withSharedConnection === 'function'
+      ? await reader.withSharedConnection(readAll)
+      : await readAll(reader);
     const { deriveUserCapabilities } = require('../authorization/sapCapabilityMatrix');
     derived = deriveUserCapabilities({
       validEntries,
