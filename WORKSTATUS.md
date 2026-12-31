@@ -8,7 +8,7 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Current Status
 
-- **Sign-in reads the SAP roles over one connection (`2026-12-31 14:32 IST`) — PARTIAL (live with release `4c8cf45b`):** one sign-in on the server needed 6.7 s until the roles were ready, before 14.0 and 30.6 s; about 3 s from the development Mac. The owner approved the checksum of the frozen file `srv/auth/sapRoleMapper.js`; the full suite passes. Details in the Changes Log.
+- **Sign-in reads the SAP roles over one connection (`2026-12-31 14:32 IST`) and remembers the SAP service names for one hour — PASS (live with release `f519abaa`):** on the server 2.5 s until the roles are ready, 6.7 s in the first sign-in after a start; before 14.0 and 30.6 s. The owner approved the checksum of the frozen file `srv/auth/sapRoleMapper.js`; the full suite passes. Details in the Changes Log.
 
 - **Deployments run beside the running version, users keep their sign-in and their postings (`2026-12-30 12:49 IST`) — PASS (release `ac31ac47` runs on the server with the session store; no password question and the notice in open tabs confirmed by the owner; S, A and B reviewed twice, C, D and E once; one finding of E accepted, all others fixed):** changes S, A, B, C, D and E of `egm-reviews/egm_lite_checklist.md`. Change E (notice in open tabs, `2026-12-30 12:38 IST`) is built and reviewed; three findings are fixed, one is accepted. Details in the Changes Log.
 
@@ -171,7 +171,6 @@ Checked and shortened on 2026-12-29 11:53 IST. A closed point and its proof are 
 
 **1. Ready, needs only the owner's approval**
 
-- Sign-in remembers the SAP service names for one hour (committed to `stable`): release it, then measure two sign-ins in a row on the server.
 - At the next planned server reboot, check that `saps4hana-proxy` starts by itself. Decide on automatic Ubuntu updates on the server (switched off).
 - GitHub: require approval for all external contributors, because the runner on the production server belongs to a public repository.
 - Live test of the release lock and the material search on one released order: needs the owner's written "go" that names the environment and the order.
@@ -223,6 +222,33 @@ Checked and shortened on 2026-12-29 11:53 IST. A closed point and its proof are 
 - Mac only: the local `backend` container still runs code from before the AI removal (rebuild it); the image `saps4hana-mm-agent` is unused; the owner removes the AI keys from the local settings files and revokes them at the providers.
 
 ## Changes Log
+
+### 2026-12-31 15:32 IST — Release `f519abaa` with remembered service names is live and measured — PASS
+
+- **RESULT:** #173 merged into `main` from the owner's GitHub account at 15:28 IST after all checks that ran had passed; deployment approved by the owner (GitHub run 52943882475). Release `f519abaa87b9-20261231153017` runs in `backend-2`. Backup made by the deployment: 2026-12-31 15:30.
+- **VERIFIED ON THE SERVER (READ-ONLY):** `/version` answers with `f519abaa`, the container is healthy, the proxy points to it, `healthcheck.sh` reports nothing, no errors in the log.
+- **MEASURED (server log, two browser sign-ins of the same user by the owner):** 6.73 s until the roles were derived in the first sign-in after the start (15:31:52 IST), 2.49 s in the second (15:32:15 IST). Before today's two releases: 14.0 and 30.6 s. Same derived app roles in both, the same as before.
+- **LIMITS:** one measurement each. The first sign-in after a start, and the first after the names expire (one hour), still needs about 7 s.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — documentation only (`docsIndex`, `repoHygiene`). **ASSUMPTIONS:** none.
+- **ROLLBACK:** `tools/docker/stack.sh back` on the server; no data affected.
+- **NEXT:** none for the sign-in time.
+
+### 2026-12-31 15:27 IST — Pull request #172 merged into `development` after a second run — PARTIAL (not deployed)
+
+- **RESULT:** the owner approved a second run of the failed job and the merge. Attempt 2 of run 52942584908 passed (15 checks passed, 4 skipped); merge commit `405147d0`. `main` and the server are unchanged (`4c8cf45b`).
+- **EVIDENCE:** `passwordRestart.test.js` took 41.7 s this time, 60.9 s in the failed run, on the same commit. This supports the slow CI machine as the cause but does not prove it.
+- **OPEN:** the 60 s limit of these tests has little reserve in CI, so the failure can come back.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — documentation only (`docsIndex`, `repoHygiene`). **ASSUMPTIONS:** none.
+- **NEXT:** the owner decides on the release pull request `development` into `main`; after the deployment measure two sign-ins in a row.
+
+### 2026-12-31 15:23 IST — Pull request #172 (service names remembered at sign-in): one test job failed — BLOCKED (not merged, not deployed)
+
+- **OBSERVED:** `Jest shard 5/5` failed (GitHub run 52942584908), and with it `Build, Test & Validate`. In `test/postgres/passwordRestart.test.js` two of four tests exceeded their 60 s limit; no assertion failed. All other checks that ran passed. The merge into `development` was stopped.
+- **EVIDENCE:** the whole file took 45.4, 50.2, 52.1 and 52.7 s in four earlier passing CI runs, 60.9 s in this one. On the development Mac the same commit `36556cdd` passes 4 of 4 in 14.0 s.
+- **CAUSE (INFERRED):** a slower CI machine and a limit with little reserve; not proven. The tests start real app processes one after the other, with four tests at the same time.
+- **CHANGE:** none; test and limit unchanged. **TEST DECISION:** EXISTING TEST SUFFICIENT — `passwordRestart.test.js`.
+- **ASSUMPTIONS:** none beyond the inferred cause.
+- **NEXT:** the owner decides on a second run of the failed job. If it fails again, look for the slow step before any change of the limit.
 
 ### 2026-12-31 15:17 IST — Sign-in remembers the SAP service names for one hour — PARTIAL (committed to `stable`, not deployed)
 
