@@ -8,7 +8,7 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Current Status
 
-- **Sign-in reads the SAP roles over one connection (`2026-12-31 14:32 IST`) — PARTIAL (local, not committed, not deployed):** the role lookup takes about 3 s instead of 10 to 15 s (READ-ONLY comparison with SAP). The owner approved the checksum of the frozen file `srv/auth/sapRoleMapper.js`; the full suite passes. Details in the Changes Log.
+- **Sign-in reads the SAP roles over one connection (`2026-12-31 14:32 IST`) — PARTIAL (live with release `4c8cf45b`):** one sign-in on the server needed 6.7 s until the roles were ready, before 14.0 and 30.6 s; about 3 s from the development Mac. The owner approved the checksum of the frozen file `srv/auth/sapRoleMapper.js`; the full suite passes. Details in the Changes Log.
 
 - **Deployments run beside the running version, users keep their sign-in and their postings (`2026-12-30 12:49 IST`) — PASS (release `ac31ac47` runs on the server with the session store; no password question and the notice in open tabs confirmed by the owner; S, A and B reviewed twice, C, D and E once; one finding of E accepted, all others fixed):** changes S, A, B, C, D and E of `egm-reviews/egm_lite_checklist.md`. Change E (notice in open tabs, `2026-12-30 12:38 IST`) is built and reviewed; three findings are fixed, one is accepted. Details in the Changes Log.
 
@@ -171,7 +171,7 @@ Checked and shortened on 2026-12-29 11:53 IST. A closed point and its proof are 
 
 **1. Ready, needs only the owner's approval**
 
-- Faster sign-in: commit and release. After the release measure one sign-in on the server.
+- Sign-in remembers the SAP service names for one hour (committed to `stable`): release it, then measure two sign-ins in a row on the server.
 - At the next planned server reboot, check that `saps4hana-proxy` starts by itself. Decide on automatic Ubuntu updates on the server (switched off).
 - GitHub: require approval for all external contributors, because the runner on the production server belongs to a public repository.
 - Live test of the release lock and the material search on one released order: needs the owner's written "go" that names the environment and the order.
@@ -223,6 +223,39 @@ Checked and shortened on 2026-12-29 11:53 IST. A closed point and its proof are 
 - Mac only: the local `backend` container still runs code from before the AI removal (rebuild it); the image `saps4hana-mm-agent` is unused; the owner removes the AI keys from the local settings files and revokes them at the providers.
 
 ## Changes Log
+
+### 2026-12-31 15:17 IST — Sign-in remembers the SAP service names for one hour — PARTIAL (committed to `stable`, not deployed)
+
+- **REASON:** 46 of the 73 SAP reads at sign-in were `USOBHASH` (hash to service name, the same for every user). The owner asked for a faster sign-in.
+- **CHANGE:** `srv/integration/s4hana/admin/SapAuthorizationReader.js`: a reader keeps the names it found for one hour. Hashes without a name and failed reads are not remembered and are asked again. Sign-in uses one reader for the life of the process; the SAP sync creates a new reader each time, so it still reads everything. The user's roles, authorizations and plants are read at every sign-in. Also `docs/architecture/sign-in-and-roles.md`.
+- **EFFECT ON SECURITY:** a changed service name in SAP reaches sign-in after at most one hour. A failed read still gives no service rights (`ok: false`).
+- **TEST DECISION:** TEST ADDED — 3 cases in `test/unit/integration/sapAuthorizationReaderEdges.test.js`. Two fail on the old code; the third (a failed read is not remembered) guards the new code and also passes on the old.
+- **MEASURED (READ-ONLY, from the development Mac, one user, 99 SAP roles):** first sign-in 8.4 s (4.5 s of it in `BAPI_USER_GET_DETAIL`), the next three 1.5 to 1.7 s with 2 `USOBHASH` reads instead of 46; a fresh reader 3.1 s. Same roles and scopes in all five (same hash).
+- **TESTED:** full suite in 5 parts, all exit 0: 477 suites, 6,224 passed, 13 skipped. Unit-only lines 98.11%; merged lines 98.65%, statements 97.36%, branches 86.12%, functions 98.3%, all thresholds met. ESLint, secret scan and `git diff --check` pass.
+- **NOT VERIFIED:** a browser sign-in with this change; the time on the server. The first sign-in after a restart is not faster.
+- **ROLLBACK:** revert the change; no data affected. **ASSUMPTIONS:** none.
+- **NEXT:** pull request into `development`, then the release.
+
+### 2026-12-31 15:12 IST — Release `4c8cf45b` with the faster sign-in is live and measured — PARTIAL
+
+- **RESULT:** #170 and #171 merged after their checks passed (the image job of #170 at the second run), deployment approved by the owner (GitHub run 52941228664). Release `4c8cf45b9fb5-20261231150958` runs in `backend`. Newest backup before it: 2026-12-31 02:00.
+- **VERIFIED ON THE SERVER (READ-ONLY):** `/version` answers with `4c8cf45b`, the container is healthy, the proxy points to it, `healthcheck.sh` reports nothing, no errors in the log.
+- **MEASURED (server log, one sign-in by the owner at 15:12:11 IST):** 6.7 s until the roles were derived; the same measurement gave 30.6 s and 14.0 s in the morning. The derived app roles are the same as in the morning. The 2.9 to 3.0 s measured from the development Mac were not reached.
+- **UNKNOWN:** why the server needs longer than the Mac. One sign-in only, 87 s after the start of the new version.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — documentation only (`docsIndex`, `repoHygiene`).
+- **OPEN:** 46 of the 73 SAP reads are `USOBHASH` (service names, the same for every user), one after the other. Keeping their answers in memory for a limited time would remove most of the remaining reads.
+- **ROLLBACK:** `tools/docker/stack.sh back` on the server; no data affected. **ASSUMPTIONS:** none.
+- **NEXT:** the owner decides on the `USOBHASH` reads.
+
+### 2026-12-31 14:57 IST — Pull request #170 for the faster sign-in; one failed check run again — PARTIAL (committed as `ec3907aa`, not merged, not deployed)
+
+- **CHANGE:** none in code. The fix is committed as `ec3907aa`, pushed to `stable` and in pull request #170 into `development`. This replaces "not committed" in the two entries below.
+- **FAILED CHECK:** "Self-hosted image build and smoke test", in `tools/docker/deploy-test.js`: during `stack.sh back` one page request of about 950 requests ended with `SocketError: other side closed`. Every other check in it passed, and so did all other jobs that ran.
+- **CAUSE (INFERRED):** the proxy reloads its configuration at the switch and closes idle connections; the test sent a request on one of them at that moment and does not repeat it. Not reproduced. The pull request changes only the SAP role lookup, not the proxy, the scripts or the pages.
+- **ACTION:** the failed job was started again; result not known at the time of writing. The test is unchanged.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — `deploy-test.js`.
+- **OPEN:** if it happens again, find out whether a user can notice it (a browser may repeat such a request; not verified) before the test is changed.
+- **NEXT:** read the result of the new run; the owner approves the merge into `development`.
 
 ### 2026-12-31 14:35 IST — Checksum for the faster sign-in approved; full suite passes — PARTIAL (local, not committed, not deployed)
 
