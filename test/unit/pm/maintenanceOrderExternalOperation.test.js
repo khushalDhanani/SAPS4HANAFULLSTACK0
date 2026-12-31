@@ -201,6 +201,8 @@ describe('Add Operation dialog: external operation', () => {
             ['Approved', 'Success'], ['Waiting for approval', 'Warning'], ['Rejected', 'Error'], ['No approval set up in SAP', 'Error'],
             ['Requisition deleted', 'None'], ['Approval status not available', 'None'], ['', 'None']
         ]);
+        expect([c.formatRequisitionType('ZNB', false), c.formatRequisitionType('NB', true), c.formatRequisitionType('', false)])
+            .toEqual(['Type ZNB', 'Type NB is not ZNB, the type for external work. Contact Purchasing.', '']);
         expect(['PM02', 'pm03', 'PM01', undefined].map((k) => [c.isPurchased(k), c.isExternalService(k), c.formatAddOperationWidth(k)]))
             .toEqual([[true, false, '32rem'], [true, true, '72rem'], [false, false, '32rem'], [false, false, '32rem']]);
     });

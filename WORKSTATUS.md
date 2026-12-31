@@ -8,6 +8,8 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Current Status
 
+- **Type of the purchase requisition on `PM02`/`PM03` operations (`2026-12-31 17:14 IST`) — PARTIAL (committed on `stable`, not pushed, not deployed):** the order shows the type and warns when it is not `ZNB`. SAP needs no change of the type: it is `ZNB` already.
+- **No approval email for purchase requisitions (`2026-12-31 16:56 IST`) — BLOCKED (SAP team):** cause found, READ-ONLY: the release codes have no workflow and no approver. The owner chose the SAP workflow; the setup request is `docs/decisions/requisition-approval-workflow-setup-2026-12-31.md`. Nothing is changed in SAP.
 - **Approval of external work (`PM02`, `PM03`) with the release strategy of SAP (`2026-12-31 16:45 IST`) — PARTIAL (committed on `stable`, not pushed, not deployed):** the order shows the approval status of each purchase requisition; the new role `MaintenanceApprover` gets a list of the waiting ones and can approve, never their own. Rejecting stays in `ME54N`. Proven with simulated answers; the reads were checked live, READ-ONLY. **No approval was posted in SAP yet.** Details in the Changes Log.
 - **Less manual input on the PM create forms, package P1 (`2026-12-31 16:15 IST`) — PARTIAL (local, not committed, not deployed):** a notification fills order type and work center, equipment fills plants, work center and location, the notification form proposes `BD` and takes the plant from the equipment. Proven with simulated answers in the browser; the SAP reads were checked live, READ-ONLY. The owner confirmed that both forms fill correctly in the local app (`2026-12-31 16:18 IST`). No order or notification was created in SAP by this work. P2 and P3 wait for decisions: `docs/decisions/pm-input-automation-assessment-2026-12-31.md`.
 - **Both PM lists show the name of the creator (`2026-12-31 15:52 IST`) — PARTIAL (local, not committed, not deployed):** never the mark `IP10` and date that SAP writes for orders from maintenance plan scheduling. Checked with live SAP data through the adapters (READ-ONLY) and in the browser with simulated answers; the owner confirmed the names on the orders list in the local app with live SAP data (`2026-12-31 15:54 IST`); the notifications list is not confirmed there yet. Details in the Changes Log.
@@ -197,6 +199,7 @@ Checked and shortened on 2026-12-29 11:53 IST. A closed point and its proof are 
 
 **3. SAP Basis, ABAP or IT**
 
+- Approval email for requisitions, by purchasing group, first `130` and `131`: the approvers are confirmed (2026-12-31), deputies are open; the SAP team follows `docs/decisions/requisition-approval-workflow-setup-2026-12-31.md`.
 - Approval of external work: purchasing groups `001` to `003`, `137` to `140` and requisition type `NB` have no release strategy, so SAP asks for no approval there. A change of price or quantity keeps a given approval (`T161S`, indicator `G`). SAP lets a creator release the own requisition (25 of 83); only the app stops that.
 - `SAP_ALL` (H4, High): a new connection user with the small role, `docs/deployment/sap-connection-user-role.md`. Also the 6 technical users and 7 locked personal users that hold it.
 - Off-server copy of `/opt/sap/backups/*.age` every day (H5, N5): IT confirms.
@@ -229,6 +232,44 @@ Checked and shortened on 2026-12-29 11:53 IST. A closed point and its proof are 
 - Mac only: the local `backend` container still runs code from before the AI removal (rebuild it); the image `saps4hana-mm-agent` is unused; the owner removes the AI keys from the local settings files and revokes them at the providers.
 
 ## Changes Log
+
+### 2026-12-31 17:14 IST — Maintenance order shows the type of the purchase requisition and warns when it is not `ZNB` — PARTIAL (committed on `stable`, not pushed)
+
+- **REASON:** the owner asked that requisitions of external work use type `ZNB`, and that the app shows the type and warns about another one.
+- **FOUND (READ-ONLY, `DS4`, client 220):** all 122 requisitions of `PM02`/`PM03` operations that could be read are `ZNB` with a release strategy (3 more not found since 2024). Source: `TCOKT-BART_001`, order category 30. Seven `NB` requisitions for maintenance orders, not made from the order, have no strategy. Details in `docs/decisions/requisition-approval-workflow-setup-2026-12-31.md`. No customizing change is needed for the type.
+- **CHANGED:** `srv/integration/s4hana/pm/maintenance-order/requisitionApproval.js` (one more field in the read that exists), `srv/pm/maintenance-order/service.cds` (`requisitionType`, `requisitionTypeWrong`), `MaintenanceOrderDetail.view.xml`, `ExternalOperation.js`, both i18n files, tests, `docs/e2e-coverage-matrix.md`, the setup request.
+- **TEST DECISION:** TEST ADDED, `requisitionApproval.test.js`; TEST UPDATED, `maintenanceOrderExternalOperation.test.js` and `verifyMaintenanceActions.e2e.js`.
+- **RESULT:** `npm run test:coverage` exit 0: 481 suites, 6316 tests pass, 13 skipped; lines 98.66%. After that only the wording of the warning, comments and documents changed; then unit tests alone: 424 suites, 5645 tests pass, lines 98.13%, statements 96.59%, branches 84.91%, functions 95.45% (the last three below 98%); that run ends with exit 1, because functions of `srv/authorization` (not changed here) reach 88.59% of 90% without the integration tests; the full run meets it. Browser with simulated answers on an isolated server without SAP: `verifyMaintenanceActions` 36 of 36; the five approval and external cases again after the new wording: pass. Installed Google Chrome was used. ESLint, UI5 lint, CDS compile, secret scan, `git diff --check`: no findings.
+- **SAP:** READ-ONLY only. Order `4000058467` read through the changed adapter: operation `0020`, requisition `10046581`, type `ZNB`, waiting; the `PM01` operation has none.
+- **NOT VERIFIED:** the warning with a real `NB` requisition (none is linked to an operation); the approval email (SAP setup open). `ui5-mcp` and `cds-mcp` failed; UI5 lint and `cds compile` were used instead.
+- **ASSUMPTIONS:** none for the code. **ROLLBACK:** revert this change; no data is stored.
+- **NEXT:** the owner decides on push and deployment; the SAP team makes the workflow settings.
+
+### 2026-12-31 17:01 IST — Approvers of purchasing groups `130` and `131` confirmed — BLOCKED (SAP team)
+
+- **REASON:** the owner confirmed that the contacts of both groups are the approvers ("Yes, both").
+- **CHANGED:** setup request only: decision recorded, plants in use added (read READ-ONLY in `DS4`, client 220). Both users are unlocked and have an email address. The names are left out because the repository is public.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — documentation only (`docsIndex`, `repoHygiene`).
+- **NEXT:** the SAP team makes the settings; after that a READ-ONLY check of them, then one test requisition with the owner's written "go".
+
+### 2026-12-31 17:00 IST — Setup request: approval email by purchasing group — BLOCKED (SAP team)
+
+- **REASON:** the owner wants the standard email to go to the approver of the purchasing group.
+- **CHANGED:** `docs/decisions/requisition-approval-workflow-setup-2026-12-31.md` only: each purchasing group has its own release group, so SAP can choose the approver by group; start with `130` and `131`.
+- **FOUND (READ-ONLY, `DS4`, client 220):** 37 groups have a contact with an email address. In 13 the contact holds the release right by role, in 24 not.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — documentation only (`docsIndex`, `repoHygiene`).
+- **NOT VERIFIED:** that the contact is the approver (INFERRED); rights that come from profiles outside roles.
+- **NEXT:** the owner confirms the approvers of `130` and `131`; the SAP team makes the settings.
+
+### 2026-12-31 16:56 IST — No approval email for purchase requisition `10046581`: cause found, setup request written — BLOCKED (SAP team)
+
+- **REASON:** the owner reported that the approval email is not sent, asked for the cause first, then chose "SAP workflow" instead of an email from the app.
+- **CAUSE (CONFIRMED):** `T16FC-FRGWF` is empty ("No Workflow") for `D4`/`10` and all other codes; no approver is entered; no notification job exists. SAP therefore creates no work item and no email. Mail sending itself works. The app sends mail only for user locks and password expiry.
+- **CHANGED:** new `docs/decisions/requisition-approval-workflow-setup-2026-12-31.md` and its row in `docs/INDEX.md`. No code, configuration, database or SAP object was changed.
+- **SAP:** READ-ONLY, `RFC_READ_TABLE` in `DS4`, client 220, as the connection user. No write, no test email, no workflow restart.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — documentation only (`docsIndex`, `repoHygiene`).
+- **NOT VERIFIED:** the event of this requisition (the purchasing events checked in the trace are from October 2025); whether the workflow tasks are general tasks; arrival in a mailbox; the production system. **ASSUMPTIONS:** marked INFERRED in the document.
+- **NEXT:** the owner names the approver and a deputy for group `130` and gives the document to the SAP team.
 
 ### 2026-12-31 16:45 IST — Approval of external maintenance operations (`PM02`, `PM03`) — PARTIAL
 

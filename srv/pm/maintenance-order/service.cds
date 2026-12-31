@@ -84,6 +84,8 @@ service MaintenanceOrderService @(path: '/odata/v4/maintenance-order') {
         purchaseRequisition : String(10);
         purchaseRequisitionItem : String(5);
         approvalStatus      : String(10); // APPROVED, PENDING, REJECTED, NONE (no release strategy), DELETED, UNKNOWN (not read)
+        requisitionType     : String(4); // document type; external operations only, empty when not read
+        requisitionTypeWrong : Boolean;  // not the type for external work
     };
 
     type MaintenanceOrderComponentItem {

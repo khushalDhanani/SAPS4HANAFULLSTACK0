@@ -14,8 +14,10 @@ const { safeRollback } = require('../bapiRollback');
 const REQUISITION_ITEMS = '/sap/opu/odata/sap/C_PURREQUISITION_FS_SRV/C_PurRequisitionItemFs';
 const ORDER_OPERATIONS = '/sap/opu/odata/sap/API_MAINTENANCEORDER;v=2/MaintenanceOrderOperation';
 // SAP calculates PurReqnItemTotalAmount from the four fields after the currency and answers 0 when they are not asked for (live 2026-12-31).
-const REQUISITION_FIELDS = 'PurchaseRequisition,PurchaseRequisitionItem,PurReqnReleaseStatus,IsDeleted,PurchasingGroup,CreatedByUser,CreatedByUserFullName,PurReqCreationDate,PurReqnItemTotalAmount,PurReqnItemCurrency,PurchaseRequisitionPrice,PurReqnPriceQuantity,RequestedQuantity,BaseUnit';
+const REQUISITION_FIELDS = 'PurchaseRequisition,PurchaseRequisitionItem,PurchaseRequisitionType,PurReqnReleaseStatus,IsDeleted,PurchasingGroup,CreatedByUser,CreatedByUserFullName,PurReqCreationDate,PurReqnItemTotalAmount,PurReqnItemCurrency,PurchaseRequisitionPrice,PurReqnPriceQuantity,RequestedQuantity,BaseUnit';
 const EXTERNAL_KEYS = Object.freeze(['PM02', 'PM03']);
+// SAP gives this document type to requisitions of maintenance orders (TCOKT), and their release strategies need it (read READ-ONLY on 2026-12-31).
+const APPROVAL_TYPE = 'ZNB';
 // Release status of a requisition (domain BANPR, read READ-ONLY on 2026-12-31). 02: active without a release strategy.
 const APPROVAL = Object.freeze({ '02': 'NONE', '03': 'PENDING', '04': 'PENDING', '05': 'APPROVED', '08': 'REJECTED' });
 const PAGE = 2000;
@@ -95,18 +97,24 @@ function toRequisition(rows) {
     };
 }
 
-/** READ-ONLY: sets approvalStatus on operations and components with a requisition. The order opens also when this read fails. */
+/** READ-ONLY: sets approvalStatus on operations and components with a requisition, and its document type on external operations. The order opens also when this read fails. */
 async function addApprovalStatus(client, order) {
     const lines = [...order.operations, ...order.components].filter((line) => line.purchaseRequisition);
     if (!lines.length) return order;
-    let status = new Map();
+    let items = new Map();
     try {
         const rows = await readItems(client, lines.map((line) => line.purchaseRequisition));
-        status = new Map(rows.map((row) => [itemKey(row.PurchaseRequisition, row.PurchaseRequisitionItem), approvalOf(row)]));
+        items = new Map(rows.map((row) => [itemKey(row.PurchaseRequisition, row.PurchaseRequisitionItem), row]));
     } catch (err) {
         LOG.warn(`Approval status of order ${order.maintenanceOrder} not read: ${err?.message || err}`);
     }
-    lines.forEach((line) => { line.approvalStatus = status.get(itemKey(line.purchaseRequisition, line.purchaseRequisitionItem)) || 'UNKNOWN'; });
+    lines.forEach((line) => {
+        const row = items.get(itemKey(line.purchaseRequisition, line.purchaseRequisitionItem));
+        line.approvalStatus = row ? approvalOf(row) : 'UNKNOWN';
+        if (!EXTERNAL_KEYS.includes(line.controlKey)) return;
+        line.requisitionType = text(row?.PurchaseRequisitionType);
+        line.requisitionTypeWrong = Boolean(line.requisitionType) && line.requisitionType !== APPROVAL_TYPE && !row.IsDeleted;
+    });
     return order;
 }
 

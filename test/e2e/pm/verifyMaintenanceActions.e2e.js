@@ -656,15 +656,16 @@ const CASES = [
         }
     },
     {
-        name: 'Approval status: the order shows number and status of each requisition, also of a purchased component',
+        name: 'Approval status: the order shows number, type and status of each requisition, also of a purchased component',
         order: order('REL', {
-            operations: ['APPROVED', 'PENDING', 'NONE'].map((approvalStatus, i) => ({ ...operation20, operation: `00${i + 2}0`, controlKey: 'PM02', purchaseRequisition: `1000000${i}`, approvalStatus })),
+            operations: ['APPROVED', 'PENDING', 'NONE'].map((approvalStatus, i) => ({ ...operation20, operation: `00${i + 2}0`, controlKey: 'PM02', purchaseRequisition: `1000000${i}`, approvalStatus, requisitionType: i === 2 ? 'NB' : 'ZNB', requisitionTypeWrong: i === 2 })),
             components: [{ ...component10, purchaseRequisition: '10000009', approvalStatus: 'REJECTED' }]
         }),
         run: async (s) => {
             const errs = [];
             const text = await ui(s, 'pmOrderOperationsTable').innerText();
-            ['10000000', 'Approved', '10000001', 'Waiting for approval', '10000002', 'No approval set up in SAP'].filter((t) => !text.includes(t)).forEach((t) => errs.push(`operations do not show ${t}`));
+            ['10000000', 'Approved', '10000001', 'Waiting for approval', '10000002', 'No approval set up in SAP', 'Type ZNB', 'Type NB is not ZNB'].filter((t) => !text.includes(t)).forEach((t) => errs.push(`operations do not show ${t}`));
+            same(errs, 'warnings about the type', await ui(s, 'pmOrderOperationsTable').getByText('is not ZNB').count(), 1);
             await ui(s, 'pmOrderComponentsTable').scrollIntoViewIfNeeded();
             const parts = await ui(s, 'pmOrderComponentsTable').innerText();
             ['10000009', 'Rejected'].filter((t) => !parts.includes(t)).forEach((t) => errs.push(`components do not show ${t}`));

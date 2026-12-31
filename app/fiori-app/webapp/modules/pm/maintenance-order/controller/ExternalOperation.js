@@ -51,6 +51,13 @@ sap.ui.define([
         formatApprovalState: function (sStatus) {
             return { APPROVED: "Success", PENDING: "Warning", REJECTED: "Error", NONE: "Error" }[sStatus] || "None";
         },
+        /** Document type of the requisition, with a warning when it is not the one for external work. */
+        formatRequisitionType: function (sType, bWrong) {
+            if (!sType) { return ""; }
+            return bWrong
+                ? this.getText("maintOrderUiRequisitionTypeWrong", [sType], "Type " + sType + " is not ZNB, the type for external work. Contact Purchasing.")
+                : this.getText("maintOrderUiRequisitionType", [sType], "Type " + sType);
+        },
         formatAddOperationWidth: function (sControlKey) { return isKey(sControlKey, "PM03") ? "72rem" : "32rem"; },
 
         /** What the operation needs beside its own fields, or null after telling the user what is missing. */

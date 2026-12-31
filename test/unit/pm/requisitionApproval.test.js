@@ -6,7 +6,7 @@ const { approvePending, markOwn } = require('../../../srv/pm/maintenance-order/r
 const { setDbScope } = require('../../../srv/auth/dbScopeContext');
 
 const item = (more = {}) => ({
-    PurchaseRequisition: '10046476', PurchaseRequisitionItem: '00010', PurReqnReleaseStatus: '03', IsDeleted: false, PurchasingGroup: '127',
+    PurchaseRequisition: '10046476', PurchaseRequisitionItem: '00010', PurchaseRequisitionType: 'ZNB', PurReqnReleaseStatus: '03', IsDeleted: false, PurchasingGroup: '127',
     CreatedByUser: 'MAKER', CreatedByUserFullName: 'E2E Maker', PurReqCreationDate: '/Date(1798502400000)/', PurReqnItemTotalAmount: '30000.00', PurReqnItemCurrency: 'INR',
     PurchaseRequisitionPrice: '30000.00', PurReqnPriceQuantity: '1', RequestedQuantity: '1', ...more
 });
@@ -49,6 +49,21 @@ describe('approval status of an order', () => {
             expect(operations.map((o) => o.approvalStatus)).toEqual([undefined, expected]);
             expect(components[0].approvalStatus).toBe('UNKNOWN'); // SAP returned no item 20
         });
+
+    test.each([['ZNB', false, 'PM02', 'ZNB', false], ['NB', false, 'PM03', 'NB', true], ['NB', true, 'PM02', 'NB', false], [undefined, false, 'PM02', '', false], ['NB', false, 'PM01', undefined, undefined]])(
+        'type %s, deleted %s, operation %s', async (PurchaseRequisitionType, IsDeleted, controlKey, requisitionType, requisitionTypeWrong) => {
+            const { client } = setup({ items: [item({ PurchaseRequisitionType, IsDeleted })] });
+            const { operations: [line] } = await addApprovalStatus(client, { operations: [{ controlKey, purchaseRequisition: '10046476', purchaseRequisitionItem: '10' }], components: [] });
+            expect([line.requisitionType, line.requisitionTypeWrong]).toEqual([requisitionType, requisitionTypeWrong]);
+            expect(decodeURIComponent(client.get.mock.calls[0][0])).toContain('PurchaseRequisitionType,');
+        });
+
+    test('no type and no warning when the requisition cannot be read', async () => {
+        const { client } = setup();
+        client.get.mockRejectedValue(new Error('403'));
+        const { operations: [line] } = await addApprovalStatus(client, { operations: [{ controlKey: 'PM02', purchaseRequisition: '1', purchaseRequisitionItem: '10' }], components: [] });
+        expect(line).toMatchObject({ approvalStatus: 'UNKNOWN', requisitionType: '', requisitionTypeWrong: false });
+    });
 
     test('the order opens although the status cannot be read, and nothing is read without a requisition', async () => {
         const failed = setup({ items: [Object.assign([], []), new Error('x')] });

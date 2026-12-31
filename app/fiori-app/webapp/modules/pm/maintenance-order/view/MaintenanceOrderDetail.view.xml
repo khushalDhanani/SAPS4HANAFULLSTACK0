@@ -248,6 +248,10 @@
                                             <VBox>
                                                 <Text text="{pmOrderDetail>purchaseRequisition}" />
                                                 <ObjectStatus
+                                                    text="{parts: ['pmOrderDetail>requisitionType', 'pmOrderDetail>requisitionTypeWrong'], formatter: '.formatRequisitionType'}"
+                                                    state="{= ${pmOrderDetail>requisitionTypeWrong} ? 'Warning' : 'None' }"
+                                                    visible="{= !!${pmOrderDetail>requisitionType} }" />
+                                                <ObjectStatus
                                                     text="{path: 'pmOrderDetail>approvalStatus', formatter: '.formatApprovalText'}"
                                                     state="{path: 'pmOrderDetail>approvalStatus', formatter: '.formatApprovalState'}"
                                                     visible="{= !!${pmOrderDetail>approvalStatus} }" />
