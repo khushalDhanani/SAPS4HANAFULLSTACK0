@@ -46,7 +46,7 @@
                                     <f:fields><Text text="{= ${pmMaintNotifsView>/selectedNotification/createdTime} ? (${path: 'pmMaintNotifsView>/selectedNotification/createdDate', formatter: '.formatDisplayDate'} + ' ' + ${pmMaintNotifsView>/selectedNotification/createdTime}) : ${path: 'pmMaintNotifsView>/selectedNotification/createdDate', formatter: '.formatDisplayDate'} }" /></f:fields>
                                 </f:FormElement>
                                 <f:FormElement label="{i18n>maintNotifsColCreatedBy}">
-                                    <f:fields><Text text="{= ${pmMaintNotifsView>/selectedNotification/createdBy} || '—' }" /></f:fields>
+                                    <f:fields><Text text="{= ${pmMaintNotifsView>/selectedNotification/createdByName} || '—' }" /></f:fields>
                                 </f:FormElement>
                             </f:formElements>
                         </f:FormContainer>

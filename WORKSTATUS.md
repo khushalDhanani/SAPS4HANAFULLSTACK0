@@ -8,6 +8,8 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Current Status
 
+- **Both PM lists show the name of the creator (`2026-12-31 15:52 IST`) — PARTIAL (local, not committed, not deployed):** never the mark `IP10` and date that SAP writes for orders from maintenance plan scheduling. Checked with live SAP data through the adapters (READ-ONLY) and in the browser with simulated answers; the owner confirmed the names on the orders list in the local app with live SAP data (`2026-12-31 15:54 IST`); the notifications list is not confirmed there yet. Details in the Changes Log.
+
 - **Sign-in reads the SAP roles over one connection (`2026-12-31 14:32 IST`) and remembers the SAP service names for one hour — PASS (live with release `f519abaa`):** on the server 2.5 s until the roles are ready, 6.7 s in the first sign-in after a start; before 14.0 and 30.6 s. The owner approved the checksum of the frozen file `srv/auth/sapRoleMapper.js`; the full suite passes. Details in the Changes Log.
 
 - **Deployments run beside the running version, users keep their sign-in and their postings (`2026-12-30 12:49 IST`) — PASS (release `ac31ac47` runs on the server with the session store; no password question and the notice in open tabs confirmed by the owner; S, A and B reviewed twice, C, D and E once; one finding of E accepted, all others fixed):** changes S, A, B, C, D and E of `egm-reviews/egm_lite_checklist.md`. Change E (notice in open tabs, `2026-12-30 12:38 IST`) is built and reviewed; three findings are fixed, one is accepted. Details in the Changes Log.
@@ -222,6 +224,46 @@ Checked and shortened on 2026-12-29 11:53 IST. A closed point and its proof are 
 - Mac only: the local `backend` container still runs code from before the AI removal (rebuild it); the image `saps4hana-mm-agent` is unused; the owner removes the AI keys from the local settings files and revokes them at the providers.
 
 ## Changes Log
+
+### 2026-12-31 15:54 IST — Owner confirmed the creator names on the orders list — PARTIAL (local, not committed, not deployed)
+
+- **VERIFIED BY THE OWNER:** the orders list in the local app (port 4004, own SAP sign-in) shows names. This closes the open browser check of the entry below for the orders list.
+- **NOT VERIFIED:** the notifications list, the order page and the notification dialog in the browser with live SAP data.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — documentation only (`docsIndex`, `repoHygiene`). **ASSUMPTIONS:** none.
+- **NEXT:** commit to `stable` after the owner's approval.
+
+### 2026-12-31 15:52 IST — "Created By" shows a name, never `IP10` and a date — PARTIAL (local, not committed, not deployed)
+
+- **REASON:** the owner: end users do not understand values like `IP1020261231`; show the name of the creator. This replaces "show the SAP user ID" of the entry below.
+- **ROOT CAUSE (live, READ-ONLY, 58,130 PM orders):** the SAP job that schedules maintenance plans (report `RISTRA20`) writes `IP10` and the date into `AUFK-ERNAM`, not a user. 57,816 orders have this mark and all of them belong to a maintenance plan. The app showed the SAP value correctly. `MHIO`/`MHIS-USERMOD` are empty in the orders checked. 52,554 of these orders have a notification, almost all of them created within one minute of the order; its creator is the user the job ran under. 5,262 orders (June and December 2025) have no notification.
+- **CHANGED:** new `srv/integration/s4hana/pm/creatorNames.js`. An order with the mark takes the creator of its notification (`API_MAINTNOTIFICATION`, with the rights of the signed-in user). The names of the users come from the view `USER_ADDR`, read as the SAP connection user and only for the creators shown. New field `createdByName` in the orders list, the order detail and the notifications list; `createdByUser` and `createdBy` stay unchanged. Both lists, the order page and the notification dialog show the name. No name in SAP: the user ID. No notification: "Automatic (maintenance plan)".
+- **FILES:** `creatorNames.js`, `MaintenanceOrderAdapter.js`, `MaintenanceNotificationAdapter.js`, `sapServiceRegistry.js`, both PM `service.cds`, `MaintenanceOrders.view.xml`, `MaintenanceOrderDetail.view.xml`, `MaintenanceNotifications.view.xml`, `NotificationDetailDialog.fragment.xml`, both i18n files (`pmCreatedByPlan`), `test/unit/pm/creatorNames.test.js` (new), `test/unit/pm/maintenanceOrderAdapter.test.js`, `test/e2e/pm/verifyPmScreens.e2e.js`, `docs/deployment/sap-connection-user-role.md`, `docs/e2e-coverage-matrix.md`.
+- **INTEGRATION CHECK:** (1) `API_MAINTNOTIFICATION/MaintenanceNotification` and `USER_ADDR`, both already used by the app; (2) `$filter` on up to 50 notification numbers, answers come without leading zeros; (3) signed-in user for the notifications, connection user for the names; (4) `USER_ADDR` is already in the role of the connection user, no new SAP right; (5) reads only; a failed read costs the name, never the list. Notifications not readable for a user: "Automatic (maintenance plan)".
+- **TEST DECISION:** TEST ADDED (`creatorNames.test.js`, 9 cases) and TEST UPDATED (`verifyPmScreens.e2e.js` fails when a row shows the mark; call count in `maintenanceOrderAdapter.test.js`).
+- **TESTED LIVE (READ-ONLY, changed adapters with the connection user):** 325 orders on four pages and one order detail: 321 orders with the mark, none shown with it. 200 notifications have a name or user ID. First page 1.2 s cold, 0.4 s after that.
+- **TESTED IN THE BROWSER (simulated answers, 1440, 768 and 375 px):** all 12 steps PASS; a run in which the service returns the mark as name fails, as intended. `npm run lint`, UI5 lint, `cds compile srv/`, secret scan, UI5 build, `git diff --check`: exit 0.
+- **COVERAGE:** unit tests alone: lines 98.11%, statements 96.57%, branches 84.86%, functions 95.4%; 421 suites, 5562 tests pass, 13 skipped. `npm run test:coverage`: exit 0; lines 98.66%, statements 97.37%, branches 86.11%, functions 98.31%; 478 suites, 6233 tests pass, 13 skipped. `creatorNames.js`: lines 100%, branches 79.41%. Below 98%: statements and branches in both runs, functions in the unit run.
+- **FOR THE OWNER:** (1) the job runs under one user, so nearly all orders and notifications show that same user, the shared user case of the request; (2) that user has only the user ID as name in SAP, and four other creators have no name: SAP master data (`SU01`), not an app fault.
+- **NOT VERIFIED:** the lists in the browser with live SAP data under a personal SAP user. `cds-mcp` could not compile the model ("Failed to compile CDS model") and the UI5 API reference was not reachable; `cds compile` and UI5 lint were used instead.
+- **SAP:** READ-ONLY; no write was sent. **ASSUMPTIONS:** the creator of the notification stands for the creator of the order, because one job run makes both.
+- **ROLLBACK:** revert the files above; no data affected.
+- **NEXT:** the owner reloads the orders list on the local app. Commit only with the owner's approval.
+
+### 2026-12-31 15:42 IST — "Created By" on both PM lists — PARTIAL (local, not committed, not deployed)
+
+- **CHANGED:** Maintenance Orders and Maintenance Notifications have a "Created By" column before Date with the SAP user ID (`createdByUser`, `createdBy`, both from SAP `CreatedByUser`), "—" when empty. Below 1024 px it is in the pop-in with its label. UI only: no service, adapter or database change. No PM controller or CSS rule depended on six columns.
+- **FILES:** `MaintenanceOrders.view.xml`, `MaintenanceNotifications.view.xml`, `i18n.properties`, `i18n_en.properties` (new key `pmColCreatedBy`), `test/e2e/pm/verifyPmScreens.e2e.js`, `docs/e2e-coverage-matrix.md`, `egm-reviews/created_by_lists_plan.md`, `egm-reviews/goldfish_review_report.md`.
+- **REASON:** request of the repository owner: see in the list who created a document. The plan was reviewed once by two fresh reviewers; the owner accepted the fixes and ended the loop after round 1.
+- **TEST DECISION:** TEST UPDATED — `verifyPmScreens.e2e.js` expects seven cells and checks the creator of every row on both lists at 1440, 768 and 375 px. It fails when no row has a creator.
+- **TESTED:** the updated suite with simulated list answers on a private server of this working tree: all 12 steps PASS (25 rows, some without a creator); the same run with no creator at all fails in the 6 creator steps, as intended. Screenshots checked by eye. `npm run lint`, `npm --prefix app/fiori-app run lint`, `npm run scan:secrets`, `git diff --check`: exit 0. `npx jest test/unit/pm test/unit/frontend test/unit/tools test/unit/controller`: 94 suites, 1347 tests pass. UI5 build (`ui5 build --all`, output outside the repository): exit 0.
+- **COVERAGE:** unit tests alone (`npx jest test/unit --coverage --coverageThreshold='{}'`): lines 98.11%, statements 96.56%, branches 84.87%, functions 95.37%; 420 suites, 5553 tests pass, 13 skipped. `npm run test:coverage`: exit 0; lines 98.65%, statements 97.36%, branches 86.12%, functions 98.3%; 477 suites, 6224 tests pass, 13 skipped. Below 98%: statements and branches in both runs, functions in the unit run.
+- **FAILED RUNS:** (1) on port 4004 every sign-in of the test user was refused with 401, then 429, because `LOCAL_DEV_PASSWORD` is not set; (2) on the private server with a generated test password the sign-in worked, but both lists answered 401 "Please sign in with your SAP credentials". The Playwright browser is not installed on this computer; the installed Google Chrome was used with an empty profile, through a script outside the repository.
+- **LIVE (reported by the owner from the local app):** the orders list shows a creator from SAP, `IP1020261231`. This is not a personal user ID. INFERRED, not confirmed: SAP writes `IP10` and the date when the scheduling of a maintenance plan creates the order. Evidence: a row in `test/unit/pm/maintenanceOrderAdapter.test.js:166` (order type Preventive Maintenance, with a maintenance plan) has the creator `IP1020261127` and a creation time in the night of that date. The app shows the SAP value unchanged, as requested.
+- **NOT VERIFIED:** the notifications list with live SAP data, the E2E suite with live SAP data, and whether the order with `IP1020261231` has a maintenance plan. The UI5 API reference of ui5-mcp was not reachable; the new column repeats the settings of the Equipment and Date columns.
+- **KNOWN LIMIT:** the search finds a creator on the notifications list but not on the orders list (`MaintenanceNotificationAdapter.js:547`, `MaintenanceOrderAdapter.js:234`). Not changed.
+- **SAP:** READ-ONLY; no write was sent. **ASSUMPTIONS:** none.
+- **ROLLBACK:** revert the files above; no data affected.
+- **NEXT:** open the order with `IP1020261231` and check that it has a maintenance plan; look at the notifications list with live data (READ-ONLY). Commit only with the owner's approval.
 
 ### 2026-12-31 15:32 IST — Release `f519abaa` with remembered service names is live and measured — PASS
 

@@ -288,7 +288,8 @@ const CAP_SERVICE_ENTITLEMENTS = Object.freeze({
     ]),
     tables: Object.freeze(['JEST', 'TJ02T', 'TJ30T', 'T399X', 'T356_T', 'MAKT', 'MARA', 'MARC', 'RESB', 'EQST', 'TPST', 'STPO', 'T001L', 'CSKT',
       'DRAD', 'DRAW', 'TDWO', // drawings linked in SAP (orderDocuments.js)
-      'ASMD', 'ASMDT' // services for external operations (serviceLines.js)
+      'ASMD', 'ASMDT', // services for external operations (serviceLines.js)
+      'USER_ADDR' // names of the creators (creatorNames.js)
     ])
   }),
   MaintenanceNotificationService: Object.freeze({
@@ -296,7 +297,7 @@ const CAP_SERVICE_ENTITLEMENTS = Object.freeze({
     readOData: Object.freeze(['API_MAINTNOTIFICATION', 'EAM_ORDER_MONITOR', 'EAM_OBJPG_TECHNICALOBJECT_SRV']),
     writeOData: Object.freeze([]),
     rfcFunctions: Object.freeze(['BAPI_ALM_NOTIF_CREATE', 'BAPI_ALM_NOTIF_SAVE', 'BAPI_ALM_NOTIF_GET_DETAIL', 'BAPI_TRANSACTION_COMMIT', 'BAPI_TRANSACTION_ROLLBACK', 'BAPI_USER_GETLIST', 'AUTHORITY_CHECK', 'RFC_READ_TABLE']),
-    tables: Object.freeze(['TQ80', 'TQ80_T', 'T356', 'T356_T'])
+    tables: Object.freeze(['TQ80', 'TQ80_T', 'T356', 'T356_T', 'USER_ADDR'])
   }),
   DashboardService: Object.freeze({
     module: 'dashboard',

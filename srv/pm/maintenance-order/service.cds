@@ -31,6 +31,7 @@ service MaintenanceOrderService @(path: '/odata/v4/maintenance-order') {
         maintOrderCreationDate     : String(10); // formatted YYYY-MM-DD (UTC fallback)
         maintOrderCreationDateTime : String(30); // ISO UTC timestamp for browser-timezone display
         createdByUser              : String(12);
+        createdByName              : String(80); // empty: created by maintenance plan scheduling, user not known
     };
 
     type MaintenanceOrderListResult {
@@ -127,6 +128,7 @@ service MaintenanceOrderService @(path: '/odata/v4/maintenance-order') {
         maintOrderCreationDate     : String(10);
         maintOrderCreationDateTime : String(30);
         createdByUser              : String(12);
+        createdByName              : String(80); // empty: created by maintenance plan scheduling, user not known
         costCenter                 : String(10);
         controllingArea            : String(4);
         operations                 : array of MaintenanceOrderOperationItem;

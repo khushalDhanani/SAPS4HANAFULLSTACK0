@@ -10,6 +10,7 @@ const { orderStatusMatcher } = require('./orderStatusTable');
 const TtlCache = require('../../../../common/TtlCache');
 const { classifyBapiReturn } = require('../maintenance-notification/mapper');
 const { resolveFunctionalLocationInternal } = require('../resolveFunctionalLocation');
+const { orderCreatorNames } = require('../creatorNames');
 const gatePass = require('./gatePass');
 const { serviceTables, searchServices } = require('./serviceLines');
 
@@ -329,6 +330,7 @@ class MaintenanceOrderAdapter {
         this.flCache = new TtlCache({ defaultTtlMs: 10 * 60 * 1000, maxEntries: 1000 });
         this.statusScanCache = new TtlCache({ defaultTtlMs: 5 * 60 * 1000, maxEntries: 20 });
         this.statusCache = new TtlCache({ defaultTtlMs: 30 * 60 * 1000, maxEntries: 5 });
+        this.creatorCache = new TtlCache({ defaultTtlMs: 30 * 60 * 1000, maxEntries: 5000 });
     }
 
     async _getStatusMaps() {
@@ -462,16 +464,17 @@ class MaintenanceOrderAdapter {
         if (!Array.isArray(items) || items.length === 0) return items;
 
         const flIds = items.map((item) => item.functionalLocation).filter(Boolean);
-        const [plantMap, orderTypeMap, flMap, statusMaps] = await Promise.all([
+        const [plantMap, orderTypeMap, flMap, statusMaps, creatorNames] = await Promise.all([
             this._getPlantMap(),
             this._getOrderTypeMap(),
             flIds.length > 0 ? this._getFunctionalLocationMap(flIds) : Promise.resolve(new Map()),
-            this._getStatusMaps()
+            this._getStatusMaps(),
+            orderCreatorNames({ rfc: this.rfc || new RfcClient(), client: this.client, cache: this.creatorCache }, items)
         ]);
         const sysMap = statusMaps?.sysMap || new Map();
         const userMap = statusMaps?.userMap || new Map();
 
-        return items.map((item) => {
+        return items.map((item, i) => {
             const fl = flMap.get(item.functionalLocation);
             const statusInfo = _resolveStatusInfo(item.systemStatusText, item.userStatusText, sysMap, userMap);
             return {
@@ -480,6 +483,7 @@ class MaintenanceOrderAdapter {
                 maintenanceOrderTypeName: orderTypeMap.get(item.maintenanceOrderType) || '',
                 functionalLocationLabel: fl ? fl.label : '',
                 functionalLocationName: fl ? fl.name : '',
+                createdByName: creatorNames[i],
                 statusLabel: statusInfo.statusLabel,
                 statusState: statusInfo.statusState,
                 statusTooltip: statusInfo.statusTooltip
