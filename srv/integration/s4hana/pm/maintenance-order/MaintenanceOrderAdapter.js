@@ -9,6 +9,7 @@ const { searchFilter } = require('../../searchTerm');
 const { orderStatusMatcher } = require('./orderStatusTable');
 const TtlCache = require('../../../../common/TtlCache');
 const { classifyBapiReturn } = require('../maintenance-notification/mapper');
+const { translateBapiErrors } = require('../bapiErrorTranslator');
 const { resolveFunctionalLocationInternal } = require('../resolveFunctionalLocation');
 const { orderCreatorNames } = require('../creatorNames');
 const gatePass = require('./gatePass');
@@ -1316,7 +1317,7 @@ class MaintenanceOrderAdapter {
             if (ret.hasFailure) {
                 await _safeRollback(call);
                 throw Object.assign(
-                    new Error(ret.errors.map((e) => e.message).filter(Boolean).join('; ') || 'SAP rejected the maintenance order (BAPI_ALM_ORDER_MAINTAIN).'),
+                    new Error(translateBapiErrors(ret, { fallback: 'SAP rejected the maintenance order (BAPI_ALM_ORDER_MAINTAIN).', log: LOG, context: 'createOrder' })),
                     { status: 400, code: 'SAP_BAPI_ERROR', $sanitize: false, sapMessages: ret.all }
                 );
             }
@@ -1379,7 +1380,7 @@ class MaintenanceOrderAdapter {
             if (ret.hasFailure) {
                 await _safeRollback(call);
                 throw Object.assign(
-                    new Error(ret.errors.map((e) => e.message).filter(Boolean).join('; ') || 'SAP rejected BAPI_ALM_ORDER_MAINTAIN.'),
+                    new Error(translateBapiErrors(ret, { fallback: 'SAP rejected BAPI_ALM_ORDER_MAINTAIN.', log: LOG, context: `maintainOrder (${orderNo})` })),
                     { status: 400, code: 'SAP_BAPI_ERROR', $sanitize: false, sapMessages: ret.all }
                 );
             }
