@@ -8,6 +8,7 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Current Status
 
+- **Dependabot alerts fixed in `app/fiori-app` (`2027-01-01 15:02 IST`) — PARTIAL (local, not committed, not pushed; 2 root alerts upstream-blocked):** updated `app/fiori-app/package.json` `overrides` (`glob` `^14.0.6` -> `^15.0.21`, `minimatch` `^11.0.8` -> `^11.0.33`, added `tar: ^8.2.4` and `parse5: ^8.1.1`) and regenerated `app/fiori-app/package-lock.json`. Resolves **13/15** open GitHub Dependabot alerts (`#201`–`#202` `glob`, `#177`–`#187` `tar`). Remaining **2/15** open alerts (`#203` high `ws@8.23.3`, `#199` low `tar8@8.1.9`) are bundled inside `@sap/cds-dk@10.2.2` (latest on npm) and cannot be overridden via npm `overrides`. `npm run scan:dependencies`, `npm audit --omit=dev` (root & Fiori), `ui5lint`, `ui5 build --all`, and `git diff --check` **PASS**.
 - **SAP BAPI error translation for Request Gate & PM (`2027-01-01 14:05 IST`) — COMPLETE (local, not committed, not pushed; no live SAP write):** added shared `bapiErrorTranslator.js` using 13 live-verified `DS4CLNT220` `T100` messages (`M3 352`, `M3 206`, `M7 238`, `M3 757`, `M3 351`, `M3 354`, `M3 058`, `M7 078`, `M7 232`, `M7 249`, `M3 305`, `M3 353`, `BAPI 001`/`BUS2093`). Preserved `MESSAGE_V1`–`V4` in `classifyBapiReturn`, suppressed consequential `BAPI 001` when root-cause errors exist while logging raw messages, deduplicated outputs, and added `RESB` check in `gatePass.js` when SAP returns no reservation number. `npm run test:coverage` exit 0 (**484/484 suites, 6,368 passed, 13 skipped**; statements `97.37%`, branches `86.07%`, functions `98.28%`, lines `98.65%`), `verifyMaintenanceActions.e2e.js` **36/36 PASS**, CDS compile, backend/UI5 lint, and `git diff --check` clean.
 - **Request Gate Pass audit & fixes (`2027-01-01 13:54 IST`) — PASS (committed `eb6b84e1` and pushed to `origin/stable`; no live SAP write):** fixed unsorted `RESB` items in `gatePass.js`, item normalization/dedup, removed hardcoded `RECEIVING_PLANT = "1520"` in `GatePass.js`, added same-plant UI validation (`maintOrderUiGatePassSamePlant`), and guarded `onChangeGatePassCode` against stale `sendingStorageLocation` name lookups.
 - **Dev dependency vulnerabilities reduced (`2027-01-01 13:48 IST`) — PARTIAL (local, not committed, not pushed):** production audit (`npm audit --omit=dev`, `app/fiori-app`, `npm run scan:dependencies`) remains **0 vulnerabilities**. Full `npm audit` dropped from **38 (24 moderate, 14 high) -> 8 (2 low, 6 high)** via safe `overrides` (`@isaacs/nonrecursive-glob-match`, `glob`, `minimatch`, `parse5`, `tar`, `ws`) + `npm update js-yaml`. Remaining 8 are dev-only (`pacote` major bump in `@ui5/project`, and `tar8`/`ws` bundled inside `@sap/cds-dk@10.2.2`). `npm run lint`, `ui5lint`, `cds compile`, and `test/unit/pm/` (38/38, 637 tests) PASS.
@@ -237,6 +238,23 @@ Checked and shortened on 2026-12-29 11:53 IST. A closed point and its proof are 
 - Mac only: the local `backend` container still runs code from before the AI removal (rebuild it); the image `saps4hana-mm-agent` is unused; the owner removes the AI keys from the local settings files and revokes them at the providers.
 
 ## Changes Log
+
+### 2027-01-01 15:02 IST — Fix open Dependabot alerts in `app/fiori-app` — PARTIAL (local, not committed, not pushed; 2 root alerts upstream-blocked)
+
+- **REASON:** user requested fixing all open Dependabot alerts on GitHub (`15` open: `13` in `app/fiori-app/package-lock.json`, `2` in root `package-lock.json`).
+- **CHANGED:** `app/fiori-app/package.json` (`overrides`: `glob` `^14.0.6` -> `^15.0.21`, `minimatch` `^11.0.8` -> `^11.0.33`, added `tar: ^8.2.4` and `parse5: ^8.1.1`) and regenerated `app/fiori-app/package-lock.json` (`glob@15.0.21`, `tar@8.2.4`, `minimatch@11.0.33`, `parse5@8.1.1`).
+- **FIXED (13/15 Dependabot alerts):** `#201`, `#202` (`glob`), `#177`–`#187` (`tar`). Also cleared `parse5` (`GHSA-wp8c-jm64-5g84`) from `app/fiori-app` `npm audit` (10 -> 4 high; remaining 4 are `pacote` dev-only under `@ui5/project`/`@ui5/cli`/`@ui5/linter`).
+- **BLOCKED UPSTREAM (2/15 Dependabot alerts):** `#203` (high `ws@8.23.3`, patched `8.23.4`) and `#199` (low `tar8@8.1.9`, patched `8.2.1`) are bundled inside `@sap/cds-dk@10.2.2` (`node_modules/@sap/cds-dk/node_modules/ws` and `node_modules/@sap/cds-dk/node_modules/tar8`). Confirmed `@sap/cds-dk` latest on npm is `10.2.2`; npm `overrides` cannot override bundled dependencies inside a published tarball.
+- **TEST DECISION:** TEST NOT POSSIBLE — dependency override fix; verified via production scans, `ui5lint`, and `ui5 build --all`.
+- **RESULT:**
+  - `npm --prefix app/fiori-app install` -> exit 0.
+  - `npm --prefix app/fiori-app audit` -> exit 1 (`4` high, all dev-only `pacote 11.2.7 - 21.5.0`; `glob`, `tar`, and `parse5` cleared).
+  - `npm run scan:dependencies` -> exit 0 (Root: 0 vulnerabilities; Fiori App: 0 vulnerabilities).
+  - `npm audit --omit=dev && npm --prefix app/fiori-app audit --omit=dev` -> exit 0 (0 vulnerabilities each).
+  - `npm --prefix app/fiori-app run lint` (`ui5lint`) -> exit 0 (no findings).
+  - `npm --prefix app/fiori-app run build` (`ui5 build --all`) -> exit 0 (succeeded in 1.17 s).
+  - `git diff --check` -> exit 0.
+- **NEXT:** await explicit user approval before committing and pushing to `origin/stable` so GitHub Dependabot rescans and closes the 13 `app/fiori-app` alerts; monitor `@sap/cds-dk > 10.2.2` for `#203` and `#199`.
 
 ### 2027-01-01 14:05 IST — Verified SAP standard BAPI error translation for Request Gate & PM — COMPLETE (local, not committed, not pushed; no live SAP write)
 
