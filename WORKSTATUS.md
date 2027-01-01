@@ -8,7 +8,8 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Current Status
 
-- **Add Component backend-driven defaults and dialog optimization (`2027-01-01 13:43 IST`) — PASS (local, not committed, not deployed; live SAP write proven on DS4 order `4000058569`):** op `0010`, comp `0010`, material `8000009748`, qty `10 NOS`, plant `1520`, SLoc `FB02`, item cat `L`, reservation `560022` created via `MaintenanceOrderAdapter.addComponent` (`BAPI_ALM_ORDER_MAINTAIN` + `BAPI_TRANSACTION_COMMIT` + `API_MAINTENANCEORDER;v=2` read-back); existing comp on op `0050` untouched. Post-fix `npm run test:coverage` exit 0 (483/483 suites, 6,346 passed, lines `98.64%`), `verifyMaintenanceActions.e2e.js` 36/36 PASS.
+- **Dev dependency vulnerabilities reduced (`2027-01-01 13:48 IST`) — PARTIAL (local, not committed, not pushed):** production audit (`npm audit --omit=dev`, `app/fiori-app`, `npm run scan:dependencies`) remains **0 vulnerabilities**. Full `npm audit` dropped from **38 (24 moderate, 14 high) -> 8 (2 low, 6 high)** via safe `overrides` (`@isaacs/nonrecursive-glob-match`, `glob`, `minimatch`, `parse5`, `tar`, `ws`) + `npm update js-yaml`. Remaining 8 are dev-only (`pacote` major bump in `@ui5/project`, and `tar8`/`ws` bundled inside `@sap/cds-dk@10.2.2`). `npm run lint`, `ui5lint`, `cds compile`, and `test/unit/pm/` (38/38, 637 tests) PASS.
+- **Add Component backend-driven defaults and dialog optimization (`2027-01-01 13:43 IST`) — PASS (committed `d52bcb96` and pushed to `origin/stable`; live SAP write proven on DS4 order `4000058569`):** op `0010`, comp `0010`, material `8000009748`, qty `10 NOS`, plant `1520`, SLoc `FB02`, item cat `L`, reservation `560022` (`RSPOS 0002`, existing `FB01` is `RSPOS 0001`). Post-fix `npm run test:coverage` exit 0 (483/483 suites, 6,346 passed, lines `98.64%`), `verifyMaintenanceActions.e2e.js` 36/36 PASS.
 - **Add Operation backend-driven defaults and dialog optimization (`2027-01-01 13:20 IST`) — PASS (local, not committed, not deployed; live SAP write proven on DS4 order `4000058569`):** `PM01` (`0030`), `PM02` (`0040`, PR `10046583` `ZNB` `PENDING`), and `PM03` (`0050`, PR `10046584` `ZNB` `PENDING`) created via `MaintenanceOrderAdapter.addOperation` (`BAPI_ALM_ORDER_MAINTAIN` + `BAPI_TRANSACTION_COMMIT` + `API_MAINTENANCEORDER;v=2` read-back); existing ops `0010`/`0020` untouched. Full `npm run test:coverage` exit 0 (482/482 suites, 6,335 passed, lines `98.67%`), `verifyMaintenanceActions.e2e.js` 36/36 PASS, live READ-ONLY `T001K`/`T001`/`T024W` verified.
 - **Type of the purchase requisition on `PM02`/`PM03` operations (`2026-12-31 17:14 IST`) — PARTIAL (committed on `stable`, not pushed, not deployed):** the order shows the type and warns when it is not `ZNB`. SAP needs no change of the type: it is `ZNB` already.
 - **No approval email for purchase requisitions (`2026-12-31 16:56 IST`) — BLOCKED (SAP team):** cause found, READ-ONLY: the release codes have no workflow and no approver. The owner chose the SAP workflow; the setup request is `docs/decisions/requisition-approval-workflow-setup-2026-12-31.md`. Nothing is changed in SAP.
@@ -234,6 +235,19 @@ Checked and shortened on 2026-12-29 11:53 IST. A closed point and its proof are 
 - Mac only: the local `backend` container still runs code from before the AI removal (rebuild it); the image `saps4hana-mm-agent` is unused; the owner removes the AI keys from the local settings files and revokes them at the providers.
 
 ## Changes Log
+
+### 2027-01-01 13:48 IST — Fix npm devDependency vulnerabilities (38 -> 8; prod 0) — PARTIAL (local, not committed, not pushed)
+
+- **REASON:** user asked to fix vulnerabilities after GitHub Dependabot reported 23 alerts on default branch.
+- **FOUND:** `npm audit --omit=dev` (root and `app/fiori-app`) already reported **0** production vulnerabilities. Full `npm audit` reported **38** devDependency findings (24 moderate, 14 high). Blind `npm audit fix --dry-run` would have downgraded `node-gyp` and added vulnerable `tar@6.2.1` (38 -> 44 findings), so it was rejected.
+- **CHANGED:** `package.json` `overrides` (`@isaacs/nonrecursive-glob-match` `^1.1.15`, `glob` `^15.0.21`, `minimatch` `^11.0.33`, `parse5` `^8.1.1`, `tar` `^8.2.4`, `ws` `^8.23.4`) + `npm install` + `npm update js-yaml` (`package-lock.json`).
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — `npm run scan:dependencies`, `npm run lint`, `npm --prefix app/fiori-app run lint`, `npx cds compile srv/ --to json`, `npx jest test/unit/pm/`.
+- **RESULT:**
+  - `npm audit --omit=dev` (root & `app/fiori-app`) and `npm run scan:dependencies`: **0 vulnerabilities**, exit 0.
+  - Full `npm audit`: **38 -> 8** (2 low, 6 high; 0 moderate, 0 critical). Remaining: `pacote` (`<=21.5.0`, under `@ui5/project`, major bump `22.x` not forced) and `tar8`/`ws` (**bundled** inside `@sap/cds-dk@10.2.2`, latest release).
+  - `npm run lint`, `npm --prefix app/fiori-app run lint`, `npx cds compile srv/ --to json`, `git diff --check`: 0 issues.
+  - `npx jest test/unit/pm/`: **38/38 suites, 637/637 tests PASS**.
+- **NEXT:** await user approval to commit/push `package.json`, `package-lock.json`, and `WORKSTATUS.md`. Revisit `tar8`/`ws` when SAP releases `@sap/cds-dk > 10.2.2` and `pacote` when `@ui5/project` updates it.
 
 ### 2027-01-01 13:43 IST — Controlled live SAP write proof of Add Component on order `4000058569` — PASS
 
