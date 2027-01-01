@@ -186,6 +186,58 @@ describe('BusinessConfigResolver and AuthorizationCache with Redis', () => {
     releaseInv1();
     expect((await chainedResolve).salesOrganization).toBe('3000');
     expect(order).toEqual(['start-1', 'end-1', 'start-2', 'end-2', 'sync-ver']);
+
+    // Case 4: cross-process rotation synced by an unrelated resolve() prevents stale in-flight resolve() from poisoning L1.
+    const rotL2 = fakeRedis();
+    let releasePlantA;
+    let plantACount = 0;
+    const resolverD = new BusinessConfigResolver({
+      sapCustomizing: async ({ plant }) => {
+        if (plant === '1120') {
+          plantACount += 1;
+          if (plantACount === 1) {
+            return await new Promise((resolve) => {
+              releasePlantA = () => resolve({ salesOrganization: 'OLD1', distributionChannel: '10', division: '00' });
+            });
+          }
+          return { salesOrganization: 'NEW2', distributionChannel: '10', division: '00' };
+        }
+        return { salesOrganization: '3000', distributionChannel: '10', division: '00' };
+      },
+      redis: rotL2
+    });
+    const inFlightA = resolverD.resolve({ plant: '1120', flow: 'delivery' });
+    await new Promise((r) => setImmediate(r));
+    await rotL2.invalidateNamespace('business-config');
+    rotL2.set.mockClear();
+    await resolverD.resolve({ plant: '1130', flow: 'delivery' }); // syncs _knownNsVersion & caches fresh post-rotation config
+    expect(rotL2.set).toHaveBeenCalledTimes(1);
+    releasePlantA();
+    expect((await inFlightA).salesOrganization).toBe('OLD1');
+    expect((await resolverD.resolve({ plant: '1120', flow: 'delivery' })).salesOrganization).toBe('NEW2');
+    expect(plantACount).toBe(2);
+    // Repeated resolve hits cached NEW2 without re-querying SAP.
+    expect((await resolverD.resolve({ plant: '1120', flow: 'delivery' })).salesOrganization).toBe('NEW2');
+    expect(plantACount).toBe(2);
+
+    // Case 5: local invalidate() starting during _syncNsVersion prevents resolveEpoch refresh so pre-clear data is not cached.
+    const midSyncL2 = fakeRedis();
+    let releaseSync;
+    const resolverE = new BusinessConfigResolver({
+      sapCustomizing: async () => ({ salesOrganization: 'MID1', distributionChannel: '10', division: '00' }),
+      redis: midSyncL2
+    });
+    midSyncL2.getNamespaceVersion.mockImplementationOnce(() => new Promise((resolve) => {
+      releaseSync = () => resolve('stale-ver');
+    }));
+    const midResolve = resolverE.resolve({ plant: '1120', flow: 'delivery' });
+    await new Promise((r) => setImmediate(r));
+    resolverE.invalidate('1120');
+    midSyncL2.set.mockClear();
+    releaseSync();
+    expect((await midResolve).salesOrganization).toBe('MID1');
+    expect(resolverE.getCacheSize()).toBe(0);
+    expect(midSyncL2.set).not.toHaveBeenCalled();
   });
 
   test('AuthorizationCache does not mirror shared policy version to Redis (zero split-brain)', async () => {

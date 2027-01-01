@@ -347,6 +347,7 @@ class PurchaseOrderAdapter {
       const firstKey = keys[0]; // 'totalCount' when the PO metric is permitted
       const firstValue = await sources[firstKey]();
 
+      const masterEpoch = useCache ? await this.masterDataCountCache.captureWriteEpoch() : null;
       const otherKeys = keys.slice(1);
       const otherValues = await Promise.all(otherKeys.map(async (key) => {
         if (authFailed) {
@@ -363,7 +364,7 @@ class PurchaseOrderAdapter {
           }
           const val = await sources[key]();
           if (val !== null) {
-            await this.masterDataCountCache.setAsync(key, val);
+            await this.masterDataCountCache.setAsync(key, val, undefined, masterEpoch);
           }
           return val;
         }
@@ -407,10 +408,11 @@ class PurchaseOrderAdapter {
       );
     }
 
+    const metricsEpoch = useCache ? await this.metricsCache.captureWriteEpoch() : null;
     const result = await fetchMetrics();
     if (useCache) {
       const ttl = result?.unavailable?.length === totalMetricsCount ? (options.negativeTtlMs || 15000) : (options.ttlMs || 30000);
-      await this.metricsCache.setAsync(cacheKey, result, ttl);
+      await this.metricsCache.setAsync(cacheKey, result, ttl, metricsEpoch);
     }
     return result;
   }

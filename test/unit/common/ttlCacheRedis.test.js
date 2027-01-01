@@ -312,4 +312,171 @@ describe('TtlCache with optional L2 Redis backing', () => {
       setSharedRedisCacheForTests(null);
     }
   });
+
+  test('forceRefresh vs clearMetricsCache never resurrects stale metrics or master counts (L1-only, L1+L2, cross-instance)', async () => {
+    const { setSharedRedisCacheForTests } = require('../../../srv/common/redisCache');
+    const { PurchaseOrderAdapter } = require('../../../srv/integration/s4hana/mm/purchase-order/PurchaseOrderAdapter');
+    const dest = { url: 'http://s4.example.invalid/sap/opu/odata/sap/C_PURCHASEORDER_FS_SRV' };
+    cds.context = { user: { id: 'USER_RACE' } };
+
+    // 1. L1-only (no Redis): clearMetricsCache() during in-flight forceRefresh skips both caches.
+    setSharedRedisCacheForTests(null);
+    const l1Adapter = new PurchaseOrderAdapter();
+    let releaseL1Po;
+    let releaseL1Sup;
+    let l1Count = 10;
+    let l1Sup = 5;
+    let l1FirstPhase = true;
+    const l1Exec = async (_d, cfg) => {
+      if (l1FirstPhase) {
+        if (cfg.url.includes('C_PurchaseOrderFs')) {
+          return await new Promise((resolve) => {
+            releaseL1Po = () => resolve({ data: { d: { __count: String(l1Count) } } });
+          });
+        }
+        return await new Promise((resolve) => {
+          releaseL1Sup = () => resolve({ data: { d: { __count: String(l1Sup) } } });
+        });
+      }
+      return { data: { d: { __count: cfg.url.includes('C_PurchaseOrderFs') ? '77' : '88' } } };
+    };
+    const l1Refresh = l1Adapter.getDashboardMetrics({
+      destination: dest, executeHttpRequest: l1Exec, useCache: true, forceRefresh: true,
+      metricKeys: ['totalCount', 'supplierCount']
+    });
+    await new Promise((r) => setImmediate(r));
+    releaseL1Po();
+    await new Promise((r) => setImmediate(r));
+    l1Adapter.clearMetricsCache();
+    releaseL1Sup();
+    const l1StaleResult = await l1Refresh;
+    expect(l1StaleResult).toMatchObject({ totalCount: 10, supplierCount: 5 });
+    expect(l1Adapter.metricsCache.size).toBe(0);
+    expect(l1Adapter.masterDataCountCache.size).toBe(0);
+    l1FirstPhase = false;
+    const l1Fresh = await l1Adapter.getDashboardMetrics({
+      destination: dest, executeHttpRequest: l1Exec, useCache: true,
+      metricKeys: ['totalCount', 'supplierCount']
+    });
+    expect(l1Fresh).toMatchObject({ totalCount: 77, supplierCount: 88 });
+
+    // 2. With Redis L2: local clear and cross-instance rotation during forceRefresh never poison L1 or new epoch.
+    const store = new Map();
+    const epochs = new Map([['po-metrics', 'm1'], ['po-master-counts', 'c1'], ['gos-rot', 'g1']]);
+    let seq = 1;
+    const l2 = {
+      getNamespaceVersion: jest.fn(async (ns) => epochs.get(ns) || 'v0'),
+      get: jest.fn(async (key, opts) => {
+        const ver = opts.namespaceVersion || epochs.get(opts.namespace);
+        const k = `${opts.namespace}:${ver}:${key}`;
+        return store.has(k)
+          ? { hit: true, value: store.get(k), ttlMs: 30000, namespaceVersion: ver }
+          : { hit: false, namespaceVersion: ver };
+      }),
+      set: jest.fn(async (key, value, _ttl, opts) => {
+        const ver = opts.namespaceVersion || epochs.get(opts.namespace);
+        store.set(`${opts.namespace}:${ver}:${key}`, value);
+        return true;
+      }),
+      del: jest.fn(async () => 1),
+      invalidateNamespace: jest.fn(async (ns) => {
+        const next = `rot${seq += 1}`;
+        epochs.set(ns, next);
+        return next;
+      })
+    };
+    setSharedRedisCacheForTests(l2);
+    try {
+      const adapterA = new PurchaseOrderAdapter();
+      const adapterB = new PurchaseOrderAdapter();
+      let releasePo;
+      let releaseSup;
+      let freshPhase = false;
+      const exec = async (_d, cfg) => {
+        if (!freshPhase) {
+          if (cfg.url.includes('C_PurchaseOrderFs')) {
+            return await new Promise((resolve) => {
+              releasePo = () => resolve({ data: { d: { __count: '11' } } });
+            });
+          }
+          return await new Promise((resolve) => {
+            releaseSup = () => resolve({ data: { d: { __count: '22' } } });
+          });
+        }
+        return { data: { d: { __count: cfg.url.includes('C_PurchaseOrderFs') ? '91' : '92' } } };
+      };
+      const refreshA = adapterA.getDashboardMetrics({
+        destination: dest, executeHttpRequest: exec, useCache: true, forceRefresh: true,
+        metricKeys: ['totalCount', 'supplierCount']
+      });
+      await new Promise((r) => setImmediate(r));
+      releasePo();
+      await new Promise((r) => setImmediate(r));
+      // Cross-instance invalidation rotates epochs on Redis while Instance A's forceRefresh is in flight.
+      await l2.invalidateNamespace('po-metrics');
+      await l2.invalidateNamespace('po-master-counts');
+      releaseSup();
+      await refreshA;
+      expect(adapterA.metricsCache.size).toBe(0);
+      expect(adapterA.masterDataCountCache.size).toBe(0);
+      freshPhase = true;
+      const fromB = await adapterB.getDashboardMetrics({
+        destination: dest, executeHttpRequest: exec, useCache: true,
+        metricKeys: ['totalCount', 'supplierCount']
+      });
+      expect(fromB).toMatchObject({ totalCount: 91, supplierCount: 92 });
+
+      // Failed pin (namespaceVersion: null) keeps L1 when clear epoch matches, skips L2 write.
+      l2.set.mockClear();
+      await adapterA.metricsCache.setAsync('unpinned-key', 'L1_ONLY', 5000, {
+        expectedClearEpoch: adapterA.metricsCache._localClearEpoch,
+        namespaceVersion: null,
+        hasNamespaceVersion: true
+      });
+      expect(adapterA.metricsCache.get('unpinned-key')).toBe('L1_ONLY');
+      expect(l2.set).not.toHaveBeenCalled();
+
+      // Pinned version followed by _syncNsVersion returning null skips both L1 and L2 (fail-safe).
+      l2.getNamespaceVersion.mockResolvedValueOnce(null);
+      await adapterA.metricsCache.setAsync('lost-sync', 'SKIPPED', 5000, {
+        expectedClearEpoch: adapterA.metricsCache._localClearEpoch,
+        namespaceVersion: 'm1',
+        hasNamespaceVersion: true
+      });
+      expect(adapterA.metricsCache.get('lost-sync')).toBeUndefined();
+      expect(l2.set).not.toHaveBeenCalled();
+
+      // Local clear bumped _localClearEpoch synchronously, so setAsync aborts before waiting or calling _syncNsVersion.
+      let releaseInv;
+      l2.invalidateNamespace.mockImplementationOnce((ns) => new Promise((resolve) => {
+        releaseInv = () => { epochs.set(ns, 'after-inv'); resolve('after-inv'); };
+      }));
+      const pendingCache = new TtlCache({ namespace: 'gos-rot', redis: l2, defaultTtlMs: 30000 });
+      const ep = await pendingCache.captureWriteEpoch();
+      const invWait = pendingCache.invalidateAllAsync();
+      await new Promise((r) => setImmediate(r));
+      l2.getNamespaceVersion.mockClear();
+      const abortedSet = pendingCache.setAsync('x', 'OLD', 5000, ep);
+      releaseInv();
+      await Promise.all([invWait, abortedSet]);
+      expect(pendingCache.get('x')).toBeUndefined();
+      expect(l2.getNamespaceVersion).not.toHaveBeenCalled();
+
+      // Cross-process rotation synced by another call prevents stale getOrSet() from poisoning L1 or writing stale epoch to L2.
+      const gosCache = new TtlCache({ namespace: 'gos-rot', redis: l2, defaultTtlMs: 30000 });
+      let releaseSlow;
+      const slowGos = gosCache.getOrSet('item', () => new Promise((r) => { releaseSlow = r; }), 30000);
+      await new Promise((r) => setImmediate(r));
+      await l2.invalidateNamespace('gos-rot');
+      await gosCache.getAsync('other-key'); // syncs _knownNsVersion to new epoch
+      l2.set.mockClear();
+      releaseSlow('STALE_V1');
+      expect(await slowGos).toBe('STALE_V1');
+      expect(gosCache.get('item')).toBeUndefined();
+      expect(l2.set).not.toHaveBeenCalled();
+      expect(await gosCache.getAsync('item')).toBeUndefined();
+    } finally {
+      setSharedRedisCacheForTests(null);
+    }
+  });
 });

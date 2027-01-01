@@ -133,6 +133,12 @@ Using `volatile-lru` on a separate container ensures cache growth can never trig
 and never evicts no-TTL namespace-epoch metadata keys (`ns-ver:*`). Authorization policy version
 (`SHARED_VERSION_POLICY_CODE`) stays authoritative in PostgreSQL only and is never mirrored to Redis.
 
+Accepted cross-process invalidation guarantee (eventual consistency, no Redis Pub/Sub push):
+
+- **Healthy Redis:** once `invalidateNamespace()` writes a new opaque epoch (`ns-ver:*`), subsequent L2 reads across all processes stop seeing old-epoch keys immediately, and remote L1 caches reconcile on their next async read (`getAsync`, `getOrSet`, `BusinessConfigResolver.resolve`). An in-flight read that fetched the old epoch before the `SET` can finish once with that old value; in-flight origin writes (`getOrSet`, `resolve`, `PurchaseOrderAdapter` `forceRefresh` / `masterDataCountCache`) pin their pre-fetch epoch and cannot resurrect stale data into the new epoch or poison L1 after a synced rotation.
+- **Synchronous / L1-only callers:** direct `TtlCache.get()` callers (for example `paymentTermsCache`, which is L1-only) do not query Redis and expire by local TTL.
+- **Outage or failed invalidation:** `invalidateNamespace()` is best-effort and never fails business requests. While Redis is unavailable, instances fall back to local L1 TTL (`30s` for dashboard metrics, `5m` for master-data counts and `BusinessConfigResolver`); an invalidation sent during an outage does not propagate to remote processes until their TTL expires or a later invalidation succeeds.
+
 Environment variables (see `.env.docker.example` and `srv/common/redisConfig.js`):
 
 - `REDIS_URL` (leave empty for in-memory caching only; compose service URL: `redis://redis:6379`; only `redis://` and `rediss://` are accepted)

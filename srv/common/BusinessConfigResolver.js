@@ -99,6 +99,7 @@ class BusinessConfigResolver {
     if (ver === null) return null;
     if (this._knownNsVersion !== null && ver !== this._knownNsVersion) {
       this._cache.clear();
+      this._mutationEpoch += 1;
     }
     this._knownNsVersion = ver;
     return ver;
@@ -247,11 +248,16 @@ class BusinessConfigResolver {
     const hasOverrides = Object.keys(overrides).length > 0;
 
     const l2 = this._l2();
-    const resolveEpoch = this._mutationEpoch;
+    let resolveEpoch = this._mutationEpoch;
     let capturedVersion = null;
     if (!hasOverrides && this._ttlMs > 0) {
       while (this._pendingInvalidation) await this._pendingInvalidation;
+      const invSeqBeforeSync = this._invalidationSeq;
       const ver = l2 ? await this._syncNsVersion(l2, { create: true }) : null;
+      // Refresh resolveEpoch after pending invalidations and remote epoch sync unless a local invalidation started mid-sync.
+      if (!this._pendingInvalidation && this._invalidationSeq === invSeqBeforeSync) {
+        resolveEpoch = this._mutationEpoch;
+      }
       capturedVersion = ver;
       const cached = this._cache.get(cacheKey);
       if (cached && cached.expiresAt > Date.now()) {

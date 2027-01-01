@@ -215,14 +215,37 @@ class TtlCache {
   }
 
   /**
+   * Captures the current local clear epoch and active remote namespace version (if Redis L2 is enabled)
+   * so a later setAsync() can refuse to cache data fetched before a local or remote invalidation.
+   *
+   * @returns {Promise<{ expectedClearEpoch: number, namespaceVersion: string|null, hasNamespaceVersion: boolean }>}
+   */
+  async captureWriteEpoch() {
+    const l2 = this._l2();
+    while (l2 && this._pendingInvalidation) await this._pendingInvalidation;
+    const supportsVersions = Boolean(l2 && typeof l2.getNamespaceVersion === 'function');
+    const ver = supportsVersions ? await this._syncNsVersion(l2, { create: true }) : null;
+    return {
+      expectedClearEpoch: this._localClearEpoch,
+      namespaceVersion: ver,
+      hasNamespaceVersion: supportsVersions
+    };
+  }
+
+  /**
    * Stores a value in L1 memory and mirrors JSON-safe values to L2 Redis when enabled.
    *
    * @param {string} key
    * @param {any} value
    * @param {number} [ttlMs]
+   * @param {{ expectedClearEpoch?: number, namespaceVersion?: string|null, hasNamespaceVersion?: boolean }} [options]
    * @returns {Promise<this>}
    */
-  async setAsync(key, value, ttlMs) {
+  async setAsync(key, value, ttlMs, options = {}) {
+    const hasExpectedClear = Boolean(options && options.expectedClearEpoch !== undefined);
+    if (hasExpectedClear && this._localClearEpoch !== options.expectedClearEpoch) {
+      return this;
+    }
     const ttl = this._resolveTtl(ttlMs);
     const l2 = this._l2();
     if (!l2 || !isJsonSafe(value)) {
@@ -231,12 +254,26 @@ class TtlCache {
     }
     const sk = this._scopedKey(key);
     this.inFlight.delete(sk);
-    const clearEpoch = this._localClearEpoch;
+    const clearEpoch = hasExpectedClear ? options.expectedClearEpoch : this._localClearEpoch;
     while (this._pendingInvalidation) await this._pendingInvalidation;
+    if (this._localClearEpoch !== clearEpoch) {
+      return this;
+    }
+    const supportsVersions = typeof l2.getNamespaceVersion === 'function';
     const ver = await this._syncNsVersion(l2, { create: true });
     // If clear()/invalidateAllAsync() ran locally while syncing the remote epoch, do not resurrect stale data.
     if (this._localClearEpoch !== clearEpoch) {
       return this;
+    }
+    // If caller pinned a remote namespace version before fetching, refuse to resurrect stale data on mismatch.
+    if (options && options.hasNamespaceVersion && supportsVersions) {
+      if (options.namespaceVersion === null) {
+        this.set(key, value, ttl);
+        return this;
+      }
+      if (ver !== options.namespaceVersion) {
+        return this;
+      }
     }
     // Write L1 after _syncNsVersion so a remote epoch change cannot wipe the value just stored.
     this.set(key, value, ttl);
@@ -331,10 +368,15 @@ class TtlCache {
         if (val !== undefined && this.inFlight.get(sk) === promise) {
           const resolvedTtl = typeof ttlMs === 'function' ? ttlMs(val) : ttlMs;
           const numericTtl = this._resolveTtl(resolvedTtl);
-          this._setEntry(sk, val, numericTtl);
           const supportsVersions = l2 && typeof l2.getNamespaceVersion === 'function';
-          if (l2 && isJsonSafe(val) && (!supportsVersions || capturedVersion !== null)) {
-            await l2.set(sk, val, numericTtl, { namespace: this.namespace, namespaceVersion: capturedVersion });
+          const nsStillCurrent = !supportsVersions
+            || capturedVersion === null
+            || this._knownNsVersion === capturedVersion;
+          if (nsStillCurrent) {
+            this._setEntry(sk, val, numericTtl);
+            if (l2 && isJsonSafe(val) && (!supportsVersions || capturedVersion !== null)) {
+              await l2.set(sk, val, numericTtl, { namespace: this.namespace, namespaceVersion: capturedVersion });
+            }
           }
         }
         return val;
