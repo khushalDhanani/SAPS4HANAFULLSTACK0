@@ -1,6 +1,6 @@
 # SAP S/4HANA Full-Stack Application Architecture
 
-Status: current description of the running system. Last updated 2026-12-25. Owner: repository owner.
+Status: current description of the running system. Last updated 2027-01-01. Owner: repository owner.
 Lists that already live in a tested or generated file are linked, not copied.
 
 ## 1. System Overview
@@ -38,6 +38,8 @@ application state (section 4). Decisions: [ADR-0001](../decisions/ADR-0001-s4-ce
 │ - CAP service: OData V4, SAP sign-in, authorization,        │
 │   validation, orchestration                                 │
 │ - app database: PostgreSQL container, same Docker network   │
+│ - optional: session-store (Valkey, noeviction, internal)    │
+│ - optional: redis cache (Valkey, volatile-lru, internal)    │
 └──────┬──────────────────────────┬───────────────────────────┘
        │ OData (HTTPS)            │ RFC / BAPI
 ┌──────▼─────────────────┐ ┌──────▼──────────────┐
@@ -68,6 +70,8 @@ The CAP model ([`db/schema.cds`](../../db/schema.cds)) holds these groups; the r
 - **PM notification audit & supplier drawings** (`db/pm/`): idempotency and reconciliation markers (`NotificationAudit`) for notification creates; and supplier drawings of maintenance orders (`db/pm/supplier-drawing.cds`: `SupplierDrawing`, `SupplierDrawingAudit` — file content, review status, and audit). **Exception to class 1 (ADR-0002):** uploaded originals are checked in to SAP DMS (`BAPI_DOCUMENT_CREATE2` + `CVAPI_DOC_CHECKIN`), and the app keeps its own copy for preview and download. The row is written with status `UPLOADING` as soon as SAP has created the document, and becomes `PENDING` when the file is checked in. After a refused file, the same dialog continues with the same SAP document (`srv/pm/maintenance-order/drawingUpload.js`). `UPLOADING` rows are not shown. The drawing and audit lists return the newest 500 rows.
 - **SAP write attempts** (`db/tx/`, `TransactionAttempt`): one row per SAP write sent with an `Idempotency-Key` (purchase order, sales order, sales inquiry, customer return, outbound delivery with and without reference, billing document, handling unit, packing instruction and PM order creates, drawing uploads, pack and unpack, and operations and components added to a PM order; PM notification creates use `NotificationAudit`): user, hash of the request, outcome and document number. It prevents a second send of the same request; SAP stays the system of record.
 - **Admin monitoring** (`db/admin/`): user-lock notifications and password-expiry monitoring.
+
+**Optional shared L2 cache (`srv/common/redisCache.js`, `srv/common/redisConfig.js`):** disabled unless `REDIS_URL` is set. When enabled, `TtlCache` (opt-in per namespace, e.g. dashboard metrics and master-data counts in `PurchaseOrderAdapter`) and `BusinessConfigResolver` mirror JSON-safe, per-user-scoped entries to a dedicated Valkey/Redis container (`redis` compose profile, `volatile-lru`, separate from `session-store` `noeviction`). O(1) namespace invalidations rotate opaque epoch keys (`ns-ver:*`, no TTL) and serialize in-flight rotations via `_pendingInvalidation`. Authorization policy version (`SHARED_VERSION_POLICY_CODE`) stays authoritative in PostgreSQL only and is never mirrored to Redis. On Redis outage, timeout, or OOM, the app falls back to in-memory caching without failing requests; `/health/dependencies` reports `redis` and `sessionStore` separately (`UP`, `DOWN`, `DISABLED`) while `/health/ready` stays database-only. Setup and `REDIS_*` variables: [`docs/deployment/docker.md`](../deployment/docker.md).
 
 The database is a required runtime dependency: without it every CAP authorization check denies (403), and sign-in (`srv/auth-service.js`) also reads `SapUserDirectory` and `UserRole` from the database (only the `capEnforcer` pre-check exempts `AuthService`).
 

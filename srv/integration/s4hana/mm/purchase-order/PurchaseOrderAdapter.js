@@ -36,17 +36,17 @@ class PurchaseOrderAdapter {
     this.destinationName = this.client.destinationName;
     this.s4hana = null; // For read service
     this.s4hanaMaint = null; // For PO maintenance service
-    this.metricsCache = new TtlCache({ defaultTtlMs: 30000 }); // 30s TTL for aggregated dashboard
-    this.masterDataCountCache = new TtlCache({ defaultTtlMs: 300000 }); // 5m TTL for master data counts
-    this.paymentTermsCache = new TtlCache({ defaultTtlMs: 300000 }); // 5m TTL scoped per user/destination
+    this.metricsCache = new TtlCache({ defaultTtlMs: 30000, namespace: 'po-metrics', enableRedis: true }); // 30s TTL for aggregated dashboard
+    this.masterDataCountCache = new TtlCache({ defaultTtlMs: 300000, namespace: 'po-master-counts', enableRedis: true }); // 5m TTL for master data counts
+    this.paymentTermsCache = new TtlCache({ defaultTtlMs: 300000 }); // 5m TTL scoped per user/destination (stores Map, L1 only)
   }
 
   /**
    * Resets internal metrics and lookup caches.
    */
   clearMetricsCache() {
-    this.metricsCache.clear();
-    this.masterDataCountCache.clear();
+    this.metricsCache.invalidateAllAsync().catch(() => {});
+    this.masterDataCountCache.invalidateAllAsync().catch(() => {});
     this.paymentTermsCache.clear();
   }
 
@@ -265,7 +265,7 @@ class PurchaseOrderAdapter {
     const cacheKey = `${rootUrl}:${dest.url || ''}:${allowedKeys ? [...allowedKeys].sort().join(',') : '*'}`;
 
     if (options.forceRefresh) {
-      this.metricsCache.delete(cacheKey);
+      await this.metricsCache.deleteAsync(cacheKey);
     }
 
     const fetchMetrics = async () => {
@@ -353,15 +353,17 @@ class PurchaseOrderAdapter {
           status[key] = 'skipped';
           return null;
         }
-        if (useCache && !options.forceRefresh && MASTER_DATA_METRIC_KEYS.has(key)) {
-          const cachedCount = this.masterDataCountCache.get(key);
-          if (cachedCount !== undefined) {
-            status[key] = 'ok';
-            return cachedCount;
+        if (useCache && MASTER_DATA_METRIC_KEYS.has(key)) {
+          if (!options.forceRefresh) {
+            const cachedCount = await this.masterDataCountCache.getAsync(key);
+            if (cachedCount !== undefined) {
+              status[key] = 'ok';
+              return cachedCount;
+            }
           }
           const val = await sources[key]();
           if (val !== null) {
-            this.masterDataCountCache.set(key, val);
+            await this.masterDataCountCache.setAsync(key, val);
           }
           return val;
         }
@@ -408,7 +410,7 @@ class PurchaseOrderAdapter {
     const result = await fetchMetrics();
     if (useCache) {
       const ttl = result?.unavailable?.length === totalMetricsCount ? (options.negativeTtlMs || 15000) : (options.ttlMs || 30000);
-      this.metricsCache.set(cacheKey, result, ttl);
+      await this.metricsCache.setAsync(cacheKey, result, ttl);
     }
     return result;
   }

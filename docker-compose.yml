@@ -83,6 +83,7 @@ services:
     networks:
       - default
       - session-store
+      - redis-cache
     depends_on:
       postgres:
         condition: service_healthy
@@ -180,6 +181,54 @@ services:
         max-file: "3"
 
   # ----------------------------------------------------------------------------
+  # Shared application cache (optional; Valkey/Redis protocol, srv/common/redisCache.js).
+  # Separate from session-store on purpose: cache uses volatile-lru eviction (all cached data keys carry TTLs,
+  # while namespace-epoch metadata keys have no TTL) so cache growth can never trigger OOM on the noeviction
+  # password store or evict invalidation epochs. Memory only, no published port, no volume.
+  # Start: docker compose --profile redis up -d redis
+  # ----------------------------------------------------------------------------
+  redis:
+    image: valkey/valkey:8.1.13-alpine
+    container_name: saps4hana-redis
+    restart: unless-stopped
+    profiles:
+      - redis
+    user: "999:1000" # valkey in this image
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    ulimits:
+      core:
+        soft: 0
+        hard: 0
+    mem_limit: 96m
+    memswap_limit: 96m
+    environment:
+      - REDIS_PASSWORD=${REDIS_PASSWORD:-}
+    command:
+      - sh
+      - -c
+      - >-
+        : "$${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}";
+        case "$$REDIS_PASSWORD" in *[[:space:]\"\']*|*\\*) echo "REDIS_PASSWORD must not contain whitespace, quotes, or backslashes" >&2; exit 1;; esac;
+        printf "requirepass %s\n" "$$REDIS_PASSWORD" |
+        exec valkey-server - --save "" --appendonly no --maxmemory 64mb --maxmemory-policy volatile-lru --protected-mode yes
+    networks:
+      - redis-cache
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$REDIS_PASSWORD\" valkey-cli ping | grep -q PONG"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # ----------------------------------------------------------------------------
   # TLS reverse proxy: the only service published on the network
   # Started by tools/docker/stack.sh, which also writes docker/state/upstream.caddy (the active backend).
   # Needs SERVER_NAME in .env and certs/server.crt + certs/server.key on the host.
@@ -210,6 +259,9 @@ services:
 networks:
   # Only the backend and the session store; without a way out.
   session-store:
+    internal: true
+  # Only the backend and the optional Redis cache; without a way out.
+  redis-cache:
     internal: true
 
 volumes:

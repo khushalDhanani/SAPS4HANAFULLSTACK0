@@ -19,6 +19,8 @@ const LOG = require('./logger')('health');
  *   - rfcSdk:        UP (native NW RFC SDK dynamic libraries can be loaded)
  *   - sapOData:      NOT_CHECKED (intentionally unprobed on unauthenticated requests)
  *   - sapSync:       freshness of the SAP user/role sync from the app's own database (checkSapSync; no SAP call)
+ *   - redis:         optional shared L2 cache (UP / DOWN / DISABLED)
+ *   - sessionStore:  optional encrypted session password store (UP / DOWN / DISABLED)
  * - Full end-to-end SAP reachability and persistence verification is provided via the separately
  *   controlled, authenticated diagnostic endpoint: /admin/diagnostics/sap (requires Admin role).
  *
@@ -115,8 +117,42 @@ function hasAdminRole(user) {
   return false;
 }
 
-const defaultChecks = { database: checkDatabase, s4Destination: checkS4Destination, rfcSdk: checkRfcSdk, sapSync: () => checkSapSync() };
+let _passwordStoreForHealth = null;
+
+function setPasswordStoreForHealth(store) {
+  _passwordStoreForHealth = store || null;
+}
+
+async function checkRedis() {
+  const cache = require('./redisCache').getSharedRedisCache();
+  if (!cache || typeof cache.ping !== 'function') return 'DISABLED';
+  try {
+    return (await cache.ping()) === 'UP' ? 'UP' : 'DOWN';
+  } catch {
+    return 'DOWN';
+  }
+}
+
+async function checkSessionStore() {
+  const store = _passwordStoreForHealth;
+  if (!store || typeof store.ping !== 'function') return 'DISABLED';
+  try {
+    return (await store.ping()) === 'UP' ? 'UP' : 'DOWN';
+  } catch {
+    return 'DOWN';
+  }
+}
+
+const defaultChecks = {
+  database: checkDatabase,
+  s4Destination: checkS4Destination,
+  rfcSdk: checkRfcSdk,
+  sapSync: () => checkSapSync(),
+  redis: checkRedis,
+  sessionStore: checkSessionStore
+};
 const SAP_SYNC_DEGRADED = new Set(['STALE', 'NEVER_SUCCEEDED', 'UNKNOWN']);
+const REDIS_DEGRADED = new Set(['DOWN', 'DEGRADED']);
 
 function registerHealth(app, {
   checks = defaultChecks,
@@ -128,6 +164,7 @@ function registerHealth(app, {
   includeDiagnostics = true
 } = {}) {
   let cached = null;
+  let inFlightDeps = null;
 
   // Say it once at startup instead of on the first RFC call.
   if (includePublic && startupLog && typeof checks.rfcSdk === 'function' && checks.rfcSdk() !== 'UP') {
@@ -137,14 +174,22 @@ function registerHealth(app, {
 
   async function dependencies() {
     if (cached && now() - cached.at < cacheMs) return cached.value;
-    const names = Object.keys(checks);
-    const results = await Promise.all(names.map((name) => checks[name]()));
-    const value = Object.fromEntries(names.map((name, i) => [name, results[i]]));
-    // Finding MON-01: SAP OData reachability is NOT probed in unauthenticated health probes
-    // to protect technical service accounts from repeated logons and lockouts.
-    value.sapOData = 'NOT_CHECKED';
-    cached = { at: now(), value };
-    return value;
+    if (inFlightDeps) return inFlightDeps;
+    inFlightDeps = (async () => {
+      try {
+        const names = Object.keys(checks);
+        const results = await Promise.all(names.map((name) => checks[name]()));
+        const value = Object.fromEntries(names.map((name, i) => [name, results[i]]));
+        // Finding MON-01: SAP OData reachability is NOT probed in unauthenticated health probes
+        // to protect technical service accounts from repeated logons and lockouts.
+        value.sapOData = 'NOT_CHECKED';
+        cached = { at: now(), value };
+        return value;
+      } finally {
+        inFlightDeps = null;
+      }
+    })();
+    return inFlightDeps;
   }
 
   const send = (res, code, body) => res.set('Cache-Control', 'no-store').status(code).json(body);
@@ -160,7 +205,8 @@ function registerHealth(app, {
     app.get('/health/dependencies', async (_req, res) => {
       const deps = await dependencies();
       const degraded = deps.database !== 'UP' || deps.s4Destination !== 'CONFIGURED' || deps.rfcSdk !== 'UP'
-        || SAP_SYNC_DEGRADED.has(deps.sapSync);
+        || SAP_SYNC_DEGRADED.has(deps.sapSync) || REDIS_DEGRADED.has(deps.redis)
+        || REDIS_DEGRADED.has(deps.sessionStore);
       send(res, 200, {
         status: degraded ? 'DEGRADED' : 'UP',
         dependencies: deps,
@@ -247,6 +293,9 @@ function registerHealth(app, {
 
 module.exports = {
   registerHealth,
+  setPasswordStoreForHealth,
+  checkRedis,
+  checkSessionStore,
   checkSapSync,
   extractUser,
   hasAdminRole

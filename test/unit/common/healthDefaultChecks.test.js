@@ -15,7 +15,8 @@ let mockResolve;
 let mockRfcAvailable;
 let mockVerify;
 const cds = require('@sap/cds');
-const { registerHealth, extractUser } = require('../../../srv/common/health');
+const { registerHealth, extractUser, checkRedis, checkSessionStore, setPasswordStoreForHealth } = require('../../../srv/common/health');
+const { setSharedRedisCacheForTests } = require('../../../srv/common/redisCache');
 
 function fakeApp() {
   const routes = {};
@@ -68,6 +69,41 @@ describe('health built-in checks', () => {
     mockRfcAvailable = () => { throw new Error('libsapnwrfc not found'); };
     const { r } = await dependencies();
     expect(r.body.dependencies).toMatchObject({ s4Destination: 'DOWN', rfcSdk: 'DOWN' });
+  });
+});
+
+describe('checkRedis and checkSessionStore health probes', () => {
+  afterEach(() => {
+    setSharedRedisCacheForTests(null);
+    setPasswordStoreForHealth(null);
+  });
+
+  test('reports redis and sessionStore independently as DISABLED, UP, or DOWN without leaking details', async () => {
+    expect(await checkRedis()).toBe('DISABLED');
+    expect(await checkSessionStore()).toBe('DISABLED');
+
+    setSharedRedisCacheForTests({ ping: jest.fn(async () => 'UP') });
+    expect(await checkRedis()).toBe('UP');
+    expect(await checkSessionStore()).toBe('DISABLED');
+
+    setPasswordStoreForHealth({ ping: jest.fn(async () => 'DOWN') });
+    expect(await checkRedis()).toBe('UP');
+    expect(await checkSessionStore()).toBe('DOWN');
+
+    setSharedRedisCacheForTests({ ping: jest.fn(async () => 'DOWN') });
+    setPasswordStoreForHealth({ ping: jest.fn(async () => 'UP') });
+    expect(await checkRedis()).toBe('DOWN');
+    expect(await checkSessionStore()).toBe('UP');
+
+    setSharedRedisCacheForTests({ ping: jest.fn(async () => { throw new Error('cache-host:6379'); }) });
+    setPasswordStoreForHealth({ ping: jest.fn(async () => { throw new Error('store-host:6379'); }) });
+    expect(await checkRedis()).toBe('DOWN');
+    expect(await checkSessionStore()).toBe('DOWN');
+
+    setSharedRedisCacheForTests({});
+    setPasswordStoreForHealth({});
+    expect(await checkRedis()).toBe('DISABLED');
+    expect(await checkSessionStore()).toBe('DISABLED');
   });
 });
 

@@ -119,7 +119,11 @@ class AuthorizationCache {
   }
 }
 
-/** Writes a new shared authorization stamp using the existing AuthorizationPolicy table. */
+/**
+ * Writes a new shared authorization stamp using the existing AuthorizationPolicy table.
+ * PostgreSQL is the sole authoritative source for this single-row stamp (intentionally never cached
+ * in Redis so revocations and concurrent admin updates cannot suffer DB-to-cache split-brain).
+ */
 async function persistSharedAuthorizationVersion(db, actor = 'SYSTEM') {
   if (!db || typeof db.run !== 'function') throw new Error('Authorization database unavailable for shared cache stamp');
   const { UPSERT } = cds.ql;

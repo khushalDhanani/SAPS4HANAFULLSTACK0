@@ -115,11 +115,48 @@ after a restart of the backend when the store was restarted since they signed in
 (`auth`) says `The session store is not available`. To switch it off, empty both settings, run
 `tools/docker/stack.sh start`, then `docker compose rm -sf session-store`.
 
+### Optional Redis cache (`redis` profile)
+
+Optional. The service `redis` (Valkey `valkey/valkey:8.1.13-alpine`, `docker-compose.yml`) provides an optional shared L2
+application cache (`srv/common/redisCache.js`, `srv/common/redisConfig.js`). It is separate from `session-store` on purpose:
+
+| Aspect | `session-store` | `redis` |
+| --- | --- | --- |
+| Purpose | Encrypted SAP session passwords across backend restarts | Shared L2 cache (`TtlCache`, `BusinessConfigResolver`, dashboard metrics & master counts) |
+| Profile | `session-store` | `redis` |
+| Network | Internal `session-store` | Internal `redis-cache` |
+| Memory limit / policy | `64m` limit (`maxmemory 32mb`), `noeviction` | `96m` limit (`maxmemory 64mb`), `volatile-lru` |
+| Persistence / ports | Memory only, read-only rootfs, no volume, no published port, no swap, no core dumps | Memory only, read-only rootfs, no volume, no published port, no swap, no core dumps |
+| Failure impact | Users re-enter SAP password after a backend restart | Graceful fallback to in-memory cache |
+
+Using `volatile-lru` on a separate container ensures cache growth can never trigger OOM on the `noeviction` password store
+and never evicts no-TTL namespace-epoch metadata keys (`ns-ver:*`). Authorization policy version
+(`SHARED_VERSION_POLICY_CODE`) stays authoritative in PostgreSQL only and is never mirrored to Redis.
+
+Environment variables (see `.env.docker.example` and `srv/common/redisConfig.js`):
+
+- `REDIS_URL` (leave empty for in-memory caching only; compose service URL: `redis://redis:6379`; only `redis://` and `rediss://` are accepted)
+- `REDIS_PASSWORD` (required by the `redis` compose service; must not contain whitespace, quotes, or backslashes)
+- `REDIS_KEY_PREFIX` (default `saps4hana:cache:`)
+- `REDIS_CONNECT_TIMEOUT_MS` (default `2000`, range `100`–`30000`)
+- `REDIS_COMMAND_TIMEOUT_MS` (default `500`, range `50`–`10000`)
+- `REDIS_DEFAULT_TTL_MS` (default `60000`, range `1000`–`86400000`)
+- `REDIS_MAX_PAYLOAD_BYTES` (default `1048576`, range `1024`–`16777216`)
+- `REDIS_FAILURE_THRESHOLD` (default `3`, range `1`–`50`)
+- `REDIS_CIRCUIT_RESET_MS` (default `15000`, range `500`–`300000`)
+
+Lifecycle note:
+
+- Start explicitly: `docker compose --profile redis up -d redis`
+- `tools/docker/stack.sh start` and `tools/docker/deploy-sapserver.sh` do **not** auto-start `redis` (only `session-store` is started automatically when its two settings are present).
+- `tools/docker/stack.sh stop` **does** stop `redis` (along with `session-store` and `proxy`) because `stack.sh` exports `COMPOSE_PROFILES='*'`. Restart `redis` explicitly after `stack.sh stop` if you use it.
+- `/health/dependencies` reports `redis` and `sessionStore` separately (`UP`, `DOWN`, or `DISABLED`); `/health/ready` stays database-only.
+
 ### Database
 
 The stack keeps its data in PostgreSQL 18: service `postgres`, container `saps4hana-postgres`, volume `postgres-data`. It is
 published on `127.0.0.1` only. `docker compose down` keeps the volume; **`down -v` deletes the data**. A plain `down` leaves the
-services with a profile running (backend, proxy, session store); to stop everything: `tools/docker/stack.sh stop`. The app creates and
+services with a profile running (backend, proxy, session store, redis); to stop everything: `tools/docker/stack.sh stop`. The app creates and
 upgrades the schema at start; see [`postgresql.md`](postgresql.md).
 
 ### Backups and restore drill
