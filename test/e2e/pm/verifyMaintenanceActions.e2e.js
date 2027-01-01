@@ -752,6 +752,12 @@ const read = (name, c, net) => {
             quantity: 1, currency: 'INR', textLineUnit: 'NOS', textLineGlAccount: '609000'
         };
     }
+    if (name === 'getComponentDefaults') {
+        return { operation: '0010', plant: '1120', plantName: 'E2E Works', requiredQuantity: 1, itemCategory: 'L' };
+    }
+    if (name === 'getMaterialDefaults') {
+        return { product: '', description: '', unit: '', storageLocation: '', storageLocationName: '' };
+    }
     if (name === 'searchMaterials') return c.materialError ? { failed: c.materialError } : { value: c.materials || [] };
     if (name === 'getGatePass') return c.gatePass;
     if (name === 'getSapDrawingContent') return c.sapContent;

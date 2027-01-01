@@ -8,6 +8,7 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Current Status
 
+- **Add Component backend-driven defaults and dialog optimization (`2027-01-01 13:43 IST`) — PASS (local, not committed, not deployed; live SAP write proven on DS4 order `4000058569`):** op `0010`, comp `0010`, material `8000009748`, qty `10 NOS`, plant `1520`, SLoc `FB02`, item cat `L`, reservation `560022` created via `MaintenanceOrderAdapter.addComponent` (`BAPI_ALM_ORDER_MAINTAIN` + `BAPI_TRANSACTION_COMMIT` + `API_MAINTENANCEORDER;v=2` read-back); existing comp on op `0050` untouched. Post-fix `npm run test:coverage` exit 0 (483/483 suites, 6,346 passed, lines `98.64%`), `verifyMaintenanceActions.e2e.js` 36/36 PASS.
 - **Add Operation backend-driven defaults and dialog optimization (`2027-01-01 13:20 IST`) — PASS (local, not committed, not deployed; live SAP write proven on DS4 order `4000058569`):** `PM01` (`0030`), `PM02` (`0040`, PR `10046583` `ZNB` `PENDING`), and `PM03` (`0050`, PR `10046584` `ZNB` `PENDING`) created via `MaintenanceOrderAdapter.addOperation` (`BAPI_ALM_ORDER_MAINTAIN` + `BAPI_TRANSACTION_COMMIT` + `API_MAINTENANCEORDER;v=2` read-back); existing ops `0010`/`0020` untouched. Full `npm run test:coverage` exit 0 (482/482 suites, 6,335 passed, lines `98.67%`), `verifyMaintenanceActions.e2e.js` 36/36 PASS, live READ-ONLY `T001K`/`T001`/`T024W` verified.
 - **Type of the purchase requisition on `PM02`/`PM03` operations (`2026-12-31 17:14 IST`) — PARTIAL (committed on `stable`, not pushed, not deployed):** the order shows the type and warns when it is not `ZNB`. SAP needs no change of the type: it is `ZNB` already.
 - **No approval email for purchase requisitions (`2026-12-31 16:56 IST`) — BLOCKED (SAP team):** cause found, READ-ONLY: the release codes have no workflow and no approver. The owner chose the SAP workflow; the setup request is `docs/decisions/requisition-approval-workflow-setup-2026-12-31.md`. Nothing is changed in SAP.
@@ -233,6 +234,58 @@ Checked and shortened on 2026-12-29 11:53 IST. A closed point and its proof are 
 - Mac only: the local `backend` container still runs code from before the AI removal (rebuild it); the image `saps4hana-mm-agent` is unused; the owner removes the AI keys from the local settings files and revokes them at the providers.
 
 ## Changes Log
+
+### 2027-01-01 13:43 IST — Controlled live SAP write proof of Add Component on order `4000058569` — PASS
+
+- **SAP (WRITE, explicit written approval, `DS4CLNT220`, order `4000058569`):**
+  - Pre-check READ-ONLY: status `REL  CSER MSPT PRC` (`componentsAllowed: true`), `MARA-MEINS = 'NOS'`, `MARC` extended in `1520` (`LVORM = ''`, `LGPRO = ''`, `LGFSB = ''`), `T001L` `1520`/`FB02` (`Anshu Engg`), no duplicate component.
+  - Input: `{ maintenanceOrder: '4000058569', product: '8000009748', plant: '1520', requiredQuantity: 10, unit: 'NOS', storageLocation: 'FB02' }` (backend derived `ACTIVITY: '0010'`, `ITEM_CAT: 'L'`).
+  - `BAPI_ALM_ORDER_MAINTAIN`: `IW 085` `"Order 4000058569 saved with notification 10053073"`, `IWO_BAPI2 110` `"BAPI control was ended"`.
+  - `BAPI_TRANSACTION_COMMIT` (`WAIT: 'X'`): `NUMBER: '000'`.
+  - Read-back (`API_MAINTENANCEORDER;v=2`): created op `0010`, comp `0010`, material `8000009748`, qty `10 NOS`, plant `1520`, SLoc `FB02`, item cat `L`, reservation `560022`. Existing component on op `0050` (`1 NOS`, `FB01`, resv `560022`) verified untouched.
+- **NOTE:** no application code changed; scratch script kept outside repo. No Git commit/push/deploy performed.
+- **NEXT:** commit, push, and deploy only with explicit user approval.
+
+### 2027-01-01 13:38 IST — Final verification of Add Component post-`_clearMaterialDerived` — COMPLETE (local, not committed, not deployed; live SAP write pending written "go")
+
+- **RESULT:**
+  - Post-fix `npm run test:coverage`: exit 0 — **483/483 suites, 6,346 passed, 13 skipped, 0 failed**; statements `97.37%`, branches `86.09%`, functions `98.3%`, lines `98.64%`.
+  - Post-fix `verifyMaintenanceActions.e2e.js` (isolated server + installed Google Chrome): **36/36 PASS**, exit 0.
+  - `npx cds compile srv/ --to json`, `npm run lint`, `npm --prefix app/fiori-app run lint`, `git diff --check`: 0 issues.
+- **AUDIT:** material selection/clearing/stale API prevention (`_clearMaterialDerived`, `_iMatDefaultsSeq`), `MARA-MEINS` unit and `MARC-LGPRO`->`LGFSB` storage-location auto-fill, `IT_METHODS`/`IT_COMPONENT` payload, commit/rollback/idempotency/read-back all verified. Static UI5 suggestion lists (`units`, `itemCategories`) retained intentionally — no verified dynamic OData replacement in repo.
+- **NOT VERIFIED:** live SAP `addComponent` write (no write performed; requires explicit written "go" + a released `REL` test order; `4000058569` is `CRTD`).
+- **NEXT:** commit/push only with explicit user approval; perform live `addComponent` test only with explicit written "go" on an approved released test order.
+
+### 2027-01-01 13:35 IST — Second deep verification of Add Component: full coverage gate + material-change stale-defaults fix — PARTIAL (local, not committed, not deployed)
+
+- **REASON:** user requested second deep verification: full `npm run test:coverage`, audit defaults/sorting/`MARA-MEINS`/`MARC-LGPRO`→`LGFSB`/item category, plant-scope & released-order checks, frontend/backend consistency, async races, and error handling.
+- **FOUND (FIXED):** `MaintenanceOrderDetail.controller.js` kept previous material's `unit`, `storageLocation`, `compNames/storageLocation`, `selectedMaterialName`, and in-flight `getMaterialDefaults` request when changing or clearing `product`. Added `_clearMaterialDerived()` (bumps `_iMatDefaultsSeq` and clears stale fields) and wired it into `onLiveChangeMaterial` (when empty), `onChangeMaterial`, `onSelectMaterial`, and `onMaterialVhConfirm`.
+- **CHANGED:** `app/fiori-app/webapp/modules/pm/maintenance-order/controller/MaintenanceOrderDetail.controller.js`, `test/unit/pm/maintenanceOrderDetailController.test.js`.
+- **TEST DECISION:** TEST UPDATED (`maintenanceOrderDetailController.test.js` — clearing/changing material + late response invalidation).
+- **RESULT:**
+  - `npm run test:coverage` (before `_clearMaterialDerived` edit): exit 0 — **483/483 suites, 6,345 passed, 13 skipped, 0 failed** (statements `97.37%`, branches `86.09%`, functions `98.3%`, lines `98.64%`).
+  - After `_clearMaterialDerived` edit: `npx jest` on 4 affected PM suites -> **4/4 suites, 136/136 tests PASS**; `npx cds compile srv/ --to json`, `npm run lint`, `npm --prefix app/fiori-app run lint`, `git diff --check` -> clean.
+  - Earlier `verifyMaintenanceActions.e2e.js` (isolated server + Chrome): **36/36 PASS** (not rerun after `_clearMaterialDerived` edit).
+- **NOT VERIFIED:** `verifyMaintenanceActions.e2e.js` and full `npm run test:coverage` rerun after `_clearMaterialDerived` edit; live SAP `addComponent` write (requires explicit written "go" + a released test order — `4000058569` is `CRTD`).
+- **NEXT:** rerun E2E / full coverage if wanted before commit; perform live `addComponent` proof only on an approved released test order with explicit written "go".
+
+### 2027-01-01 13:32 IST — Optimize Add Component with backend-driven order & material-master defaults — PARTIAL (local, not committed, not deployed)
+
+- **REASON:** user requested minimizing manual input in Add Component by moving derivable defaults and validations to the backend using verified SAP master data, without hardcoding or live SAP writes.
+- **FOUND (code + live READ-ONLY DS4 check):**
+  - `MaintenanceOrderDetail.controller.js` picked `aOps[0].operation`, which returned `0050` instead of `0010` on unsorted SAP OData responses (observed on `4000058569`).
+  - Typing a material number (without picking from suggestion) did not derive `MARA-MEINS` unit or storage location; `addComponent` rejected omitted `unit`/`operation`/`plant`/`itemCategory` with 400.
+  - Plant and Storage Location showed no display names beside codes (`STANDARD.md` §4); `Item Category` label lacked `required="true"`; dialog had no `initialFocus`.
+  - Live READ-ONLY DS4: `T418T` confirmed `L` = `Stock item`, `N` = `Non-stock item`; `MARC` (`WERKS = '1120'`) confirmed `LGPRO` populated on materials (e.g. `8300000205` -> `PT01`).
+- **CHANGED:** added `srv/integration/s4hana/pm/maintenance-order/componentDefaults.js`; exposed `getComponentDefaults` and `getMaterialDefaults` in `srv/pm/maintenance-order/service.cds`, `srv/pm/maintenance-order/service.js` (with plant-scope guards), and `srv/integration/s4hana/pm/maintenance-order/MaintenanceOrderAdapter.js`; updated `addComponent` to derive omitted (`undefined`) fields while preserving explicit empty/invalid rejection and `assertComponentsAllowed`; updated `AddComponentDialog.fragment.xml` (`initialFocus="pmAddCompMaterial"`, Plant/SLoc `description`, `required="true"` on Item Category, `change=".onChangeMaterial"`, `liveChange=".onLiveChangeStorageLocation"`) and `MaintenanceOrderDetail.controller.js` (sequence-guarded `getComponentDefaults` and `getMaterialDefaults`).
+- **TEST DECISION:** TEST ADDED (`test/unit/pm/maintenanceOrderComponentDefaults.test.js`); TEST UPDATED (`roleDefinitions.test.js`, `maintenanceOrderDetailController.test.js`, `maintenanceOrderServiceHandlers.test.js`, `verifyMaintenanceActions.e2e.js`).
+- **RESULT:**
+  - `npx cds compile srv/ --to json`, `npm run lint`, `npm --prefix app/fiori-app run lint`, `git diff --check` -> PASS (0 issues).
+  - 42/43 suites passed initially (780/782 tests); fixed mock in `maintenanceOrderDetailController.test.js` -> `43/43` PASS.
+  - `verifyMaintenanceActions.e2e.js` (isolated server + Google Chrome) -> **36/36 PASS**, exit 0.
+- **NOT VERIFIED:** full `npm run test:coverage` gate and live SAP `addComponent` write (requires explicit written "go" + released test order).
+- **ASSUMPTIONS:** `MARC-LGPRO` -> `MARC-LGFSB` fallback leaves storage location empty when both are blank (never guesses). **ROLLBACK:** revert these files; no database or SAP schema change.
+- **NEXT:** run full `npm run test:coverage` before commit; perform live `addComponent` test only on an approved released test order with explicit written "go".
 
 ### 2027-01-01 13:20 IST — Controlled live SAP write proof of Add Operation (`PM01`, `PM02`, `PM03`) on order `4000058569` — PASS
 

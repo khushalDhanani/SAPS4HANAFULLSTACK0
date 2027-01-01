@@ -24,6 +24,8 @@ describe('MaintenanceOrderService handlers & drawing lifecycle', () => {
             readPlants: jest.fn(async (orders) => ({ rows: await Promise.all(orders.map((o) => mockAdapter.getDetail(o))), refused: [] })),
             addOperation: jest.fn(async (input) => ({ ok: true, op: input.description })),
     getOperationDefaults: jest.fn(async (order) => ({ operation: '0020', controlKey: 'PM01', plant: '1120', workCenter: 'MECH', maintenanceOrder: order })),
+    getComponentDefaults: jest.fn(async (order) => ({ operation: '0010', plant: '1120', plantName: 'Genesis', requiredQuantity: 1, itemCategory: 'L', maintenanceOrder: order })),
+    getMaterialDefaults: jest.fn(async (product, plant) => ({ product, plant, unit: 'NOS', storageLocation: 'PT01', storageLocationName: 'Plant Store' })),
             addComponent: jest.fn(async (input) => ({ ok: true, mat: input.product })),
             readGatePass: jest.fn(async () => ({ reservation: '', items: [{ item: '0001', plant: '1520', reason: '' }] })),
             createGatePass: jest.fn(async () => ({ reservation: '536300' })),
@@ -195,6 +197,14 @@ describe('MaintenanceOrderService handlers & drawing lifecycle', () => {
         await expect(tx.send('getOperationDefaults', { maintenanceOrder: '4000056006' }))
             .resolves.toMatchObject({ operation: '0020', controlKey: 'PM01', plant: '1120', workCenter: 'MECH' });
         await expect(tx.send('getOperationDefaults', { maintenanceOrder: '4000099999' }))
+            .rejects.toMatchObject({ status: 403 });
+        await expect(tx.send('getComponentDefaults', { maintenanceOrder: '4000056006' }))
+            .resolves.toMatchObject({ operation: '0010', plant: '1120', requiredQuantity: 1, itemCategory: 'L' });
+        await expect(tx.send('getComponentDefaults', { maintenanceOrder: '4000099999' }))
+            .rejects.toMatchObject({ status: 403 });
+        await expect(tx.send('getMaterialDefaults', { product: '8300000205', plant: '1120' }))
+            .resolves.toMatchObject({ product: '8300000205', unit: 'NOS', storageLocation: 'PT01' });
+        await expect(tx.send('getMaterialDefaults', { product: '8300000205', plant: '1130' }))
             .rejects.toMatchObject({ status: 403 });
 
         await expect(tx.send('addOperation', { input: { maintenanceOrder: '4000056006', plant: '1120', description: 'Inspect' } }))

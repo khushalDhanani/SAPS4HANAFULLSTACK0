@@ -37,6 +37,7 @@ sap.ui.define([
                 errorText: "",
                 opForm: {},
                 opNames: {},
+                compNames: {},
                 purchasingSuggestions: {},
                 compForm: {},
                 gatePass: {},
@@ -434,6 +435,50 @@ sap.ui.define([
             return this.getText("maintOrderUiReleaseFirst", null, "Release the order first");
         },
 
+        _applyComponentDefaults: function (oDefaults) {
+            if (!oDefaults) { return; }
+            var oModel = this.getView().getModel("pmOrderDetail");
+            var oForm = oModel.getProperty("/compForm") || {};
+            var oNames = oModel.getProperty("/compNames") || {};
+            var sCurrentPlant = String(oForm.plant || "").trim().toUpperCase();
+            var sDefaultPlant = String(oDefaults.plant || "").trim().toUpperCase();
+            var bSamePlant = !sCurrentPlant || !sDefaultPlant || sCurrentPlant === sDefaultPlant;
+            if (!oForm.operation && oDefaults.operation) { oModel.setProperty("/compForm/operation", oDefaults.operation); }
+            if (!oForm.plant && oDefaults.plant) { oModel.setProperty("/compForm/plant", oDefaults.plant); }
+            if (!oForm.requiredQuantity && oDefaults.requiredQuantity !== undefined && oDefaults.requiredQuantity !== null) {
+                oModel.setProperty("/compForm/requiredQuantity", String(oDefaults.requiredQuantity));
+            }
+            if (!oForm.itemCategory && oDefaults.itemCategory) { oModel.setProperty("/compForm/itemCategory", oDefaults.itemCategory); }
+            if (bSamePlant && !oNames.plant && oDefaults.plantName) { oModel.setProperty("/compNames/plant", oDefaults.plantName); }
+        },
+
+        _loadMaterialDefaults: function (sProduct) {
+            var sCode = String(sProduct || "").trim();
+            if (!sCode) { return; }
+            var oModel = this.getView().getModel("pmOrderDetail");
+            var sPlant = String(oModel.getProperty("/compForm/plant") || "").trim().toUpperCase();
+            var iSeq = this._iMatDefaultsSeq = (this._iMatDefaultsSeq || 0) + 1;
+            ODataClient.get(
+                BASE_PATH + "/getMaterialDefaults(product=" + encodeODataString(sCode) +
+                ",plant=" + encodeODataString(sPlant) + ")"
+            ).then(function (oDefaults) {
+                if (iSeq !== this._iMatDefaultsSeq || !oDefaults) { return; }
+                var sCurrentMat = String(oModel.getProperty("/compForm/product") || "").trim().toUpperCase();
+                var sCurrentPlant = String(oModel.getProperty("/compForm/plant") || "").trim().toUpperCase();
+                if (sCurrentMat !== sCode.toUpperCase() || sCurrentPlant !== sPlant) { return; }
+                if (!oModel.getProperty("/compForm/unit") && oDefaults.unit) {
+                    oModel.setProperty("/compForm/unit", oDefaults.unit);
+                }
+                if (!oModel.getProperty("/compForm/storageLocation") && oDefaults.storageLocation) {
+                    oModel.setProperty("/compForm/storageLocation", oDefaults.storageLocation);
+                    oModel.setProperty("/compNames/storageLocation", oDefaults.storageLocationName || "");
+                }
+                if (!oModel.getProperty("/selectedMaterialName") && oDefaults.description) {
+                    oModel.setProperty("/selectedMaterialName", (oDefaults.product || sCode) + " — " + oDefaults.description);
+                }
+            }.bind(this)).catch(function () { /* optional enrichment: user can still fill unit and storage location manually */ });
+        },
+
         onOpenAddComponent: function () {
             return this.openUnlocked(this._oWriteKeys, this._orderId + "|component", this._loadDetail.bind(this), this._openAddComponent.bind(this));
         },
@@ -441,15 +486,18 @@ sap.ui.define([
         _openAddComponent: function () {
             var oModel = this.getView().getModel("pmOrderDetail");
             var oOrder = oModel.getProperty("/order") || {};
-            var aOps = oOrder.operations || [];
+            var sOrderId = this._orderId;
+            var iSeq = this._iCompDefaultsSeq = (this._iCompDefaultsSeq || 0) + 1;
+            this._iMatDefaultsSeq = (this._iMatDefaultsSeq || 0) + 1;
             oModel.setProperty("/compBusy", false);
             oModel.setProperty("/compError", "");
             oModel.setProperty("/selectedMaterialName", "");
+            oModel.setProperty("/compNames", { plant: oOrder.plantName || "", storageLocation: "" });
             this._resetMaterialSearch();
             oModel.setProperty("/materialVhItems", []);
             oModel.setProperty("/materialVhScope", "PLANT");
             oModel.setProperty("/compForm", {
-                operation: (aOps[0] && aOps[0].operation) || "",
+                operation: "",
                 product: "",
                 requiredQuantity: "1",
                 unit: "",
@@ -457,6 +505,15 @@ sap.ui.define([
                 storageLocation: "",
                 itemCategory: "L"
             });
+            if (sOrderId) {
+                ODataClient.get(BASE_PATH + "/getComponentDefaults(maintenanceOrder=" + encodeODataString(sOrderId) + ")")
+                    .then(function (oDefaults) {
+                        if (iSeq === this._iCompDefaultsSeq && sOrderId === this._orderId) {
+                            this._applyComponentDefaults(oDefaults);
+                        }
+                    }.bind(this))
+                    .catch(function () { /* dialog stays usable; backend derives defaults on submit */ });
+            }
             if (!this._oAddCompDlg) {
                 this._oAddCompDlg = Fragment.load({
                     id: this.getView().getId(),
@@ -610,17 +667,30 @@ sap.ui.define([
         onSelectCompPlant: function (oEvent) {
             var oItem = oEvent.getParameter("selectedItem");
             if (oItem) {
-                this.getView().getModel("pmOrderDetail").setProperty("/compForm/plant", oItem.getKey());
+                var oModel = this.getView().getModel("pmOrderDetail");
+                oModel.setProperty("/compForm/plant", oItem.getKey());
+                oModel.setProperty("/compNames/plant", oItem.getAdditionalText ? oItem.getAdditionalText() : "");
+                oModel.setProperty("/compForm/storageLocation", "");
+                oModel.setProperty("/compNames/storageLocation", "");
                 this._resetMaterialSearch();
             }
         },
-        onChangeCompPlant: function () { this._resetMaterialSearch(); },
+        onChangeCompPlant: function () {
+            var oModel = this.getView().getModel("pmOrderDetail");
+            oModel.setProperty("/compNames/plant", "");
+            oModel.setProperty("/compNames/storageLocation", "");
+            this._resetMaterialSearch();
+        },
         onValueHelpCompPlant: function () {
             var fnSearch = function (sQ) { return ODataClient.get(BASE_PATH + "/searchPlants(query=" + encodeODataString(sQ) + ")"); };
             fnSearch("").then(function (aRes) {
                 var aList = Array.isArray(aRes) ? aRes : (aRes && aRes.value ? aRes.value : []);
                 this._openSelectDialog(this.getText("maintOrderUiSelectPlant", null, "Select Plant"), aList, function (oSel) {
-                    this.getView().getModel("pmOrderDetail").setProperty("/compForm/plant", oSel.code);
+                    var oModel = this.getView().getModel("pmOrderDetail");
+                    oModel.setProperty("/compForm/plant", oSel.code);
+                    oModel.setProperty("/compNames/plant", oSel.name || "");
+                    oModel.setProperty("/compForm/storageLocation", "");
+                    oModel.setProperty("/compNames/storageLocation", "");
                     this._resetMaterialSearch();
                 }.bind(this), fnSearch);
             }.bind(this));
@@ -686,8 +756,29 @@ sap.ui.define([
             }, "/materialSuggestions", function (sError) { oModel.setProperty("/materialError", sError); });
         },
         /** The field starts no search for an empty text, so an earlier one is dropped here. */
+        _clearMaterialDerived: function () {
+            var oModel = this.getView().getModel("pmOrderDetail");
+            this._iMatDefaultsSeq = (this._iMatDefaultsSeq || 0) + 1;
+            oModel.setProperty("/selectedMaterialName", "");
+            oModel.setProperty("/compForm/unit", "");
+            oModel.setProperty("/compForm/storageLocation", "");
+            oModel.setProperty("/compNames/storageLocation", "");
+        },
+
         onLiveChangeMaterial: function (oEvent) {
-            if (!oEvent.getParameter("value")) { this._resetMaterialSearch(); }
+            if (!oEvent.getParameter("value")) {
+                this._resetMaterialSearch();
+                this._clearMaterialDerived();
+            }
+        },
+        onChangeMaterial: function (oEvent) {
+            var sVal = String((oEvent && oEvent.getParameter("value")) || this.getView().getModel("pmOrderDetail").getProperty("/compForm/product") || "").trim();
+            if (!sVal) {
+                this._clearMaterialDerived();
+                return;
+            }
+            this._clearMaterialDerived();
+            this._loadMaterialDefaults(sVal);
         },
         onSelectMaterial: function (oEvent) {
             var oItem = oEvent.getParameter("selectedItem");
@@ -695,6 +786,7 @@ sap.ui.define([
                 var oModel = this.getView().getModel("pmOrderDetail");
                 var sCode = oItem.getKey();
                 var sName = oItem.getAdditionalText ? oItem.getAdditionalText() : "";
+                this._clearMaterialDerived();
                 oModel.setProperty("/compForm/product", sCode);
                 oModel.setProperty("/selectedMaterialName", sName ? (sCode + " — " + sName) : "");
                 var aSug = oModel.getProperty("/materialSuggestions") || [];
@@ -703,6 +795,7 @@ sap.ui.define([
                     oModel.setProperty("/compForm/unit", oMatch.unit);
                 }
                 this._resetMaterialSearch();
+                this._loadMaterialDefaults(sCode);
             }
         },
         _loadMaterialVh: function (sQuery, oDialog) {
@@ -764,12 +857,14 @@ sap.ui.define([
             var oRow = oCtx && oCtx.getObject();
             if (oRow) {
                 var oModel = this.getView().getModel("pmOrderDetail");
+                this._clearMaterialDerived();
                 oModel.setProperty("/compForm/product", oRow.code);
                 oModel.setProperty("/materialError", "");
                 oModel.setProperty("/selectedMaterialName", oRow.name ? (oRow.code + " — " + oRow.name) : "");
                 if (oRow.unit) {
                     oModel.setProperty("/compForm/unit", oRow.unit);
                 }
+                this._loadMaterialDefaults(oRow.code);
             }
         },
 
@@ -791,9 +886,16 @@ sap.ui.define([
                 return ODataClient.get(BASE_PATH + "/searchStorageLocations(query=" + encodeODataString(sVal) + ",plant=" + encodeODataString(sPlant) + ")");
             }, "/storageLocationSuggestions");
         },
+        onLiveChangeStorageLocation: function () {
+            this.getView().getModel("pmOrderDetail").setProperty("/compNames/storageLocation", "");
+        },
         onSelectStorageLocation: function (oEvent) {
             var oItem = oEvent.getParameter("selectedItem");
-            if (oItem) { this.getView().getModel("pmOrderDetail").setProperty("/compForm/storageLocation", oItem.getKey()); }
+            if (oItem) {
+                var oModel = this.getView().getModel("pmOrderDetail");
+                oModel.setProperty("/compForm/storageLocation", oItem.getKey());
+                oModel.setProperty("/compNames/storageLocation", oItem.getAdditionalText ? oItem.getAdditionalText() : "");
+            }
         },
         onValueHelpStorageLocation: function () {
             var sPlant = this.getView().getModel("pmOrderDetail").getProperty("/compForm/plant") || "";
@@ -801,7 +903,9 @@ sap.ui.define([
             fnSearch("").then(function (aRes) {
                 var aList = Array.isArray(aRes) ? aRes : (aRes && aRes.value ? aRes.value : []);
                 this._openSelectDialog(this.getText("maintOrderUiSelectStorageLocation", null, "Select Storage Location"), aList, function (oSel) {
-                    this.getView().getModel("pmOrderDetail").setProperty("/compForm/storageLocation", oSel.code);
+                    var oModel = this.getView().getModel("pmOrderDetail");
+                    oModel.setProperty("/compForm/storageLocation", oSel.code);
+                    oModel.setProperty("/compNames/storageLocation", oSel.name || "");
                 }.bind(this), fnSearch);
             }.bind(this));
         },

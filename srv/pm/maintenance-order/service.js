@@ -61,6 +61,16 @@ class MaintenanceOrderService extends cds.ApplicationService {
             await assertOrderPlants(req.user, data.maintenanceOrder);
             return adapter.getOperationDefaults(data.maintenanceOrder);
         }));
+        this.on('getComponentDefaults', run(async (data, req) => {
+            await assertOrderPlants(req.user, data.maintenanceOrder);
+            return adapter.getComponentDefaults(data.maintenanceOrder);
+        }));
+        this.on('getMaterialDefaults', run(async (data, req) => {
+            if (data.plant) {
+                assertCreatePlants({ maintenancePlanningPlant: data.plant, maintenancePlant: data.plant }, req.user);
+            }
+            return adapter.getMaterialDefaults(data.product, data.plant);
+        }));
         this.on('createOrder', run((data, req) => {
             const input = data.input || data;
             assertCreatePlants(input, req.user);
@@ -111,7 +121,9 @@ class MaintenanceOrderService extends cds.ApplicationService {
         }));
         this.on('addComponent', run(async (data, req) => {
             const input = data.input || data;
-            assertCreatePlants({ maintenancePlanningPlant: input.plant, maintenancePlant: input.plant }, req.user);
+            if (input.plant) {
+                assertCreatePlants({ maintenancePlanningPlant: input.plant, maintenancePlant: input.plant }, req.user);
+            }
             await assertOrderPlants(req.user, input.maintenanceOrder);
             return addOnce(req, 'PM_ORD_ADD_COMPONENT', input, async (i) => {
                 await assertComponentsAllowed(i.maintenanceOrder);

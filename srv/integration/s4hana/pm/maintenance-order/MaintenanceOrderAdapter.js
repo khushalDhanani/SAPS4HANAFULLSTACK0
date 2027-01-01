@@ -15,6 +15,7 @@ const gatePass = require('./gatePass');
 const approval = require('./requisitionApproval');
 const { serviceTables, searchServices } = require('./serviceLines');
 const { deriveOperationDefaults, applyOperationInputDefaults, resolveWorkCenter, resolveOrderCurrency } = require('./operationDefaults');
+const { deriveComponentDefaults, resolveMaterialDefaults, applyComponentInputDefaults } = require('./componentDefaults');
 
 const SERVICE_PATH = '/sap/opu/odata/sap/API_MAINTENANCEORDER;v=2';
 const ENTITY_SET = 'MaintenanceOrder';
@@ -1461,18 +1462,44 @@ class MaintenanceOrderAdapter {
     }
 
     /**
+     * Derives backend defaults for Add Component from the order header and sorted operations.
+     */
+    async getComponentDefaults(maintenanceOrder) {
+        const order = await this.getDetail(maintenanceOrder);
+        return deriveComponentDefaults(this, order);
+    }
+
+    /**
+     * Derives material-master defaults (unit, description, issue storage location) for Add Component.
+     */
+    async getMaterialDefaults(product, plant = '') {
+        return resolveMaterialDefaults(this, product, plant);
+    }
+
+    /**
      * Adds a material component to an existing maintenance order operation via BAPI_ALM_ORDER_MAINTAIN.
+     * Derives omitted (undefined) fields from the order header and material master before validation.
      */
     async addComponent(input = {}) {
         const orderNo = String(input.maintenanceOrder || '').trim().replace(/^0+/, '');
-        const operation = String(input.operation || '').trim();
+        if (!orderNo) {
+            throw Object.assign(new Error('Order, Operation, Material, positive Quantity, Unit, Plant, and Item Category are required.'), { status: 400, $sanitize: false });
+        }
+        const needsOrder = input.operation === undefined || input.plant === undefined;
+        const order = needsOrder ? await this.getDetail(orderNo) : null;
+        const effectivePlant = String(input.plant || order?.maintenancePlant || order?.maintenancePlanningPlant || '').trim().toUpperCase();
+        const needsMaterial = Boolean(input.product) && (input.unit === undefined || input.storageLocation === undefined);
+        const materialDefaults = needsMaterial ? await resolveMaterialDefaults(this, input.product, effectivePlant) : {};
+        const resolved = applyComponentInputDefaults(input, order, materialDefaults);
+
+        const operation = String(resolved.operation || '').trim();
         const activity = operation.padStart(4, '0');
-        const material = String(input.product || '').trim().toUpperCase();
-        const qty = Number(input.requiredQuantity);
-        const uom = String(input.unit || '').trim().toUpperCase();
-        const plant = String(input.plant || '').trim().toUpperCase();
-        const storageLocation = String(input.storageLocation || '').trim().toUpperCase();
-        const itemCategory = String(input.itemCategory || '').trim().toUpperCase();
+        const material = String(resolved.product || '').trim().toUpperCase();
+        const qty = Number(resolved.requiredQuantity);
+        const uom = String(resolved.unit || '').trim().toUpperCase();
+        const plant = String(resolved.plant || '').trim().toUpperCase();
+        const storageLocation = String(resolved.storageLocation || '').trim().toUpperCase();
+        const itemCategory = String(resolved.itemCategory || '').trim().toUpperCase();
 
         if (!orderNo || !operation || !material || !Number.isFinite(qty) || qty <= 0 || !uom || !plant || !itemCategory) {
             throw Object.assign(new Error('Order, Operation, Material, positive Quantity, Unit, Plant, and Item Category are required.'), { status: 400, $sanitize: false });

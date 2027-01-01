@@ -265,6 +265,40 @@ service MaintenanceOrderService @(path: '/odata/v4/maintenance-order') {
         reservation : String(10);
     };
 
+    type ComponentDefaults {
+        operation        : String(4);
+        plant            : String(4);
+        plantName        : String(40);
+        requiredQuantity : Decimal(13, 3);
+        itemCategory     : String(1);
+    };
+
+    type MaterialDefaults {
+        product             : String(18);
+        description         : String(40);
+        unit                : String(3);
+        storageLocation     : String(4);
+        storageLocationName : String(16);
+    };
+
+    // Read-only: backend-derived defaults for Add Component on a maintenance order.
+    @(requires: [
+        'Viewer',
+        'Admin',
+        'MaintenanceUser',
+        'MaintenanceViewer'
+    ])
+    function getComponentDefaults(maintenanceOrder: String(12))                                 returns ComponentDefaults;
+
+    // Read-only: material-master defaults (unit, text, issue storage location) for Add Component.
+    @(requires: [
+        'Viewer',
+        'Admin',
+        'MaintenanceUser',
+        'MaintenanceViewer'
+    ])
+    function getMaterialDefaults(product: String(18), plant: String(4))                         returns MaterialDefaults;
+
     type AddComponentInput {
         maintenanceOrder : String(12);
         operation        : String(4);
