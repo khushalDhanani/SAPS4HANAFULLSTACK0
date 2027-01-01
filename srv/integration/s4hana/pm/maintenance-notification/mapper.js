@@ -150,6 +150,10 @@ function classifyBapiReturn(returnParam) {
             id: String(m.ID || '').trim(),
             number: String(m.NUMBER || '').trim(),
             message: String(m.MESSAGE || '').trim(),
+            v1: String(m.MESSAGE_V1 || '').trim(),
+            v2: String(m.MESSAGE_V2 || '').trim(),
+            v3: String(m.MESSAGE_V3 || '').trim(),
+            v4: String(m.MESSAGE_V4 || '').trim(),
             field: String(m.FIELD || '').trim(),
             parameter: String(m.PARAMETER || '').trim()
         }));

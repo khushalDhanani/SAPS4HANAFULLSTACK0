@@ -294,8 +294,8 @@ describe('MaintenanceOrderAdapter value helps', () => {
         ['searchWorkCenters', ['ME', '1120'], { WorkCenter: 'MECH', WorkCenter_Text: 'Mechanics', Plant: '1120' },
             { code: 'MECH', name: 'Mechanics', plant: '1120' }, ["Plant eq '1120'", "substringof('ME',WorkCenter)"]],
         ['searchEquipment', ['10', '1120'],
-            { Equipment: '10001', TechnicalObjectDescription: 'Pump', MaintenancePlanningPlant: '1120', SuperiorObjIsEquipOrFuncnlLoc: 'EAMS_FL', SuperiorTechnicalObjectLabel: 'FL-1' },
-            { code: '10001', name: 'Pump', plant: '1120', functionalLocation: 'FL-1' }, ["'EAMS_EQUI'", "MaintenancePlant eq '1120'", "substringof('10',Equipment)"]],
+            { Equipment: '10001', TechnicalObjectDescription: 'Pump', MaintenancePlanningPlant: '1120', MainWorkCenter: 'MECH', MainWorkCenterPlant: '1120', SuperiorObjIsEquipOrFuncnlLoc: 'EAMS_FL', SuperiorTechnicalObjectLabel: 'FL-1', SuperiorTechnicalObjectName: 'Hall' },
+            { code: '10001', name: 'Pump', plant: '1120', planningPlant: '1120', workCenter: 'MECH', workCenterPlant: '1120', functionalLocation: 'FL-1', functionalLocationName: 'Hall' }, ["'EAMS_EQUI'", "MaintenancePlant eq '1120'", "substringof('10',Equipment)"]],
         ['searchFunctionalLocations', ['FL', '1120'], { TechnicalObjectLabel: 'FL-1', TechnicalObjectDescription: 'Area', MaintenancePlant: '1120' },
             { code: 'FL-1', name: 'Area', plant: '1120' }, ["'EAMS_FL'", "MaintenancePlant eq '1120'", "substringof('FL',TechnicalObjectLabel)"]],
         ['searchNotifications', ['leak'], { MaintenanceNotification: '300', NotificationType: 'M1', NotificationText: 'Leak', MaintPriority: '2' },
@@ -314,6 +314,24 @@ describe('MaintenanceOrderAdapter value helps', () => {
 
     test('equipment installed under other equipment shows no functional location', async () => {
         const { adapter } = setup({ rows: [{ TechnicalObjectLabel: 'EQ-2', SuperiorObjIsEquipOrFuncnlLoc: 'EAMS_EQUI', SuperiorTechnicalObjectLabel: 'EQ-1' }] });
-        expect(await adapter.searchEquipment()).toEqual([{ code: 'EQ-2', name: '', plant: '', functionalLocation: '' }]);
+        expect(await adapter.searchEquipment()).toEqual([{ code: 'EQ-2', name: '', plant: '', planningPlant: '', workCenter: '', workCenterPlant: '', functionalLocation: '', functionalLocationName: '' }]);
+    });
+
+    test('a notification brings its work center and the order type SAP customizing names for its type', async () => {
+        const { adapter, rfc } = setup({ rows: [{ MaintenanceNotification: '000000000300', NotificationType: 'BD', MainWorkCenter: 'MECH', MainWorkCenterPlant: '1120' }, { MaintenanceNotification: '301', NotificationType: 'I1' }] });
+        rfc.readTable = jest.fn().mockResolvedValue([{ QMART: 'BD', AUART: 'ZBDN' }, { QMART: 'I1', AUART: '' }]);
+        expect(await adapter.searchNotifications('30')).toEqual([
+            expect.objectContaining({ code: '300', orderType: 'ZBDN', workCenter: 'MECH', workCenterPlant: '1120' }),
+            expect.objectContaining({ code: '301', orderType: '', workCenter: '' })
+        ]);
+        await adapter.searchNotifications('30');
+        expect(rfc.readTable).toHaveBeenCalledTimes(1);
+        expect(rfc.readTable).toHaveBeenCalledWith('TQ80', ['QMART', 'AUART'], ["QMTYP = '01'"]);
+    });
+
+    test('a failed read of the customizing costs the order type, never the notifications', async () => {
+        const { adapter, rfc } = setup({ rows: [{ MaintenanceNotification: '300', NotificationType: 'BD' }] });
+        rfc.readTable = jest.fn().mockRejectedValue(new Error('no RFC'));
+        expect(await adapter.searchNotifications()).toEqual([expect.objectContaining({ code: '300', orderType: '' })]);
     });
 });

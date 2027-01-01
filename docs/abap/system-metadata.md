@@ -1949,6 +1949,21 @@ Reading (CONFIRMED): sandbox run 07:51 UTC posted TO 1037289 but `BAPI_GOODSMVT_
   - OData shows the unit `LE` as `AU`.
 - Plants `2100` and `2120` use purchasing organization `AS01`; plants `1110` to `1160` use `AE01`.
 
+## Purchase requisitions of external operations: approval by release strategy
+
+*Read READ-ONLY on 2026-12-31 in `DS4`, client 220 (`T161`, `T161S`, release customizing, `RFC_GET_FUNCTION_INTERFACE`, `C_PURREQUISITION_FS_SRV`, `API_MAINTENANCEORDER;v=2`). The app uses it in `srv/integration/s4hana/pm/maintenance-order/requisitionApproval.js`.*
+
+- Requisition types `ZNB`, `NB` and `ZLOG` use overall release: one release covers all items. Flexible workflow is not switched on. Only `ZNB` has release strategies.
+- Purchasing groups `100` to `136` have one strategy each, with one step and release code `10`. Groups `001` to `003`, `137` to `140` and type `NB` have no strategy: such a requisition has status `02` and needs no approval.
+- 13 operations with `PM02` and 113 with `PM03`; all but 2 have a requisition. Of 151 requisitions, 83 were released and 61 waited; 25 of the 83 were released by their creator, so SAP does not stop that.
+- Release status (`PurReqnReleaseStatus`): `01` version in process, `02` active, `03` in release, `04` for overall release, `05` release completed, `08` release refused (no row).
+- Release indicator `G` (released) has no change rule (`T161S-KZFAE` is empty): a later change of price or quantity keeps the approval.
+- `BAPI_REQUISITION_GETRELINFO` (import `NUMBER`): `RELEASE_FINAL` also lists codes that are already posted, so the open ones are `RELEASE_FINAL` without `RELEASE_ALREADY_POSTED`. An unknown number answers with an error in `RETURN`.
+- `BAPI_REQUISITION_RELEASE_GEN` (import `NUMBER`, `REL_CODE`, `NO_COMMIT_WORK`) releases the whole requisition. It commits itself unless `NO_COMMIT_WORK` is `X`. **NOT VERIFIED:** a release by the app; no write was sent.
+- No function module to reject a requisition was found: rejecting stays in `ME54N`.
+- `C_PURREQUISITION_FS_SRV/C_PurRequisitionItemFs`: `PurReqnItemTotalAmount` is calculated. It answers `0.00` unless price, price unit, quantity and unit are selected too. For all 1,252 waiting requisitions it takes 13 s, the numbers alone take 0.4 s.
+- `API_PURCHASEREQ_PROCESS_SRV` and `API_PURCHASEREQUISITION_2` answered 403 for the connection user.
+
 ## `BAPI_RESERVATION_CREATE1`: transfer reservations (movement type 301)
 
 *Read READ-ONLY on 2026-12-29 (`TFDIR`, `RFC_GET_FUNCTION_INTERFACE`, `DD03L`, `RKPF`, `RESB`, `$metadata` of `UI_RESERVATION_HDR_MNG_V2`).*

@@ -1,7 +1,7 @@
 'use strict';
 /* global window */
 
-/** Tier A read-only E2E: PM Maintenance Orders screen (initial load, enrichment, search, paging). */
+/** Tier A read-only E2E: PM Maintenance Orders and Notifications lists (initial load, enrichment, search, paging, creator at three widths). */
 
 const { runScreens, openSession, openHash, closeBrowser } = require('../support/screenCheck');
 
@@ -34,14 +34,14 @@ async function verifyPmFlow(baseUrl) {
 
         const rowProblems = [];
         if (initial.count !== 25) rowProblems.push(`expected 25 initial rows, got ${initial.count}`);
-        if (initial.firstCells.length !== 6) rowProblems.push(`expected 6 key columns, got ${initial.firstCells.length}`);
+        if (initial.firstCells.length !== 7) rowProblems.push(`expected 7 key columns, got ${initial.firstCells.length}`);
         const equipCell = initial.firstCells[2] || '';
         const statusCell = initial.firstCells[4] || '';
         if (equipCell.startsWith('?0')) rowProblems.push(`equipment cell remained raw key: "${equipCell}"`);
         if (!statusCell) rowProblems.push('status cell is empty');
-        console.log(`  [${rowProblems.length ? 'FAIL' : 'PASS'}] Initial 6-column rows (${initial.count}; order="${initial.firstOrder}", equipment="${equipCell}", status="${statusCell}")`);
-        rowProblems.forEach((p) => errors.push(`Initial 6-column rows: ${p}`));
-        details.push({ step: 'Initial 6-column rows', status: rowProblems.length ? 'FAIL' : 'PASS', errors: rowProblems });
+        console.log(`  [${rowProblems.length ? 'FAIL' : 'PASS'}] Initial 7-column rows (${initial.count}; order="${initial.firstOrder}", equipment="${equipCell}", status="${statusCell}")`);
+        rowProblems.forEach((p) => errors.push(`Initial 7-column rows: ${p}`));
+        details.push({ step: 'Initial 7-column rows', status: rowProblems.length ? 'FAIL' : 'PASS', errors: rowProblems });
 
         // 2. Search for the first order ID and confirm SAP server-side filter returns it
         const searchInput = page.locator('[id$="--pmMaintOrdersSearch"] input');
@@ -97,12 +97,82 @@ async function verifyPmFlow(baseUrl) {
     return { errors, details };
 }
 
+const CREATOR_LISTS = [
+    { name: 'Maintenance Orders', hash: 'pm/maintenance-orders', table: 'pmMaintOrdersTable', model: 'pmMaintOrdersView', field: 'createdByUser', automatic: true },
+    { name: 'Maintenance Notifications', hash: 'pm/maintenance-notifications', table: 'pmMaintNotifsTable', model: 'pmMaintNotifsView', field: 'createdBy' }
+];
+
+/** What the "Created By" cell of every row shows on the page, next to the creator (user ID and name) in the row's data. */
+function readCreators(session, list) {
+    return session.page.evaluate(({ table: tableId, model, field }) => {
+        const Element = window.sap.ui.require('sap/ui/core/Element');
+        const table = Element.registry.filter((c) => c.getId().endsWith(`--${tableId}`))[0];
+        const visible = (dom) => !!dom && dom.getClientRects().length > 0;
+        return {
+            headerVisible: visible(table.getColumns()[5].getDomRef()),
+            rows: table.getItems().map((item) => {
+                const dom = item.getCells()[5].getDomRef();
+                const popin = dom && dom.closest('.sapMListTblSubCntRow');
+                const label = popin && popin.querySelector('.sapMListTblSubCntHdr');
+                return {
+                    creator: item.getBindingContext(model).getProperty(field),
+                    name: item.getBindingContext(model).getProperty('createdByName'),
+                    shown: visible(dom) ? dom.innerText.trim() : '(not visible)',
+                    inMainRow: !!dom && dom.closest('tr') === item.getDomRef(),
+                    popinLabel: visible(label) ? label.innerText.trim().replace(/\s*:$/, '') : ''
+                };
+            })
+        };
+    }, list);
+}
+
+/** "Created By" shows the name of the row's SAP creator, never the IP10<date> mark of maintenance plan scheduling: a normal column on desktop, in the pop-in with its label on tablet and phone. */
+async function verifyCreatedBy(baseUrl) {
+    const errors = [];
+    const details = [];
+    for (const width of [1440, 768, 375]) {
+        const session = await openSession({ baseUrl, user: 'khushal', contextOptions: { viewport: { width, height: 900 } } });
+        try {
+            for (const list of CREATOR_LISTS) {
+                const step = `Created By ${list.name} ${width}px`;
+                const problems = [];
+                let seen = { rows: [], headerVisible: false };
+                try {
+                    await openHash(session, list.hash);
+                    seen = await readCreators(session, list);
+                    const desktop = width >= 1024;
+                    if (!seen.rows.some((r) => r.creator)) problems.push('no row has a creator');
+                    if (seen.headerVisible !== desktop) problems.push(`column header visible: ${seen.headerVisible}, expected ${desktop}`);
+                    if (!seen.rows.some((r) => r.name)) problems.push('no row has the name of its creator');
+                    const wrong = seen.rows.filter((r) => r.shown !== (r.name || (r.creator && list.automatic ? 'Automatic (maintenance plan)' : '—'))).length;
+                    if (wrong) problems.push(`${wrong} row(s) do not show the name of their creator`);
+                    const marks = seen.rows.filter((r) => /^IP\d{10}$/.test(r.shown)).length;
+                    if (marks) problems.push(`${marks} row(s) show the mark of the scheduling job instead of a name`);
+                    const misplaced = seen.rows.filter((r) => (desktop ? !r.inMainRow : r.popinLabel !== 'Created By')).length;
+                    if (misplaced) problems.push(`${misplaced} row(s) do not show the creator in the ${desktop ? 'main row' : 'pop-in with its label'}`);
+                } catch (err) {
+                    problems.push(`${err.name}: ${err.message.split('\n')[0]}`);
+                }
+                // The count only: user IDs stay out of the log
+                const creators = new Set(seen.rows.map((r) => r.name).filter(Boolean)).size;
+                console.log(`  [${problems.length ? 'FAIL' : 'PASS'}] ${step} (${seen.rows.length} rows, ${creators} different creators)`);
+                problems.forEach((p) => errors.push(`${step}: ${p}`));
+                details.push({ step, status: problems.length ? 'FAIL' : 'PASS', errors: problems });
+            }
+        } finally {
+            await session.close();
+        }
+    }
+    return { errors, details };
+}
+
 async function verifyPmScreens(options = {}) {
     const baseUrl = (options.baseUrl || process.env.TARGET_URL || 'http://localhost:4004').replace(/\/+$/, '');
     const screen = await runScreens({ baseUrl, title: 'PM screens', steps: STEPS });
     const flow = await verifyPmFlow(baseUrl);
-    const errors = screen.errors.concat(flow.errors);
-    return { status: errors.length ? 'FAIL' : 'PASS', errors, details: screen.details.concat(flow.details) };
+    const creators = await verifyCreatedBy(baseUrl);
+    const errors = screen.errors.concat(flow.errors, creators.errors);
+    return { status: errors.length ? 'FAIL' : 'PASS', errors, details: screen.details.concat(flow.details, creators.details) };
 }
 
 if (require.main === module) {

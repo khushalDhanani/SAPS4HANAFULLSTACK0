@@ -8,12 +8,13 @@ sap.ui.define([
     // Purchasing fields of external services (PM03) and of an external operation (PM02).
     var SERVICE_FIELDS = ["materialGroup", "purchasingGroup", "purchasingOrganization"];
     var FIELDS = SERVICE_FIELDS.concat("costElement");
-    // Every service line in SAP that has only a text uses this account.
-    var TEXT_LINE = { unit: "NOS", glAccount: "609000" };
 
     function trimmed(vValue) { return String(vValue || "").trim(); }
     function isKey(sControlKey, sKey) { return trimmed(sControlKey).toUpperCase() === sKey; }
-    function newServiceLine() { return Object.assign({ service: "", shortText: "", quantity: "1", price: "" }, TEXT_LINE); }
+    function newServiceLine(oTextDefaults) {
+        var oDef = oTextDefaults || {};
+        return { service: "", shortText: "", quantity: "1", price: "", unit: oDef.unit || "", glAccount: oDef.glAccount || "" };
+    }
 
     function search(sField, sQuery) {
         return ODataClient.get("/odata/v4/maintenance-order/searchPurchasing(field='" + sField + "',query='" + encodeURIComponent(trimmed(sQuery).replace(/'/g, "''")) + "')")
@@ -22,21 +23,61 @@ sap.ui.define([
 
     /** Part of the maintenance order page: the fields external operations (PM02, PM03) need in the "Add Operation" dialog. */
     return {
-        /** Proposals by the owner (2026-12-29): on nearly all external operations in SAP. The user can change them. */
-        _initExternalOperation: function (oForm) {
+        /** Initializes external operation fields from backend-derived defaults (no frontend-hardcoded business defaults). */
+        _initExternalOperation: function (oForm, oDefaults) {
             var oModel = this.getView().getModel("pmOrderDetail");
-            oModel.setProperty("/opNames", {});
+            var oDef = oDefaults || {};
+            var oTextDefaults = {
+                unit: oDef.textLineUnit || "",
+                glAccount: oDef.textLineGlAccount || ""
+            };
+            oModel.setProperty("/opTextLineDefaults", oTextDefaults);
+            oModel.setProperty("/opNames", {
+                plant: oDef.plantName || "",
+                workCenter: oDef.workCenterName || "",
+                materialGroup: oDef.materialGroupName || "",
+                purchasingOrganization: oDef.purchasingOrgName || "",
+                costElement: oDef.costElementName || ""
+            });
             oModel.setProperty("/purchasingSuggestions", {});
             return Object.assign(oForm, {
-                materialGroup: "SERV", purchasingGroup: "", purchasingOrganization: "AE01", costElement: "609000",
-                quantity: "1", unit: "", price: "", currency: "INR",
-                supplier: "", serviceLines: [newServiceLine()]
+                materialGroup: oDef.materialGroup || "",
+                purchasingGroup: "",
+                purchasingOrganization: oDef.purchasingOrganization || "",
+                costElement: oDef.costElement || "",
+                quantity: oDef.quantity !== undefined && oDef.quantity !== null ? String(oDef.quantity) : "1",
+                unit: "",
+                price: "",
+                currency: oDef.currency || "",
+                supplier: "",
+                serviceLines: [newServiceLine(oTextDefaults)]
             });
         },
 
         isExternalOperation: function (sControlKey) { return isKey(sControlKey, "PM02"); },
         isExternalService: function (sControlKey) { return isKey(sControlKey, "PM03"); },
         isPurchased: function (sControlKey) { return isKey(sControlKey, "PM02") || isKey(sControlKey, "PM03"); },
+        /** Approval of the purchase requisition in SAP. */
+        formatApprovalText: function (sStatus) {
+            return {
+                APPROVED: this.getText("maintOrderUiApprovalApproved", null, "Approved"),
+                PENDING: this.getText("maintOrderUiApprovalPending", null, "Waiting for approval"),
+                REJECTED: this.getText("maintOrderUiApprovalRejected", null, "Rejected"),
+                NONE: this.getText("maintOrderUiApprovalNone", null, "No approval set up in SAP"),
+                DELETED: this.getText("maintOrderUiApprovalDeleted", null, "Requisition deleted"),
+                UNKNOWN: this.getText("maintOrderUiApprovalUnknown", null, "Approval status not available")
+            }[sStatus] || "";
+        },
+        formatApprovalState: function (sStatus) {
+            return { APPROVED: "Success", PENDING: "Warning", REJECTED: "Error", NONE: "Error" }[sStatus] || "None";
+        },
+        /** Document type of the requisition, with a warning when it is not the one for external work. */
+        formatRequisitionType: function (sType, bWrong) {
+            if (!sType) { return ""; }
+            return bWrong
+                ? this.getText("maintOrderUiRequisitionTypeWrong", [sType], "Type " + sType + " is not ZNB, the type for external work. Contact Purchasing.")
+                : this.getText("maintOrderUiRequisitionType", [sType], "Type " + sType);
+        },
         formatAddOperationWidth: function (sControlKey) { return isKey(sControlKey, "PM03") ? "72rem" : "32rem"; },
 
         /** What the operation needs beside its own fields, or null after telling the user what is missing. */
@@ -87,7 +128,8 @@ sap.ui.define([
 
         onAddServiceLine: function () {
             var oModel = this.getView().getModel("pmOrderDetail");
-            oModel.setProperty("/opForm/serviceLines", (oModel.getProperty("/opForm/serviceLines") || []).concat(newServiceLine()));
+            var oTextDefaults = oModel.getProperty("/opTextLineDefaults") || {};
+            oModel.setProperty("/opForm/serviceLines", (oModel.getProperty("/opForm/serviceLines") || []).concat(newServiceLine(oTextDefaults)));
         },
         onRemoveServiceLine: function (oEvent) {
             var oModel = this.getView().getModel("pmOrderDetail");
@@ -97,18 +139,20 @@ sap.ui.define([
         /** Text, unit and account belong to the service: SAP finds the account itself. */
         _setService: function (sPath, oService) {
             var oModel = this.getView().getModel("pmOrderDetail");
+            var oTextDefaults = oModel.getProperty("/opTextLineDefaults") || {};
             oModel.setProperty(sPath + "/service", oService.code);
             oModel.setProperty(sPath + "/shortText", oService.name);
-            oModel.setProperty(sPath + "/unit", oService.unit || TEXT_LINE.unit);
+            oModel.setProperty(sPath + "/unit", oService.unit || oTextDefaults.unit || "");
             oModel.setProperty(sPath + "/glAccount", "");
         },
         onLiveChangeService: function (oEvent) {
             var oModel = this.getView().getModel("pmOrderDetail");
+            var oTextDefaults = oModel.getProperty("/opTextLineDefaults") || {};
             var sPath = oEvent.getSource().getBindingContext("pmOrderDetail").getPath() + "/glAccount";
             var sAccount = oModel.getProperty(sPath);
             if (trimmed(oEvent.getParameter("value"))) {
-                if (sAccount === TEXT_LINE.glAccount) { oModel.setProperty(sPath, ""); }
-            } else if (!sAccount) { oModel.setProperty(sPath, TEXT_LINE.glAccount); }
+                if (oTextDefaults.glAccount && sAccount === oTextDefaults.glAccount) { oModel.setProperty(sPath, ""); }
+            } else if (!sAccount && oTextDefaults.glAccount) { oModel.setProperty(sPath, oTextDefaults.glAccount); }
         },
         onSelectService: function (oEvent) {
             var oItem = oEvent.getParameter("selectedItem");

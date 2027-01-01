@@ -97,6 +97,7 @@ service MaintenanceNotificationService @(path: '/odata/v4/notification') {
         createdDate            : String(10);
         createdTime            : String(8);
         createdBy              : String(12);
+        createdByName          : String(80); // the user ID when SAP has no name
         reportedBy             : String(12);
     };
 

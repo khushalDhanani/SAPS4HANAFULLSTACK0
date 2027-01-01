@@ -40,10 +40,10 @@ describe('MaintenanceOrderAdapter: external operation (PM02)', () => {
 
     test.each([
         ['material group', { materialGroup: ' ' }], ['purchasing group', { purchasingGroup: '' }],
-        ['purchasing organization', { purchasingOrganization: undefined }], ['cost element', { costElement: '' }], ['unit', { unit: '' }],
+        ['purchasing organization', { purchasingOrganization: '' }], ['cost element', { costElement: '' }], ['unit', { unit: '' }],
         ['quantity', { quantity: 0 }], ['readable quantity', { quantity: 'abc' }],
         ['positive price', { price: 0, currency: 'INR' }], ['readable price', { price: 'abc', currency: 'INR' }],
-        ['price with two decimals', { price: 1.005, currency: 'INR' }], ['currency', { price: 5 }]
+        ['price with two decimals', { price: 1.005, currency: 'INR' }], ['currency', { price: 5, currency: '' }]
     ])('refuses it without a %s, before calling SAP', async (_name, change) => {
         const { adapter, rfc } = setup();
         await expect(adapter.addOperation({ ...EXTERNAL, ...change })).rejects.toMatchObject({ status: 400 });
@@ -166,13 +166,39 @@ describe('Add Operation dialog: external operation', () => {
     });
     afterAll(() => { delete global.sap; });
 
-    function open(form = {}) {
+    const BACKEND_DEFAULTS = {
+        operation: '0010',
+        controlKey: 'PM01',
+        workCenter: 'MECH',
+        workCenterName: 'Mechanical',
+        plant: '1120',
+        plantName: 'Plant 1120',
+        materialGroup: 'SERV',
+        materialGroupName: 'Services',
+        purchasingOrganization: 'AE01',
+        purchasingOrgName: 'AE Purch Org',
+        costElement: '609000',
+        costElementName: 'Repairs',
+        quantity: 1,
+        currency: 'INR',
+        textLineUnit: 'NOS',
+        textLineGlAccount: '609000'
+    };
+
+    function open(form = {}, defaults = BACKEND_DEFAULTS) {
         jest.clearAllMocks();
-        client.get.mockResolvedValue([]);
+        client.get.mockImplementation(async (url) => (url.includes('getOperationDefaults') ? defaults : []));
         const data = { '/order': { maintenancePlant: '1120', mainWorkCenter: 'MECH' }, '/order/operations': [] };
         const model = {
-            getProperty: (p) => (p in data ? data[p] : p.split('/').slice(1).reduce((o, k) => o?.[k], { opForm: data['/opForm'], opNames: data['/opNames'] })),
-            setProperty: (p, v) => { const [, a, b] = p.split('/'); if (b && data[`/${a}`]) data[`/${a}`][b] = v; else data[p] = v; }
+            getProperty: (p) => (p in data ? data[p] : p.split('/').slice(1).reduce((o, k) => o?.[k], { opForm: data['/opForm'], opNames: data['/opNames'], opTextLineDefaults: data['/opTextLineDefaults'] })),
+            setProperty: (p, v) => {
+                const parts = p.split('/').slice(1);
+                if (parts.length === 1) { data[p] = v; return; }
+                const root = data[`/${parts[0]}`];
+                if (!root) { data[p] = v; return; }
+                const last = parts.pop();
+                parts.slice(1).reduce((o, k) => o[k], root)[last] = v;
+            }
         };
         const c = new Controller();
         const { WriteKeys, openUnlocked } = realWriteKeys({});
@@ -182,21 +208,38 @@ describe('Add Operation dialog: external operation', () => {
         });
         c._oWriteKeys = new WriteKeys(c.newIdempotencyKey.bind(c, 'pm-add-'));
         c._openAddOperation();
+        if (defaults) { c._applyOperationDefaults(defaults); }
         Object.assign(data['/opForm'], { description: 'Repair' }, form);
         return { c, data };
     }
     const source = (field, params) => ({ getSource: () => ({ data: () => field }), getParameter: (p) => params?.[p] });
     const settle = () => new Promise((resolve) => setImmediate(resolve));
 
-    test('opens with the owner\'s defaults, but leaves purchasing group and unit to the user', () => {
-        expect(open().data['/opForm']).toMatchObject({
-            controlKey: 'PM01', materialGroup: 'SERV', purchasingOrganization: 'AE01', costElement: '609000', purchasingGroup: '', quantity: '1', unit: '', price: '', currency: 'INR'
+    test('opens without hardcoded purchasing defaults and populates from backend getOperationDefaults', async () => {
+        const empty = open({}, null);
+        expect(empty.data['/opForm']).toMatchObject({
+            controlKey: 'PM01', materialGroup: '', purchasingOrganization: '', costElement: '', purchasingGroup: '', quantity: '1', unit: '', price: '', currency: ''
         });
+        await settle();
+        const filled = open();
+        expect(filled.data['/opForm']).toMatchObject({
+            operation: '0010', controlKey: 'PM01', materialGroup: 'SERV', purchasingOrganization: 'AE01', costElement: '609000', purchasingGroup: '', quantity: '1', unit: '', price: '', currency: 'INR'
+        });
+        expect(filled.data['/opNames']).toMatchObject({
+            plant: 'Plant 1120', workCenter: 'Mechanical', materialGroup: 'Services', purchasingOrganization: 'AE Purch Org', costElement: 'Repairs'
+        });
+        await settle();
     });
 
     test('PM02 and PM03 show the purchasing fields, only PM03 the service lines', () => {
         const { c } = open();
         expect(['PM02', ' pm02 ', 'PM01', 'PM03', '', undefined].map((k) => c.isExternalOperation(k))).toEqual([true, true, false, false, false, false]);
+        expect(['APPROVED', 'PENDING', 'REJECTED', 'NONE', 'DELETED', 'UNKNOWN', undefined].map((a) => [c.formatApprovalText(a), c.formatApprovalState(a)])).toEqual([
+            ['Approved', 'Success'], ['Waiting for approval', 'Warning'], ['Rejected', 'Error'], ['No approval set up in SAP', 'Error'],
+            ['Requisition deleted', 'None'], ['Approval status not available', 'None'], ['', 'None']
+        ]);
+        expect([c.formatRequisitionType('ZNB', false), c.formatRequisitionType('NB', true), c.formatRequisitionType('', false)])
+            .toEqual(['Type ZNB', 'Type NB is not ZNB, the type for external work. Contact Purchasing.', '']);
         expect(['PM02', 'pm03', 'PM01', undefined].map((k) => [c.isPurchased(k), c.isExternalService(k), c.formatAddOperationWidth(k)]))
             .toEqual([[true, false, '32rem'], [true, true, '72rem'], [false, false, '32rem'], [false, false, '32rem']]);
     });
@@ -243,7 +286,10 @@ describe('Add Operation dialog: external operation', () => {
         expect(form.serviceLines).toEqual([{ service: '', shortText: '', quantity: '1', price: '', unit: 'NOS', glAccount: '609000' }]);
         const at = (i, field, params) => ({ ...source(field, params), getSource: () => ({ data: () => field, getBindingContext: () => ({ getPath: () => `/opForm/serviceLines/${i}`, getObject: () => form.serviceLines[i] }) }) });
         const model = c.getView().getModel();
-        model.getProperty = (p) => p.split('/').slice(2).reduce((o, k) => o?.[k], form);
+        model.getProperty = (p) => {
+            if (p === '/opTextLineDefaults') return data['/opTextLineDefaults'];
+            return p.split('/').slice(2).reduce((o, k) => o?.[k], form);
+        };
         model.setProperty = (p, v) => { const keys = p.split('/').slice(2); const last = keys.pop(); if (last) keys.reduce((o, k) => o[k], form)[last] = v; };
 
         c.onLiveChangeService(at(0, 'service', { value: '3' }));
@@ -283,8 +329,11 @@ describe('Add Operation dialog: external operation', () => {
         expect(toast.show).toHaveBeenLastCalledWith('no access to ASMD');
     });
 
-    test('choosing PM02 reads the names of the proposed codes; a failed or late answer changes nothing', async () => {
+    test('choosing PM02 reads only missing names for proposed codes; a failed or late answer changes nothing', async () => {
         const { c, data } = open({ controlKey: 'PM02' });
+        await settle();
+        data['/opNames'] = {};
+        client.get.mockClear();
         client.get.mockImplementation(async (url) => {
             if (url.includes("'materialGroup'")) return { value: [{ code: 'SERV2', name: 'Other' }, { code: 'SERV', name: 'Services' }] };
             if (url.includes("'costElement'")) throw new Error('no access');
@@ -302,6 +351,7 @@ describe('Add Operation dialog: external operation', () => {
 
     test('a suggestion fills code and name, typing drops the name, and the search names its field', async () => {
         const { c, data } = open();
+        client.get.mockClear();
         c.onSelectPurchasing(source('purchasingGroup', { selectedItem: { getKey: () => '131', getAdditionalText: () => 'Buyer' } }));
         c.onSelectPurchasing(source('purchasingGroup', {}));
         expect([data['/opForm'].purchasingGroup, data['/opNames'].purchasingGroup]).toEqual(['131', 'Buyer']);
@@ -328,6 +378,17 @@ describe('Add Operation dialog: external operation', () => {
         c.onValueHelpPurchasing(source('costElement'));
         await settle();
         expect(toast.show).toHaveBeenCalledWith('no access');
+    });
+
+    test('plant-change race: late defaults for the original plant do not fill another plant\'s org, work center or currency', async () => {
+        const { c, data } = open({}, null);
+        data['/opForm'].plant = '2100';
+        c._applyOperationDefaults(BACKEND_DEFAULTS);
+        expect(data['/opForm'].plant).toBe('2100');
+        expect(data['/opForm'].purchasingOrganization).toBe('');
+        expect(data['/opForm'].currency).toBe('');
+        expect(data['/opNames'].purchasingOrganization).toBe('');
+        await settle();
     });
 
     test('the unit comes from the list of units for operations', () => {

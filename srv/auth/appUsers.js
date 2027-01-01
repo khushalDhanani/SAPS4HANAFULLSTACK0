@@ -34,7 +34,7 @@ const LOG = require('../common/logger')('auth');
 const KNOWN_ROLES = Object.freeze([
   'Admin', 'SecurityAdmin', 'SecurityAuditor', 'BusinessAdmin', 'Viewer', 'PurchasingManager', 'SalesRepresentative',
   'SalesRepresentativeNoBilling', 'SalesManager', 'WarehouseClerk', 'WarehouseManager', 'SapLogsReader',
-  'MaintenanceUser', 'MaintenanceViewer'
+  'MaintenanceUser', 'MaintenanceViewer', 'MaintenanceApprover'
 ]);
 
 /** Privileged roles that APP_ALLOW_ANY_SAP_USER, defaults, and mock configs may never grant. */

@@ -7,7 +7,6 @@ sap.ui.define([
     "use strict";
 
     var BASE_PATH = "/odata/v4/maintenance-order";
-    var RECEIVING_PLANT = "1520";
 
     function literal(sValue) { return "'" + encodeURIComponent(String(sValue || "").trim().replace(/'/g, "''")) + "'"; }
 
@@ -29,7 +28,7 @@ sap.ui.define([
             var iRead = this._iGatePassRead = (this._iGatePassRead || 0) + 1;
             var fnCurrent = function () { return iRead === this._iGatePassRead && sOrderId === this._orderId; }.bind(this);
             oModel.setProperty("/gatePass", {
-                busy: true, error: "", reservation: "", receivingPlant: RECEIVING_PLANT, sendingPlant: "", sendingStorageLocation: "", storageLocation: "",
+                busy: true, error: "", reservation: "", receivingPlant: "", sendingPlant: "", sendingStorageLocation: "", storageLocation: "",
                 names: {}, suggestions: {}, items: [], count: 0
             });
             if (!this._oGatePassDlg) {
@@ -47,6 +46,7 @@ sap.ui.define([
                 if (!fnCurrent()) { return; }
                 oModel.setProperty("/gatePass/items", (oRequest.items || []).map(function (o) { return Object.assign({ selected: !o.reason }, o); }));
                 oModel.setProperty("/gatePass/reservation", oRequest.reservation || "");
+                oModel.setProperty("/gatePass/receivingPlant", oRequest.receivingPlant || "");
                 FIELDS.forEach(function (sField) { oModel.setProperty("/gatePass/" + sField, oRequest[sField] || ""); });
                 oModel.setProperty("/gatePass/busy", false);
                 this.onSelectGatePassItem();
@@ -76,6 +76,11 @@ sap.ui.define([
             oInput.items = oGatePass.items.filter(function (o) { return o.selected; }).map(function (o) { return o.item; });
             if (!oInput.sendingPlant || !oInput.storageLocation) {
                 oModel.setProperty("/gatePass/error", this.getText("maintOrderUiGatePassFieldsRequired", null, "Sending Plant and Receiving Storage Location are required."));
+                return;
+            }
+            var sReceiving = trimmed(oGatePass.receivingPlant).toUpperCase();
+            if (sReceiving && oInput.sendingPlant.toUpperCase() === sReceiving) {
+                oModel.setProperty("/gatePass/error", this.getText("maintOrderUiGatePassSamePlant", [sReceiving], "A sending plant other than {0} is required."));
                 return;
             }
             var sOrderId = this._orderId;
@@ -116,10 +121,12 @@ sap.ui.define([
         },
 
         _searchGatePassCode: function (sField, sQuery) {
-            var sPlant = sField === "storageLocation" ? RECEIVING_PLANT : this.getView().getModel("pmOrderDetail").getProperty("/gatePass/sendingPlant");
+            var oModel = this.getView().getModel("pmOrderDetail");
+            var sReceiving = trimmed(oModel.getProperty("/gatePass/receivingPlant"));
+            var sPlant = sField === "storageLocation" ? sReceiving : oModel.getProperty("/gatePass/sendingPlant");
             var sCall = sField === "sendingPlant" ? "/searchPlants(query=" + literal(sQuery) + ")" : "/searchStorageLocations(query=" + literal(sQuery) + ",plant=" + literal(sPlant) + ")";
             return ODataClient.get(BASE_PATH + sCall).then(function (vRes) {
-                return (Array.isArray(vRes) ? vRes : (vRes && vRes.value) || []).filter(function (o) { return sField !== "sendingPlant" || o.code !== RECEIVING_PLANT; });
+                return (Array.isArray(vRes) ? vRes : (vRes && vRes.value) || []).filter(function (o) { return sField !== "sendingPlant" || !sReceiving || o.code !== sReceiving; });
             });
         },
         _gatePassTitle: function (sField) {
@@ -147,10 +154,14 @@ sap.ui.define([
             var oModel = this.getView().getModel("pmOrderDetail");
             FIELDS.forEach(function (sField) {
                 var sCode = trimmed(oModel.getProperty("/gatePass/" + sField));
+                var sPlantAtStart = sField === "sendingStorageLocation" ? trimmed(oModel.getProperty("/gatePass/sendingPlant")) : "";
                 if (!sCode || oModel.getProperty("/gatePass/names/" + sField)) { return; }
                 this._searchGatePassCode(sField, sCode).then(function (aList) {
                     var oHit = aList.find(function (o) { return o.code === sCode.toUpperCase(); });
-                    if (oHit && trimmed(oModel.getProperty("/gatePass/" + sField)) === sCode) { oModel.setProperty("/gatePass/names/" + sField, oHit.name); }
+                    var bSamePlant = sField !== "sendingStorageLocation" || trimmed(oModel.getProperty("/gatePass/sendingPlant")) === sPlantAtStart;
+                    if (oHit && bSamePlant && trimmed(oModel.getProperty("/gatePass/" + sField)) === sCode) {
+                        oModel.setProperty("/gatePass/names/" + sField, oHit.name);
+                    }
                 }).catch(function () { /* the code stays without a name; SAP checks it when the request is saved */ });
             }.bind(this));
         },

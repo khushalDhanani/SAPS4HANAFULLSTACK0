@@ -6,8 +6,9 @@ sap.ui.define([
     "sap/ui/core/format/DateFormat",
     "sap/ui/core/Fragment",
     "saps4hana/fiori/modules/pm/PmValueHelp",
-    "saps4hana/fiori/modules/pm/PmListState"
-], function (BaseController, JSONModel, ODataClient, MessageToast, DateFormat, Fragment, PmValueHelp, PmListState) {
+    "saps4hana/fiori/modules/pm/PmListState",
+    "saps4hana/fiori/modules/pm/maintenance-order/controller/PendingApprovals"
+], function (BaseController, JSONModel, ODataClient, MessageToast, DateFormat, Fragment, PmValueHelp, PmListState, PendingApprovals) {
     "use strict";
 
     var BASE_PATH = "/odata/v4/maintenance-order";
@@ -27,7 +28,7 @@ sap.ui.define([
 
     return BaseController.extend(
         "saps4hana.fiori.modules.pm.maintenance-order.controller.MaintenanceOrders",
-        {
+        Object.assign({}, PendingApprovals, {
             onInit: function () {
                 this._requestSeq = 0;
                 this._suggestTimers = {};
@@ -493,6 +494,6 @@ sap.ui.define([
                 if (s.indexOf("CRTD") !== -1) { return "Warning"; }
                 return "None";
             }
-        }
+        })
     );
 });

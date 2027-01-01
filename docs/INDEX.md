@@ -32,6 +32,8 @@ Superseded documents are deleted, not archived: Git history keeps them.
 | [ADR-0005](decisions/ADR-0005-self-hosted-production.md) | Accepted | Before deployment or runtime mode changes |
 | [ADR-0008](decisions/ADR-0008-sap-write-attempts.md) | Accepted | Before you change how an SAP write is recorded or repeated |
 | [ADR-0009](decisions/ADR-0009-deployment-without-interruption.md) | Accepted | Before you change the deployment, the two backend places or the session store |
+| [pm-input-automation-assessment-2026-12-31.md](decisions/pm-input-automation-assessment-2026-12-31.md) | P1 built, rest proposed | You plan auto-fill, defaults or value proposals on the PM screens |
+| [requisition-approval-workflow-setup-2026-12-31.md](decisions/requisition-approval-workflow-setup-2026-12-31.md) | Open (SAP team) | You set up or test the approval email for purchase requisitions |
 
 ## Deployment and operations
 

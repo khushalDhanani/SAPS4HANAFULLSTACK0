@@ -42,6 +42,14 @@
                     visible="{= !!${pmCreateOrderView>/successText} }"
                     class="sapUiSmallMarginBottom" />
 
+                <MessageStrip
+                    id="pmCreateOrderFilledStrip"
+                    text="{pmCreateOrderView>/filledFromText}"
+                    type="Information"
+                    showIcon="true"
+                    visible="{= !!${pmCreateOrderView>/filledFromText} &amp;&amp; !${pmCreateOrderView>/successText} }"
+                    class="sapUiSmallMarginBottom" />
+
                 <!-- Essential Required Fields -->
                 <Panel
                     headerText="{i18n>pmRequiredFields}"
@@ -156,7 +164,7 @@
                                             <ObjectStatus
                                                 text="{pmCreateOrderView>/selectedPlanPlantName}"
                                                 state="Information"
-                                                visible="{= !!${pmCreateOrderView>/selectedPlanPlantName} }">
+                                                visible="{= !!${pmCreateOrderView>/selectedPlanPlantName} &amp;&amp; ${pmCreateOrderView>/selectedPlanPlantName}.indexOf(${pmCreateOrderView>/form/maintenancePlanningPlant} + ' — ') === 0 }">
                                                 <layoutData><f:ColumnElementData cellsSmall="12" cellsLarge="12" /></layoutData>
                                             </ObjectStatus>
                                         </f:fields>
@@ -187,7 +195,7 @@
                                             <ObjectStatus
                                                 text="{pmCreateOrderView>/selectedWorkCenterName}"
                                                 state="Information"
-                                                visible="{= !!${pmCreateOrderView>/selectedWorkCenterName} }">
+                                                visible="{= !!${pmCreateOrderView>/selectedWorkCenterName} &amp;&amp; ${pmCreateOrderView>/selectedWorkCenterName}.indexOf(${pmCreateOrderView>/form/mainWorkCenter} + ' — ') === 0 }">
                                                 <layoutData><f:ColumnElementData cellsSmall="12" cellsLarge="12" /></layoutData>
                                             </ObjectStatus>
                                         </f:fields>
@@ -221,6 +229,7 @@
                                                 maxLength="12"
                                                 showValueHelp="true"
                                                 valueHelpRequest=".onValueHelpNotification"
+                                                change=".onNotificationChange"
                                                 showSuggestion="true"
                                                 filterSuggests="false"
                                                 startSuggestion="1"
@@ -256,7 +265,7 @@
                                             <ObjectStatus
                                                 text="{pmCreateOrderView>/selectedMaintPlantName}"
                                                 state="Information"
-                                                visible="{= !!${pmCreateOrderView>/selectedMaintPlantName} }">
+                                                visible="{= !!${pmCreateOrderView>/selectedMaintPlantName} &amp;&amp; ${pmCreateOrderView>/selectedMaintPlantName}.indexOf(${pmCreateOrderView>/form/maintenancePlant} + ' — ') === 0 }">
                                                 <layoutData><f:ColumnElementData cellsSmall="12" cellsLarge="12" /></layoutData>
                                             </ObjectStatus>
                                         </f:fields>
@@ -270,6 +279,7 @@
                                                 maxLength="18"
                                                 showValueHelp="true"
                                                 valueHelpRequest=".onValueHelpEquipment"
+                                                change=".onEquipmentChange"
                                                 showSuggestion="true"
                                                 filterSuggests="false"
                                                 startSuggestion="1"
@@ -284,7 +294,7 @@
                                             <ObjectStatus
                                                 text="{pmCreateOrderView>/selectedEquipName}"
                                                 state="Information"
-                                                visible="{= !!${pmCreateOrderView>/selectedEquipName} }">
+                                                visible="{= !!${pmCreateOrderView>/selectedEquipName} &amp;&amp; ${pmCreateOrderView>/selectedEquipName}.indexOf(${pmCreateOrderView>/form/equipment} + ' — ') === 0 }">
                                                 <layoutData><f:ColumnElementData cellsSmall="12" cellsLarge="12" /></layoutData>
                                             </ObjectStatus>
                                         </f:fields>
@@ -312,7 +322,7 @@
                                             <ObjectStatus
                                                 text="{pmCreateOrderView>/selectedFlName}"
                                                 state="Information"
-                                                visible="{= !!${pmCreateOrderView>/selectedFlName} }">
+                                                visible="{= !!${pmCreateOrderView>/selectedFlName} &amp;&amp; ${pmCreateOrderView>/selectedFlName}.indexOf(${pmCreateOrderView>/form/functionalLocation} + ' — ') === 0 }">
                                                 <layoutData><f:ColumnElementData cellsSmall="12" cellsLarge="12" /></layoutData>
                                             </ObjectStatus>
                                         </f:fields>

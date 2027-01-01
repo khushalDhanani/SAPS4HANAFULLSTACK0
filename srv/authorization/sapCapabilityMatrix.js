@@ -13,7 +13,7 @@
  *      transaction or service (`S_TCODE TCD='*'`, `S_SERVICE SRV_NAME='*'`) is not evidence of an app entry point, so
  *      an SAP_ALL-style role derives a business role only through explicit transactions / services (2026-12-09).
  *   2. Never grants blanket `Viewer` fallback to unmapped roles, nor an explicit-grant-only role
- *      (`EXPLICIT_GRANT_ONLY_ROLES`: `WarehouseManager`, 2026-12-09).
+ *      (`EXPLICIT_GRANT_ONLY_ROLES`: `WarehouseManager`, 2026-12-09; `MaintenanceApprover`, 2026-12-31).
  *   3. Binds organizational scopes strictly per derived CAP role (F4) — never flattening `*` across modules.
  *   4. Uses exact authorization instance (`OBJECT` + `AUTH`) evaluation so `ACTVT` from one auth instance
  *      cannot combine with unrelated fields from another instance.
@@ -34,8 +34,9 @@ const { evaluateUserSapReadiness } = require('../integration/s4hana/sapServiceRe
 /**
  * Business roles granted only explicitly, never derived from SAP data (permissions.json "sapSync": false).
  * WarehouseManager: same rights as WarehouseClerk, retirement candidate (role audit step 4, 2026-12-09).
+ * MaintenanceApprover: an administrator names the approvers; SAP still checks each one's release right (2026-12-31).
  */
-const EXPLICIT_GRANT_ONLY_ROLES = new Set(['WarehouseManager']);
+const EXPLICIT_GRANT_ONLY_ROLES = new Set(['WarehouseManager', 'MaintenanceApprover']);
 
 const PRIVILEGED_NON_SYNC_ROLES = new Set([
   'Admin',

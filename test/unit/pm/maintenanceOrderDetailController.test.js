@@ -25,6 +25,7 @@ describe('MaintenanceOrderDetail: errors of order changes', () => {
 
     function open() {
         jest.clearAllMocks();
+        client.get.mockResolvedValue({ operation: '0020', controlKey: 'PM01', plant: '1120', workCenter: 'MECH' });
         const data = {
             '/ccForm/costCenter': '101120',
             '/opForm': { operation: '0020', controlKey: 'PM01', workCenter: 'MECH', plant: '1120', description: 'x' },
@@ -171,8 +172,9 @@ describe('MaintenanceOrderDetail: errors of order changes', () => {
     test('the dialogs open without a guessed work center, operation or unit', async () => {
         const { c, data } = open();
         data['/order'] = { maintenancePlant: '2100', operations: [] };
+        client.get.mockResolvedValue({ operation: '0010', controlKey: 'PM01', plant: '2100', workCenter: '' });
         const dialog = Promise.resolve({ open: jest.fn() });
-        Object.assign(c, { _oAddOpDlg: dialog, _oAddCompDlg: dialog, _nextOperationNumber: () => '0010' });
+        Object.assign(c, { _oAddOpDlg: dialog, _oAddCompDlg: dialog });
         c.onOpenAddOperation();
         c.onOpenAddComponent();
         await settle();
@@ -290,9 +292,11 @@ describe('MaintenanceOrderDetail: errors of order changes', () => {
         afterEach(() => jest.useRealTimers());
         const dialog = (plant = '1110') => {
             const { c, data } = open();
+            client.get.mockResolvedValue({ operation: '', plant, requiredQuantity: 1, itemCategory: 'L' });
             Object.assign(c, { _oAddCompDlg: Promise.resolve({ open: jest.fn(), close: jest.fn() }), _oMaterialVhDialog: { open: jest.fn(), setBusy: jest.fn() } });
             data['/order'] = { operations: [], maintenancePlant: plant };
             c._openAddComponent();
+            client.get.mockClear();
             data['/compForm/plant'] = plant;
             const type = async (suggestValue) => {
                 c.onSuggestMaterial({ getParameter: () => suggestValue });
@@ -407,6 +411,36 @@ describe('MaintenanceOrderDetail: errors of order changes', () => {
             await type('BEA');
             c.onLiveChangeMaterial({ getParameter: () => 'BEA' });
             expect(data['/materialSuggestions']).toEqual([{ code: 'M1' }]);
+        });
+
+        test('clearing or changing material clears stale unit, storage location, name, and invalidates late defaults', async () => {
+            const { c, data } = dialog();
+            let resolveLate;
+            client.get.mockReturnValueOnce(new Promise((resolve) => { resolveLate = resolve; }));
+            data['/compForm/product'] = 'MAT-A';
+            data['/compForm/unit'] = 'NOS';
+            data['/compForm/storageLocation'] = 'PT01';
+            data['/compNames/storageLocation'] = 'Plant Store';
+            data['/selectedMaterialName'] = 'MAT-A — Old';
+
+            c._loadMaterialDefaults('MAT-A');
+            c.onLiveChangeMaterial({ getParameter: () => '' });
+            resolveLate({ product: 'MAT-A', unit: 'KG', storageLocation: 'HS01', storageLocationName: 'Old Store', description: 'Old' });
+            await settle();
+
+            expect(data['/compForm/unit']).toBe('');
+            expect(data['/compForm/storageLocation']).toBe('');
+            expect(data['/compNames/storageLocation']).toBe('');
+            expect(data['/selectedMaterialName']).toBe('');
+
+            client.get.mockResolvedValueOnce({ product: 'MAT-B', unit: 'EA', storageLocation: 'PT02', storageLocationName: 'Store 2', description: 'New Part' });
+            data['/compForm/product'] = 'MAT-B';
+            c.onChangeMaterial({ getParameter: () => 'MAT-B' });
+            await settle();
+            expect(data['/compForm/unit']).toBe('EA');
+            expect(data['/compForm/storageLocation']).toBe('PT02');
+            expect(data['/compNames/storageLocation']).toBe('Store 2');
+            expect(data['/selectedMaterialName']).toBe('MAT-B — New Part');
         });
     });
 });

@@ -42,6 +42,8 @@ MaintenanceOrderService.tecoOrder,pm,action
 MaintenanceOrderService.maintainAccountAssignment,pm,action
 MaintenanceOrderService.uploadDrawing,pm,action
 MaintenanceOrderService.reviewDrawing,pm,action
+MaintenanceOrderService.listPendingRequisitions,pm,action
+MaintenanceOrderService.approveRequisition,pm,action
 MibLabelService,wm,service
 MibLabelService.generateMibSticker,wm,action
 OutboundDeliveryService,le,service

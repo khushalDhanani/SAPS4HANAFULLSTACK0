@@ -12,6 +12,7 @@ Admin,OutboundDeliveryService
 Admin,PackingInstructionService
 Admin,pmCreateNotification
 Admin,pmCreateOrder
+Admin,pmApproveRequisition
 Admin,PurchaseOrderService
 Admin,QuarantineLabelService
 Admin,SalesInquiryService
@@ -32,6 +33,7 @@ MaintenanceUser,MaintenanceNotificationService
 MaintenanceUser,MaintenanceOrderService
 MaintenanceUser,pmCreateNotification
 MaintenanceUser,pmCreateOrder
+MaintenanceApprover,pmApproveRequisition
 PurchasingManager,mmCreatePurchaseOrder
 PurchasingManager,PurchaseOrderService
 SalesManager,CustomerInvoiceService

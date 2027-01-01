@@ -33,7 +33,8 @@ const USERS = {
   'test-sales-mgr': { roles: ['Viewer', 'SalesManager'], attr: { Plant: ['1120'] } },
   'test-wh-mgr': { roles: ['Viewer', 'WarehouseManager'], attr: { Plant: ['1120'], WarehouseNumber: ['W01'] } },
   'test-maint': { roles: ['Viewer', 'MaintenanceUser'], attr: { Plant: ['1120'] } },
-  'test-maint-viewer': { roles: ['MaintenanceViewer'], attr: { Plant: ['1120'] } }
+  'test-maint-viewer': { roles: ['MaintenanceViewer'], attr: { Plant: ['1120'] } },
+  'test-maint-approver': { roles: ['MaintenanceViewer', 'MaintenanceApprover'], attr: { Plant: ['1120'] } }
 };
 
 module.exports = { USERS, cdsConfig: JSON.stringify({ requires: { auth: { users: USERS } } }) };
