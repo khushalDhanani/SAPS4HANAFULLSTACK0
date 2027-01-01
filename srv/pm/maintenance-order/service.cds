@@ -170,6 +170,34 @@ service MaintenanceOrderService @(path: '/odata/v4/maintenance-order') {
     ])
     action   createOrder(input: CreateMaintenanceOrderInput)                                    returns MaintenanceOrderItem;
 
+    type OperationDefaults {
+        operation              : String(4);
+        controlKey             : String(4);
+        workCenter             : String(8);
+        workCenterName         : String(100);
+        plant                  : String(4);
+        plantName              : String(40);
+        materialGroup          : String(9);
+        materialGroupName      : String(100);
+        purchasingOrganization : String(4);
+        purchasingOrgName      : String(100);
+        costElement            : String(10);
+        costElementName        : String(100);
+        quantity               : Decimal(13, 3);
+        currency               : String(5);
+        textLineUnit           : String(3);
+        textLineGlAccount      : String(10);
+    };
+
+    // Read-only: backend-derived defaults and display names for Add Operation on a maintenance order.
+    @(requires: [
+        'Viewer',
+        'Admin',
+        'MaintenanceUser',
+        'MaintenanceViewer'
+    ])
+    function getOperationDefaults(maintenanceOrder: String(12))                                 returns OperationDefaults;
+
     type ServiceLineInput {
         service   : String(18); // empty for a line with only a text
         shortText : String(40);

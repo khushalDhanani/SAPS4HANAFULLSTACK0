@@ -161,7 +161,8 @@ const CASES = [
         run: async (s, net) => {
             const errs = [];
             await click(s, 'pmAddOperationBtn');
-            same(errs, 'proposed number', await input(s, 'pmAddOpNumber').inputValue(), '0020');
+            await s.settle();
+            same(errs, 'proposed number', (await ui(s, 'pmAddOpNumber').innerText()).trim().split('\n')[0], '0020');
             await click(s, 'pmAddOpSubmitBtn');
             same(errs, 'requests without a text', net.writes.length, 0);
             await input(s, 'pmAddOpDesc').fill('New seal');
@@ -741,6 +742,16 @@ const PROPOSALS = {
 const read = (name, c, net) => {
     if (c.proposals) return PROPOSALS[name] || { value: [] };
     if (name === 'getDetail') return net.order;
+    if (name === 'getOperationDefaults') {
+        return {
+            operation: '0020', controlKey: 'PM01', workCenter: 'MECH', workCenterName: 'Mechanics',
+            plant: '1120', plantName: 'E2E Works',
+            materialGroup: 'SERV', materialGroupName: 'Services',
+            purchasingOrganization: 'AE01', purchasingOrgName: 'AE Purch Org',
+            costElement: '609000', costElementName: 'Repairs',
+            quantity: 1, currency: 'INR', textLineUnit: 'NOS', textLineGlAccount: '609000'
+        };
+    }
     if (name === 'searchMaterials') return c.materialError ? { failed: c.materialError } : { value: c.materials || [] };
     if (name === 'getGatePass') return c.gatePass;
     if (name === 'getSapDrawingContent') return c.sapContent;

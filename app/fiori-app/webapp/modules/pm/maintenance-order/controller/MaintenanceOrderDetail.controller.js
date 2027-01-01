@@ -307,30 +307,70 @@ sap.ui.define([
             }.bind(this));
         },
 
-        _nextOperationNumber: function () {
-            var aOps = this.getView().getModel("pmOrderDetail").getProperty("/order/operations") || [];
-            var iMax = aOps.reduce(function (acc, op) {
-                var n = parseInt(op.operation, 10);
-                return Number.isFinite(n) && n > acc ? n : acc;
-            }, 0);
-            return String(iMax + 10).padStart(4, "0");
-        },
-
         onOpenAddOperation: function () {
             return this.openUnlocked(this._oWriteKeys, this._orderId + "|operation", this._loadDetail.bind(this), this._openAddOperation.bind(this));
+        },
+
+        _applyOperationDefaults: function (oDefaults) {
+            if (!oDefaults) { return; }
+            var oModel = this.getView().getModel("pmOrderDetail");
+            var oForm = oModel.getProperty("/opForm") || {};
+            var oNames = oModel.getProperty("/opNames") || {};
+            oModel.setProperty("/opTextLineDefaults", {
+                unit: oDefaults.textLineUnit || "",
+                glAccount: oDefaults.textLineGlAccount || ""
+            });
+            if (oDefaults.operation) { oModel.setProperty("/opForm/operation", oDefaults.operation); }
+            var sCurrentPlant = String(oForm.plant || "").trim().toUpperCase();
+            var sDefaultPlant = String(oDefaults.plant || "").trim().toUpperCase();
+            var bSamePlant = !sCurrentPlant || !sDefaultPlant || sCurrentPlant === sDefaultPlant;
+            if (!oForm.plant && oDefaults.plant) { oModel.setProperty("/opForm/plant", oDefaults.plant); }
+            if (!oForm.workCenter && oDefaults.workCenter && bSamePlant) { oModel.setProperty("/opForm/workCenter", oDefaults.workCenter); }
+            if (!oForm.materialGroup && oDefaults.materialGroup) { oModel.setProperty("/opForm/materialGroup", oDefaults.materialGroup); }
+            if (!oForm.purchasingOrganization && oDefaults.purchasingOrganization && bSamePlant) { oModel.setProperty("/opForm/purchasingOrganization", oDefaults.purchasingOrganization); }
+            if (!oForm.costElement && oDefaults.costElement) { oModel.setProperty("/opForm/costElement", oDefaults.costElement); }
+            if (!oForm.currency && oDefaults.currency && bSamePlant) { oModel.setProperty("/opForm/currency", oDefaults.currency); }
+            if (!oForm.quantity && oDefaults.quantity !== undefined && oDefaults.quantity !== null) { oModel.setProperty("/opForm/quantity", String(oDefaults.quantity)); }
+            if (Array.isArray(oForm.serviceLines) && oForm.serviceLines.length === 1 && !oForm.serviceLines[0].service && !oForm.serviceLines[0].shortText) {
+                if (!oForm.serviceLines[0].unit && oDefaults.textLineUnit) { oModel.setProperty("/opForm/serviceLines/0/unit", oDefaults.textLineUnit); }
+                if (!oForm.serviceLines[0].glAccount && oDefaults.textLineGlAccount) { oModel.setProperty("/opForm/serviceLines/0/glAccount", oDefaults.textLineGlAccount); }
+            }
+            var mNames = {
+                plant: bSamePlant ? oDefaults.plantName : "",
+                workCenter: bSamePlant ? oDefaults.workCenterName : "",
+                materialGroup: oDefaults.materialGroupName,
+                purchasingOrganization: bSamePlant ? oDefaults.purchasingOrgName : "",
+                costElement: oDefaults.costElementName
+            };
+            Object.keys(mNames).forEach(function (sKey) {
+                if (!oNames[sKey] && mNames[sKey]) { oModel.setProperty("/opNames/" + sKey, mNames[sKey]); }
+            });
         },
 
         _openAddOperation: function () {
             var oModel = this.getView().getModel("pmOrderDetail");
             var oOrder = oModel.getProperty("/order") || {};
+            var sOrderId = this._orderId;
+            var iSeq = this._iOpDefaultsSeq = (this._iOpDefaultsSeq || 0) + 1;
             oModel.setProperty("/opBusy", false);
             oModel.setProperty("/opForm", this._initExternalOperation({
-                operation: this._nextOperationNumber(),
+                operation: "",
                 controlKey: "PM01",
                 workCenter: oOrder.mainWorkCenter || "",
                 plant: oOrder.maintenancePlant || oOrder.maintenancePlanningPlant || "",
                 description: ""
+            }, {
+                plantName: oOrder.plantName || ""
             }));
+            if (sOrderId) {
+                ODataClient.get(BASE_PATH + "/getOperationDefaults(maintenanceOrder=" + encodeODataString(sOrderId) + ")")
+                    .then(function (oDefaults) {
+                        if (iSeq === this._iOpDefaultsSeq && sOrderId === this._orderId) {
+                            this._applyOperationDefaults(oDefaults);
+                        }
+                    }.bind(this))
+                    .catch(function () { /* dialog stays usable with order header values; backend derives defaults on submit */ });
+            }
             if (!this._oAddOpDlg) {
                 this._oAddOpDlg = Fragment.load({
                     id: this.getView().getId(),
@@ -351,7 +391,7 @@ sap.ui.define([
         onSubmitAddOperation: function () {
             var oModel = this.getView().getModel("pmOrderDetail");
             var oForm = oModel.getProperty("/opForm") || {};
-            if (!oForm.operation || !oForm.controlKey || !oForm.workCenter || !oForm.plant || !oForm.description) {
+            if (!oForm.controlKey || !oForm.workCenter || !oForm.plant || !oForm.description) {
                 MessageToast.show(this.getText("maintOrderUiOperationFieldsAreRequired", null, "Operation, Control Key, Work Center, Plant, and Description are required."));
                 return;
             }
@@ -360,16 +400,19 @@ sap.ui.define([
             var sOrderId = this._orderId;
             var sId = sOrderId + "|operation";
             var sKey = this._oWriteKeys.get(sId);
+            var oBase = { maintenanceOrder: this._orderId };
+            if (String(oForm.operation || "").trim()) {
+                oBase.operation = String(oForm.operation).trim();
+            }
+            var oPayload = Object.assign(oBase, {
+                controlKey: String(oForm.controlKey).trim(),
+                workCenter: String(oForm.workCenter).trim(),
+                plant: String(oForm.plant).trim(),
+                description: String(oForm.description).trim()
+            }, oPurchasing);
             oModel.setProperty("/opBusy", true);
             ODataClient.post(BASE_PATH + "/addOperation", {
-                input: Object.assign({
-                    maintenanceOrder: this._orderId,
-                    operation: String(oForm.operation).trim(),
-                    controlKey: String(oForm.controlKey).trim(),
-                    workCenter: String(oForm.workCenter).trim(),
-                    plant: String(oForm.plant).trim(),
-                    description: String(oForm.description).trim()
-                }, oPurchasing)
+                input: oPayload
             }, { "Idempotency-Key": sKey }).then(function (oUpdated) {
                 this._oWriteKeys.saved(sId, sKey);
                 oModel.setProperty("/opBusy", false);
@@ -519,7 +562,11 @@ sap.ui.define([
         },
         onSelectOpWorkCenter: function (oEvent) {
             var oItem = oEvent.getParameter("selectedItem");
-            if (oItem) { this.getView().getModel("pmOrderDetail").setProperty("/opForm/workCenter", oItem.getKey()); }
+            if (oItem) {
+                var oModel = this.getView().getModel("pmOrderDetail");
+                oModel.setProperty("/opForm/workCenter", oItem.getKey());
+                oModel.setProperty("/opNames/workCenter", oItem.getAdditionalText ? oItem.getAdditionalText() : "");
+            }
         },
         onValueHelpOpWorkCenter: function () {
             var sPlant = this.getView().getModel("pmOrderDetail").getProperty("/opForm/plant") || "";
@@ -527,7 +574,9 @@ sap.ui.define([
             fnSearch("").then(function (aRes) {
                 var aList = Array.isArray(aRes) ? aRes : (aRes && aRes.value ? aRes.value : []);
                 this._openSelectDialog(this.getText("maintOrderUiSelectWorkCenter", null, "Select Work Center"), aList, function (oSel) {
-                    this.getView().getModel("pmOrderDetail").setProperty("/opForm/workCenter", oSel.code);
+                    var oModel = this.getView().getModel("pmOrderDetail");
+                    oModel.setProperty("/opForm/workCenter", oSel.code);
+                    oModel.setProperty("/opNames/workCenter", oSel.name || "");
                 }.bind(this), fnSearch);
             }.bind(this));
         },
@@ -540,14 +589,20 @@ sap.ui.define([
         },
         onSelectOpPlant: function (oEvent) {
             var oItem = oEvent.getParameter("selectedItem");
-            if (oItem) { this.getView().getModel("pmOrderDetail").setProperty("/opForm/plant", oItem.getKey()); }
+            if (oItem) {
+                var oModel = this.getView().getModel("pmOrderDetail");
+                oModel.setProperty("/opForm/plant", oItem.getKey());
+                oModel.setProperty("/opNames/plant", oItem.getAdditionalText ? oItem.getAdditionalText() : "");
+            }
         },
         onValueHelpOpPlant: function () {
             var fnSearch = function (sQ) { return ODataClient.get(BASE_PATH + "/searchPlants(query=" + encodeODataString(sQ) + ")"); };
             fnSearch("").then(function (aRes) {
                 var aList = Array.isArray(aRes) ? aRes : (aRes && aRes.value ? aRes.value : []);
                 this._openSelectDialog(this.getText("maintOrderUiSelectPlant", null, "Select Plant"), aList, function (oSel) {
-                    this.getView().getModel("pmOrderDetail").setProperty("/opForm/plant", oSel.code);
+                    var oModel = this.getView().getModel("pmOrderDetail");
+                    oModel.setProperty("/opForm/plant", oSel.code);
+                    oModel.setProperty("/opNames/plant", oSel.name || "");
                 }.bind(this), fnSearch);
             }.bind(this));
         },

@@ -23,6 +23,7 @@ describe('MaintenanceOrderService handlers & drawing lifecycle', () => {
             })),
             readPlants: jest.fn(async (orders) => ({ rows: await Promise.all(orders.map((o) => mockAdapter.getDetail(o))), refused: [] })),
             addOperation: jest.fn(async (input) => ({ ok: true, op: input.description })),
+    getOperationDefaults: jest.fn(async (order) => ({ operation: '0020', controlKey: 'PM01', plant: '1120', workCenter: 'MECH', maintenanceOrder: order })),
             addComponent: jest.fn(async (input) => ({ ok: true, mat: input.product })),
             readGatePass: jest.fn(async () => ({ reservation: '', items: [{ item: '0001', plant: '1520', reason: '' }] })),
             createGatePass: jest.fn(async () => ({ reservation: '536300' })),
@@ -191,6 +192,10 @@ describe('MaintenanceOrderService handlers & drawing lifecycle', () => {
 
         await expect(tx.send('getDetail', { maintenanceOrder: '4000056006' }))
             .resolves.toMatchObject({ maintenanceOrder: '4000056006' });
+        await expect(tx.send('getOperationDefaults', { maintenanceOrder: '4000056006' }))
+            .resolves.toMatchObject({ operation: '0020', controlKey: 'PM01', plant: '1120', workCenter: 'MECH' });
+        await expect(tx.send('getOperationDefaults', { maintenanceOrder: '4000099999' }))
+            .rejects.toMatchObject({ status: 403 });
 
         await expect(tx.send('addOperation', { input: { maintenanceOrder: '4000056006', plant: '1120', description: 'Inspect' } }))
             .resolves.toMatchObject({ ok: true, op: 'Inspect' });

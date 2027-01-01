@@ -299,6 +299,7 @@ const CAP_SERVICE_ENTITLEMENTS = Object.freeze({
       'DRAD', 'DRAW', 'TDWO', // drawings linked in SAP (orderDocuments.js)
       'ASMD', 'ASMDT', // services for external operations (serviceLines.js)
       'TQ80', // order type of a notification type
+      'T001K', 'T001', // order currency (operationDefaults.js)
       'USER_ADDR' // names of the creators (creatorNames.js)
     ])
   }),

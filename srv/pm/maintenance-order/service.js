@@ -57,6 +57,10 @@ class MaintenanceOrderService extends cds.ApplicationService {
         this.on('list', run((data) => adapter.list(data)));
         this.on('getMetrics', run(() => adapter.getMetrics()));
         this.on('getDetail', run((data) => adapter.getDetail(data.maintenanceOrder)));
+        this.on('getOperationDefaults', run(async (data, req) => {
+            await assertOrderPlants(req.user, data.maintenanceOrder);
+            return adapter.getOperationDefaults(data.maintenanceOrder);
+        }));
         this.on('createOrder', run((data, req) => {
             const input = data.input || data;
             assertCreatePlants(input, req.user);
@@ -99,7 +103,9 @@ class MaintenanceOrderService extends cds.ApplicationService {
         };
         this.on('addOperation', run(async (data, req) => {
             const input = data.input || data;
-            assertCreatePlants({ maintenancePlanningPlant: input.plant, maintenancePlant: input.plant }, req.user);
+            if (input.plant) {
+                assertCreatePlants({ maintenancePlanningPlant: input.plant, maintenancePlant: input.plant }, req.user);
+            }
             await assertOrderPlants(req.user, input.maintenanceOrder);
             return addOnce(req, 'PM_ORD_ADD_OPERATION', input, (i) => adapter.addOperation(i));
         }));

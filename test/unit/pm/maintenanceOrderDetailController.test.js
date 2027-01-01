@@ -25,6 +25,7 @@ describe('MaintenanceOrderDetail: errors of order changes', () => {
 
     function open() {
         jest.clearAllMocks();
+        client.get.mockResolvedValue({ operation: '0020', controlKey: 'PM01', plant: '1120', workCenter: 'MECH' });
         const data = {
             '/ccForm/costCenter': '101120',
             '/opForm': { operation: '0020', controlKey: 'PM01', workCenter: 'MECH', plant: '1120', description: 'x' },
@@ -171,8 +172,9 @@ describe('MaintenanceOrderDetail: errors of order changes', () => {
     test('the dialogs open without a guessed work center, operation or unit', async () => {
         const { c, data } = open();
         data['/order'] = { maintenancePlant: '2100', operations: [] };
+        client.get.mockResolvedValue({ operation: '0010', controlKey: 'PM01', plant: '2100', workCenter: '' });
         const dialog = Promise.resolve({ open: jest.fn() });
-        Object.assign(c, { _oAddOpDlg: dialog, _oAddCompDlg: dialog, _nextOperationNumber: () => '0010' });
+        Object.assign(c, { _oAddOpDlg: dialog, _oAddCompDlg: dialog });
         c.onOpenAddOperation();
         c.onOpenAddComponent();
         await settle();

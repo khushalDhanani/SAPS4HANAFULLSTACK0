@@ -6,6 +6,7 @@
     <Dialog
         id="pmAddOperationDialog"
         title="{i18n>maintOrderUiAddOperation}"
+        initialFocus="pmAddOpDesc"
         contentWidth="{path: 'pmOrderDetail>/opForm/controlKey', formatter: '.formatAddOperationWidth'}"
         busy="{pmOrderDetail>/opBusy}"
         busyIndicatorDelay="0">
@@ -19,8 +20,11 @@
                 class="sapUiSmallMargin" />
             <f:SimpleForm editable="true" layout="ResponsiveGridLayout" labelSpanXL="4" labelSpanL="4" labelSpanM="4" labelSpanS="12" columnsXL="1" columnsL="1" columnsM="1">
                 <f:content>
-                    <Label text="{i18n>maintOrderUiOperation}" required="true" />
-                    <Input id="pmAddOpNumber" value="{pmOrderDetail>/opForm/operation}" placeholder="{i18n>maintOrderUiEG0030}" maxLength="4" />
+                    <Label text="{i18n>maintOrderUiOperation}" />
+                    <ObjectStatus id="pmAddOpNumber" text="{= ${pmOrderDetail>/opForm/operation} || ${i18n>maintOrderUiAutoAssigned} }" state="Information" />
+
+                    <Label text="{i18n>maintOrderUiDescription}" required="true" />
+                    <Input id="pmAddOpDesc" value="{pmOrderDetail>/opForm/description}" placeholder="{i18n>maintOrderUiOperationShortText}" maxLength="40" />
 
                     <Label text="{i18n>maintOrderUiControlKey}" required="true" />
                     <Input
@@ -44,6 +48,8 @@
                     <Input
                         id="pmAddOpWorkCenter"
                         value="{pmOrderDetail>/opForm/workCenter}"
+                        description="{pmOrderDetail>/opNames/workCenter}"
+                        fieldWidth="40%"
                         placeholder="{i18n>maintOrderUiSearchWorkCenterEGMECH}"
                         maxLength="8"
                         showValueHelp="true"
@@ -63,6 +69,8 @@
                     <Input
                         id="pmAddOpPlant"
                         value="{pmOrderDetail>/opForm/plant}"
+                        description="{pmOrderDetail>/opNames/plant}"
+                        fieldWidth="40%"
                         placeholder="{i18n>maintOrderUiSearchPlantEG1120}"
                         maxLength="4"
                         showValueHelp="true"
@@ -77,9 +85,6 @@
                             <core:ListItem key="{pmOrderDetail>code}" text="{pmOrderDetail>code}" additionalText="{pmOrderDetail>name}" />
                         </suggestionItems>
                     </Input>
-
-                    <Label text="{i18n>maintOrderUiDescription}" required="true" />
-                    <Input id="pmAddOpDesc" value="{pmOrderDetail>/opForm/description}" placeholder="{i18n>maintOrderUiOperationShortText}" maxLength="40" />
 
                     <Label text="{i18n>maintOrderUiMaterialGroup}" required="true" visible="{path: 'pmOrderDetail>/opForm/controlKey', formatter: '.isPurchased'}" />
                     <Input

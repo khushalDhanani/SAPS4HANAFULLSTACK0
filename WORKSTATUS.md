@@ -8,6 +8,7 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Current Status
 
+- **Add Operation backend-driven defaults and dialog optimization (`2027-01-01 13:20 IST`) — PASS (local, not committed, not deployed; live SAP write proven on DS4 order `4000058569`):** `PM01` (`0030`), `PM02` (`0040`, PR `10046583` `ZNB` `PENDING`), and `PM03` (`0050`, PR `10046584` `ZNB` `PENDING`) created via `MaintenanceOrderAdapter.addOperation` (`BAPI_ALM_ORDER_MAINTAIN` + `BAPI_TRANSACTION_COMMIT` + `API_MAINTENANCEORDER;v=2` read-back); existing ops `0010`/`0020` untouched. Full `npm run test:coverage` exit 0 (482/482 suites, 6,335 passed, lines `98.67%`), `verifyMaintenanceActions.e2e.js` 36/36 PASS, live READ-ONLY `T001K`/`T001`/`T024W` verified.
 - **Type of the purchase requisition on `PM02`/`PM03` operations (`2026-12-31 17:14 IST`) — PARTIAL (committed on `stable`, not pushed, not deployed):** the order shows the type and warns when it is not `ZNB`. SAP needs no change of the type: it is `ZNB` already.
 - **No approval email for purchase requisitions (`2026-12-31 16:56 IST`) — BLOCKED (SAP team):** cause found, READ-ONLY: the release codes have no workflow and no approver. The owner chose the SAP workflow; the setup request is `docs/decisions/requisition-approval-workflow-setup-2026-12-31.md`. Nothing is changed in SAP.
 - **Approval of external work (`PM02`, `PM03`) with the release strategy of SAP (`2026-12-31 16:45 IST`) — PARTIAL (committed on `stable`, not pushed, not deployed):** the order shows the approval status of each purchase requisition; the new role `MaintenanceApprover` gets a list of the waiting ones and can approve, never their own. Rejecting stays in `ME54N`. Proven with simulated answers; the reads were checked live, READ-ONLY. **No approval was posted in SAP yet.** Details in the Changes Log.
@@ -232,6 +233,79 @@ Checked and shortened on 2026-12-29 11:53 IST. A closed point and its proof are 
 - Mac only: the local `backend` container still runs code from before the AI removal (rebuild it); the image `saps4hana-mm-agent` is unused; the owner removes the AI keys from the local settings files and revokes them at the providers.
 
 ## Changes Log
+
+### 2027-01-01 13:20 IST — Controlled live SAP write proof of Add Operation (`PM01`, `PM02`, `PM03`) on order `4000058569` — PASS
+
+- **SAP (WRITE, explicit written `GO` from user, `DS4CLNT220`, test order `4000058569` `TEST-BY-SAP-TEST-KCD1`):**
+  - Pre-check READ-ONLY: status `CRTD NMAT PRC`, plant `1120` (`Genesis`), work center `MECH` (`Mechanical department`), existing ops `0010` & `0020` (`PM01`); `getOperationDefaults` returned `0030`, `INR`, `AE01`, `SERV`, `609000` with live SAP names.
+  - **`0030` (`PM01`, internal):** minimal input `{ maintenanceOrder: '4000058569', description: 'TEST PM01 AUTO' }` — backend derived `0030`, `PM01`, `MECH`, `1120`. BAPI: `IW 085`, `IWO_BAPI2 110`. Commit `000`. Read-back confirmed.
+  - **`0040` (`PM02`, external):** minimal input `{ maintenanceOrder: '4000058569', controlKey: 'PM02', description: 'TEST PM02 AUTO', purchasingGroup: '131', unit: 'H', price: '100' }` — backend derived `0040`, `MECH`, `1120`, `SERV`, `AE01`, `0000609000`, `1`, `INR` (`T001-WAERS`). BAPI: `IW 085`, `IWO_BAPI2 110`. Commit `000`. Read-back confirmed with PR `10046583` item `10` (`ZNB`, `PENDING`).
+  - **`0050` (`PM03`, external service text line):** minimal input `{ maintenanceOrder: '4000058569', controlKey: 'PM03', description: 'TEST PM03 AUTO', purchasingGroup: '131', serviceLines: [{ service: '', shortText: 'TEST TEXT LINE', quantity: 1, unit: 'NOS', price: 10, glAccount: '609000' }] }` — backend derived `0050`, `MECH`, `1120`, `SERV`, `AE01`, `1 LE`. BAPI: `IW 085`, `IWO_BAPI2 110`. Commit `000`. Read-back confirmed with PR `10046584` item `10` (`ZNB`, `PENDING`).
+  - Existing operations `0010` and `0020` verified untouched.
+- **NOTE:** no repo files changed during this live write test (scratch script kept outside repo). SAP created PRs `10046583` and `10046584` even though order `4000058569` is `CRTD`.
+- **NEXT:** commit, push, and deploy only with explicit user approval.
+
+### 2027-01-01 13:17 IST — Final verification and closure of Add Operation — COMPLETE (local, not committed, not deployed; live SAP write pending written "go")
+
+- **REASON:** user requested final closure: full `npm run test:coverage`, Playwright `verifyMaintenanceActions.e2e.js` on isolated server, live READ-ONLY SAP checks for `T001K`/`T001`/`T024W`, fix plant-change async race, consistent work-center derivation on `addOperation`, lint, and `git diff --check`.
+- **SAP (READ-ONLY, DS4 via `tools/start.js` `buildLaunchEnv`):**
+  - `T001K`: `1110`–`1160` -> `BUKRS 1000`; `2100`, `2120` -> `BUKRS 2000`.
+  - `T001`: `1000` -> `INR`, `2000` -> `INR` (confirms dynamic `T001-WAERS`).
+  - `T024W`: `1110`–`1150` -> `AE01`–`AE05`; `1160` -> `AE01`–`AE02`; `2100` -> `AE04`, `AS01`, `AS02`; `2120` -> `AS01`, `AS02` (confirms `AE01`/`AS01` are valid assigned orgs; multiple `EKORG`s per plant mean `T024W` alone cannot pick a single default).
+- **CHANGED:**
+  - `srv/integration/s4hana/pm/maintenance-order/operationDefaults.js`: extracted shared `resolveWorkCenter(adapter, order, plant)`.
+  - `srv/integration/s4hana/pm/maintenance-order/MaintenanceOrderAdapter.js`: `addOperation` reuses `resolveWorkCenter` when `workCenter` is omitted and `order.mainWorkCenter` is empty.
+  - `app/fiori-app/webapp/modules/pm/maintenance-order/controller/MaintenanceOrderDetail.controller.js`: guarded plant-scoped fields (`workCenter`, `purchasingOrganization`, `currency`, and names) in `_applyOperationDefaults` by `bSamePlant`; placed `operation` right after `maintenanceOrder` in `onSubmitAddOperation` payload.
+  - `test/e2e/pm/verifyMaintenanceActions.e2e.js`: trimmed hidden screen-reader text from `pmAddOpNumber.innerText()` (`split('\n')[0]`).
+  - `test/unit/pm/maintenanceOrderOperationDefaults.test.js` and `test/unit/pm/maintenanceOrderExternalOperation.test.js`: added equipment work-center fallback test on `addOperation` and plant-change async race test.
+- **TEST DECISION:** TEST UPDATED (unit + E2E).
+- **RESULT:**
+  - `npm run test:coverage` -> exit 0: **482/482 suites, 6,335 passed, 13 skipped, 0 failed** (statements `97.39%`, branches `86.15%`, functions `98.3%`, lines `98.67%`).
+  - `verifyMaintenanceActions.e2e.js` (isolated server + Google Chrome) -> **36/36 PASS**, exit 0.
+  - After key-order edit in `MaintenanceOrderDetail.controller.js`: `npx jest` on 3 affected PM operation suites -> **3/3 suites, 110/110 tests PASS**.
+  - `npm run lint`, `npm --prefix app/fiori-app run lint`, `git diff --check` -> no issues.
+- **NOT VERIFIED:** live SAP `addOperation` write on order `4000058569` (pending explicit written "go"); Playwright default `chromium_headless_shell-1200` remains missing (installed Google Chrome used instead).
+- **NEXT:** commit/push/deploy only with user approval; run live `addOperation` test on order `4000058569` only after explicit written "go".
+
+### 2027-01-01 13:10 IST — Second deep verification of Add Operation: contract fixes, `T001K` fallback fix, E2E update — PARTIAL (local, not committed, not deployed)
+
+- **REASON:** user requested second deep verification: run `verifyMaintenanceActions.e2e.js`, run full `npm run test:coverage`, audit `PM01`/`PM02`/`PM03` BAPI payloads, verify currency/fallback/unknown-plant handling, rollback/commit/read-back, and fix confirmed issues.
+- **FOUND (FIXED):**
+  1. `test/unit/integration/sapServiceRegistryContract.test.js` failed: `MaintenanceOrderService` lacked `T001` and `T001K` in `srv/integration/s4hana/sapServiceRegistry.js`.
+  2. `test/unit/common/roleDefinitions.test.js` failed: `MaintenanceUser` allowlist lacked `saps4hana.pm.MaintenanceOrderService.getOperationDefaults`.
+  3. `srv/integration/s4hana/pm/maintenance-order/operationDefaults.js`: `resolveOrderCurrency` put `_companyCodeOf` inside the same `try/catch` as `T001K`/`T001`, so a `_companyCodeOf` error skipped the `T001K` fallback.
+  4. `test/e2e/pm/verifyMaintenanceActions.e2e.js`: still called `input('pmAddOpNumber').inputValue()` after `pmAddOpNumber` became a read-only `ObjectStatus`, and lacked the `getOperationDefaults` mock response.
+- **CHANGED:** `srv/integration/s4hana/sapServiceRegistry.js`, `srv/integration/s4hana/pm/maintenance-order/operationDefaults.js`, `test/unit/common/roleDefinitions.test.js`, `test/unit/pm/maintenanceOrderOperationDefaults.test.js`, `test/e2e/pm/verifyMaintenanceActions.e2e.js`.
+- **TEST DECISION:** TEST UPDATED (`roleDefinitions.test.js`, `maintenanceOrderOperationDefaults.test.js`, `verifyMaintenanceActions.e2e.js`).
+- **RESULT:**
+  - `npm run test:coverage` (before the 2 contract fixes): exit 1 — 480/482 suites, 6,331 passed, 2 failed, 13 skipped; statements `97.39%`, branches `86.15%`, functions `98.3%`, lines `98.67%`.
+  - Targeted rerun after fixes: `npx jest sapServiceRegistryContract.test.js roleDefinitions.test.js maintenanceOrderOperationDefaults.test.js` -> 3/3 suites, 26/26 tests PASS.
+  - `npm run lint` -> no issues; `git diff --check` -> clean.
+  - `verifyMaintenanceActions.e2e.js` -> **BLOCKED**: Playwright `chromium_headless_shell-1200` executable missing; Chrome fallback timed out waiting for `pmOrderDetailStatus` (no local server running on `localhost:4004`; task cancelled).
+- **NOT VERIFIED:** full `npm run test:coverage` rerun after the 2 contract fixes; `verifyMaintenanceActions.e2e.js` execution against a running isolated local server; live `T024W` table read for plants outside `1110`–`1160`/`2100`/`2120`; live `T001K`/`T001` read and live `BAPI_ALM_ORDER_MAINTAIN` write on order `4000058569` (requires written "go").
+- **NEXT:** start isolated local server and run `verifyMaintenanceActions.e2e.js` (with installed Chrome or `npx playwright install`), rerun full `npm run test:coverage`, and verify live SAP only after explicit written "go".
+
+### 2027-01-01 13:06 IST — Derive Add Operation currency from SAP `T001-WAERS` instead of hardcoded `INR` — PARTIAL (local, not committed, not deployed)
+
+- **REASON:** user asked to eliminate unverified/hardcoded defaults and align Add Operation strictly with standard `BAPI_ALM_ORDER_MAINTAIN` behavior.
+- **FOUND:** `srv/common/BusinessConfigCustomizer.js:55-64` and `srv/integration/s4hana/sapServiceRegistry.js:252` already verify `T001K` (`BWKEY` -> `BUKRS`) and `T001` (`BUKRS` -> `WAERS`). `MaintenanceOrderAdapter._companyCodeOf(orderNo)` already reads `CompanyCode`.
+- **CHANGED:** `srv/integration/s4hana/pm/maintenance-order/operationDefaults.js` (removed `DEFAULT_CURRENCY = 'INR'`, added `resolveOrderCurrency` using `_companyCodeOf` -> `T001-WAERS` with `T001K` fallback, returning `''` when unavailable), `srv/integration/s4hana/pm/maintenance-order/MaintenanceOrderAdapter.js` (resolves currency on `PM02` `addOperation` when `price` is set and `currency` is omitted), and `test/unit/pm/maintenanceOrderOperationDefaults.test.js` (added `resolveOrderCurrency` tests incl. non-INR `USD` and failure fallback).
+- **TEST DECISION:** TEST UPDATED (`test/unit/pm/maintenanceOrderOperationDefaults.test.js`).
+- **RESULT:** `npx jest` on 5 PM operation suites -> 5/5 suites, 190/190 tests PASS; `npm run lint` no issues; `git diff --check` clean.
+- **NOT VERIFIED:** live `T001K`/`T001` read and live `BAPI_ALM_ORDER_MAINTAIN` write on order `4000058569` (requires written "go"), Playwright `verifyMaintenanceActions.e2e.js`, and full `npm run test:coverage`.
+- **ASSUMPTIONS:** none for `T001K`/`T001` contract (verified in `BusinessConfigCustomizer.js:55-64`). **ROLLBACK:** revert these three files.
+- **NEXT:** run Playwright E2E + full coverage gate when ready; verify live `addOperation` on order `4000058569` only after explicit written "go".
+
+### 2027-01-01 13:01 IST — Optimize Add Operation with backend-driven defaults and read-only auto-assigned number — PARTIAL (local, not committed, not deployed)
+
+- **REASON:** user requested moving reliably derivable Add Operation fields, defaults, calculations, and validations to the backend, hiding unnecessary editable technical inputs, and fixing hardcoded frontend defaults.
+- **FOUND:** `ExternalOperation.js` hardcoded `purchasingOrganization: "AE01"` (wrong for plants `2100`/`2120`, which use `AS01` per `docs/abap/system-metadata.md:1949`), `materialGroup: "SERV"`, `costElement: "609000"`, `currency: "INR"`, and `TEXT_LINE` (`NOS`/`609000`). `MaintenanceOrderDetail.controller.js` calculated `_nextOperationNumber()` on the client, made `pmAddOpNumber` editable/required, did not display Plant/Work Center names beside codes, and sent 3–4 separate `searchPurchasing` calls on control-key change.
+- **CHANGED:** added `srv/integration/s4hana/pm/maintenance-order/operationDefaults.js`; added `OperationDefaults` type and `getOperationDefaults(maintenanceOrder)` function to `srv/pm/maintenance-order/service.cds`, `srv/pm/maintenance-order/service.js` (with `assertOrderPlants`), and `srv/integration/s4hana/pm/maintenance-order/MaintenanceOrderAdapter.js`; updated `addOperation` to derive omitted (`undefined`) fields while preserving explicit empty/invalid rejection; simplified `ExternalOperation.js`, `MaintenanceOrderDetail.controller.js`, and `AddOperationDialog.fragment.xml` (read-only Operation, `initialFocus="pmAddOpDesc"`, Description first, Plant/Work Center names via `description`, removed redundant `_nextOperationNumber()`); added `maintOrderUiAutoAssigned` and removed unused `maintOrderUiEG0030` in both `i18n*.properties` bundles.
+- **TEST DECISION:** TEST ADDED (`test/unit/pm/maintenanceOrderOperationDefaults.test.js`); TEST UPDATED (`test/unit/pm/maintenanceOrderExternalOperation.test.js`, `test/unit/pm/maintenanceOrderDetailController.test.js`, `test/unit/pm/maintenanceOrderServiceHandlers.test.js`).
+- **RESULT:** `npx cds compile srv/ --to json` exit 0; `npm run lint` and `npm --prefix app/fiori-app run lint` no issues; `npx jest test/unit/pm/` 37/37 suites, 623/623 tests PASS; `namesForScreenReaders.test.js`, `maintenanceTexts.test.js`, and `repoHygiene.test.js` PASS; `git diff --check` clean.
+- **NOT VERIFIED:** live SAP `addOperation` write (requires written "go"), live `T024W` table read for plants outside `1110`–`1160`/`2100`/`2120`, Playwright `verifyMaintenanceActions.e2e.js`, and full coverage gate (`npm run test:coverage`). `cds-mcp` and `ui5-mcp` were not invoked.
+- **ASSUMPTIONS:** purchasing org mapping for plants `1110`–`1160` (`AE01`) and `2100`/`2120` (`AS01`) relies on documented DS4 read (`docs/abap/system-metadata.md:1949`, 2026-12-29); unknown plants return `''`. **ROLLBACK:** revert these files; no database or SAP schema change.
+- **NEXT:** run Playwright `verifyMaintenanceActions.e2e.js` and full coverage gate when ready; verify live `T024W` lookup and live `addOperation` write on order `4000058569` only after explicit written "go".
 
 ### 2026-12-31 17:14 IST — Maintenance order shows the type of the purchase requisition and warns when it is not `ZNB` — PARTIAL (committed on `stable`, not pushed)
 

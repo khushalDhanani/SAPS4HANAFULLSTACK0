@@ -14,6 +14,7 @@ const { orderCreatorNames } = require('../creatorNames');
 const gatePass = require('./gatePass');
 const approval = require('./requisitionApproval');
 const { serviceTables, searchServices } = require('./serviceLines');
+const { deriveOperationDefaults, applyOperationInputDefaults, resolveWorkCenter, resolveOrderCurrency } = require('./operationDefaults');
 
 const SERVICE_PATH = '/sap/opu/odata/sap/API_MAINTENANCEORDER;v=2';
 const ENTITY_SET = 'MaintenanceOrder';
@@ -1395,23 +1396,48 @@ class MaintenanceOrderAdapter {
     }
 
     /**
+     * Derives backend defaults and display names for Add Operation from the order and SAP master data.
+     */
+    async getOperationDefaults(maintenanceOrder) {
+        const order = await this.getDetail(maintenanceOrder);
+        return deriveOperationDefaults(this, order);
+    }
+
+    /**
      * Adds an operation to an existing maintenance order via BAPI_ALM_ORDER_MAINTAIN.
+     * Derives omitted (undefined) fields from the order header and backend defaults before validation.
      */
     async addOperation(input = {}) {
         const orderNo = String(input.maintenanceOrder || '').trim().replace(/^0+/, '');
-        const operation = String(input.operation || '').trim();
+        if (!orderNo) {
+            throw Object.assign(new Error('Order, Operation, Control Key, Work Center, Plant, and Description are required.'), { status: 400, $sanitize: false });
+        }
+        const needsOrder = input.operation === undefined || input.workCenter === undefined || input.plant === undefined;
+        const order = needsOrder ? await this.getDetail(orderNo) : null;
+        const effectivePlant = String(input.plant || order?.maintenancePlant || order?.maintenancePlanningPlant || '').trim().toUpperCase();
+        const orderWithWc = (input.workCenter === undefined && order && !String(order.mainWorkCenter || '').trim())
+            ? { ...order, mainWorkCenter: await resolveWorkCenter(this, order, effectivePlant) }
+            : order;
+        const effectiveKey = String(input.controlKey ?? 'PM01').trim().toUpperCase();
+        const needsCurrency = effectiveKey === 'PM02' && input.price !== undefined && input.price !== null && input.price !== '' && input.currency === undefined;
+        const currency = needsCurrency
+            ? await resolveOrderCurrency(this, orderNo, effectivePlant)
+            : '';
+        const resolved = applyOperationInputDefaults(input, orderWithWc, { currency });
+
+        const operation = String(resolved.operation || '').trim();
         const activity = operation.padStart(4, '0');
-        const workCenter = String(input.workCenter || '').trim().toUpperCase();
-        const plant = String(input.plant || '').trim().toUpperCase();
-        const controlKey = String(input.controlKey || '').trim().toUpperCase();
-        const description = String(input.description || '').trim();
+        const workCenter = String(resolved.workCenter || '').trim().toUpperCase();
+        const plant = String(resolved.plant || '').trim().toUpperCase();
+        const controlKey = String(resolved.controlKey || '').trim().toUpperCase();
+        const description = String(resolved.description || '').trim();
 
         if (!orderNo || !operation || !controlKey || !workCenter || !plant || !description) {
             throw Object.assign(new Error('Order, Operation, Control Key, Work Center, Plant, and Description are required.'), { status: 400, $sanitize: false });
         }
 
         const orderKey = /^\d+$/.test(orderNo) ? orderNo.padStart(12, '0') : orderNo;
-        const services = controlKey === 'PM03' ? serviceTables(input.serviceLines, orderKey, activity) : null;
+        const services = controlKey === 'PM03' ? serviceTables(resolved.serviceLines, orderKey, activity) : null;
         const bapiPayload = {
             IT_METHODS: [
                 { REFNUMBER: '000001', OBJECTTYPE: 'OPERATION', METHOD: 'CREATE', OBJECTKEY: `${orderKey}${activity}` },
@@ -1425,8 +1451,8 @@ class MaintenanceOrderAdapter {
                     WORK_CNTR: workCenter,
                     PLANT: plant,
                     DESCRIPTION: description.slice(0, 40),
-                    ...(controlKey === 'PM02' ? _purchasingFields(input) : {}),
-                    ...(services ? _servicePurchasingFields(input) : {})
+                    ...(controlKey === 'PM02' ? _purchasingFields(resolved) : {}),
+                    ...(services ? _servicePurchasingFields(resolved) : {})
                 }
             ],
             ...(services ? services.tables : {})
