@@ -15,7 +15,7 @@ const MODULE_WRITE_ROLES = Object.freeze({
   sd: Object.freeze(['SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'Admin']),
   le: Object.freeze(['SalesRepresentative', 'SalesRepresentativeNoBilling', 'SalesManager', 'WarehouseClerk', 'WarehouseManager', 'Admin']),
   wm: Object.freeze(['WarehouseClerk', 'WarehouseManager', 'Admin']),
-  pm: Object.freeze(['MaintenanceUser', 'Admin'])
+  pm: Object.freeze(['MaintenanceUser', 'MaintenanceApprover', 'Admin'])
 });
 
 const PLANT_PATTERN = /^[A-Z0-9*]{1,4}$/;

@@ -176,6 +176,9 @@ describe('MaintenanceOrderAdapter', () => {
                 if (url.includes('/EAM_ORDER_MONITOR/C_MaintOrderTypeVH')) {
                     return Promise.resolve({ data: { d: { results: [{ MaintenanceOrderType: 'ZPRE', MaintenanceOrderTypeName: 'Preventive Maintenance Order' }] } } });
                 }
+                if (url.includes('/API_MAINTNOTIFICATION/MaintenanceNotification')) {
+                    return Promise.resolve({ data: { d: { results: [{ MaintenanceNotification: '10049224', CreatedByUser: 'PLANNER' }] } } });
+                }
                 if (url.includes('/EAM_OBJPG_TECHNICALOBJECT_SRV/C_ObjPgTechnicalObject')) {
                     return Promise.resolve({
                         data: {
@@ -205,9 +208,9 @@ describe('MaintenanceOrderAdapter', () => {
                 functionalLocationName: 'Site - Genesis Building 08 First Floor',
                 maintOrderCreationDateTime: '2026-11-26T22:07:55.000Z'
             });
-            expect(mockClient.get).toHaveBeenCalledTimes(4);
+            expect(mockClient.get).toHaveBeenCalledTimes(5);
 
-            // Second call with the same FL/plant/type must hit caches instead of re-fetching value helps
+            // Second call with the same FL/plant/type/notification must hit caches instead of re-fetching value helps
             mockClient.get.mockClear();
             const second = await adapter.list({});
             expect(second.items[0].functionalLocationLabel).toBe('1120-P08-1');

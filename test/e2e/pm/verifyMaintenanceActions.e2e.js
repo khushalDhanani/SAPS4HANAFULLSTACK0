@@ -5,7 +5,8 @@
  * Changes on the maintenance order page (pm/maintenance-orders/{orderId}), write guard on. Every answer of
  * /odata/v4/maintenance-order is MOCKED, so this proves the screen only, never SAP:
  * release, schedule and technical completion (question, one request, result, refusal, not read back), cost center,
- * operation, component, drawings from SAP, drawing upload and review, a completed order that offers no change, and the create form with a late answer.
+ * operation, component, drawings from SAP, drawing upload and review, a completed order that offers no change, and the create form: a late answer, and what a notification or equipment fills;
+ * approval of external work: its status on the order, the list of waiting requisitions, one approval, a refusal and an unconfirmed one.
  */
 
 const { openHash } = require('../support/screenCheck');
@@ -78,6 +79,14 @@ async function fillCreate(s, text, plant = '1120') {
         await input(s, `inpMaintOrder${field}`).press('Tab');
     }
 }
+
+const LIST = 'pm/maintenance-orders';
+const pending = (purchaseRequisition, more) => ({
+    maintenanceOrder: ORDER, operation: '0020', description: 'New seal', plant: '1120', purchaseRequisition, itemCount: 1, totalValue: '30,000.00 INR',
+    purchasingGroup: '131', purchasingGroupName: 'Buyer A', createdByName: 'E2E Maker', createdOn: '2026-12-29', waitingDays: 2, ownRequisition: false, ...more
+});
+const PENDING = [pending('10000001'), pending('10000002', { ownRequisition: true }), pending('10000003', { totalValue: '' })];
+const approvals = (net) => net.writes.filter((w) => w.action === 'approveRequisition');
 
 const CASES = [
     lifecycle('Release asks, sends once and shows the released order', 'pmOrderReleaseBtn', 'releaseOrder', 'REL', [ORDER]),
@@ -152,7 +161,8 @@ const CASES = [
         run: async (s, net) => {
             const errs = [];
             await click(s, 'pmAddOperationBtn');
-            same(errs, 'proposed number', await input(s, 'pmAddOpNumber').inputValue(), '0020');
+            await s.settle();
+            same(errs, 'proposed number', (await ui(s, 'pmAddOpNumber').innerText()).trim().split('\n')[0], '0020');
             await click(s, 'pmAddOpSubmitBtn');
             same(errs, 'requests without a text', net.writes.length, 0);
             await input(s, 'pmAddOpDesc').fill('New seal');
@@ -174,8 +184,10 @@ const CASES = [
             const key = async (value) => { await input(s, 'pmAddOpCtrlKey').fill(value); await input(s, 'pmAddOpCtrlKey').press('Tab'); await s.settle(); };
             await click(s, 'pmAddOperationBtn');
             same(errs, 'purchasing group with PM01', await shown(s, 'pmAddOpPurchGroup'), false);
+            same(errs, 'approval note with PM01', await shown(s, 'pmAddOpApprovalNote'), false);
             await input(s, 'pmAddOpDesc').fill('New seal');
             await key('PM02');
+            if (!/needs approval/.test(await ui(s, 'pmAddOpApprovalNote').innerText())) errs.push('PM02 does not say that approval is needed');
             same(errs, 'proposals', await Promise.all(['MaterialGroup', 'PurchGroup', 'PurchOrg', 'CostElement', 'Qty', 'Unit', 'Price'].map((f) => input(s, `pmAddOp${f}`).inputValue())),
                 ['SERV', '', 'AE01', '609000', '1', '', '']);
             if (!/Services/.test(await ui(s, 'pmAddOpMaterialGroup').innerText())) errs.push('the name of the material group is not shown');
@@ -184,6 +196,8 @@ const CASES = [
             await input(s, 'pmAddOpPurchGroup').pressSequentially('13');
             await s.page.locator('.sapMSuggestionsPopover, .sapMPopover').getByText('Buyer A').first().click({ timeout: 5000 });
             same(errs, 'purchasing group chosen', await input(s, 'pmAddOpPurchGroup').inputValue(), '131');
+            await s.settle();
+            if (!/Buyer A/.test(await ui(s, 'pmAddOpApprovalNote').innerText())) errs.push('the approval note does not name the purchasing group');
             await input(s, 'pmAddOpUnit').fill('H');
             await input(s, 'pmAddOpUnit').press('Tab');
             await input(s, 'pmAddOpPrice').fill('99.5');
@@ -597,11 +611,153 @@ const CASES = [
             same(errs, 'different keys', new Set(net.writes.map((w) => w.key)).size, 2);
             return errs;
         }
-    }
+    },
+    {
+        name: 'Create: a typed notification fills the form, and the order is sent without more input',
+        hash: CREATE, proposals: true,
+        answers: { createOrder: { maintenanceOrder: ORDER, maintenanceNotification: NOTIFICATION } },
+        run: async (s, net) => {
+            const errs = [];
+            await openOptional(s);
+            await input(s, 'inpMaintOrderNotif').fill(NOTIFICATION);
+            await input(s, 'inpMaintOrderNotif').press('Tab');
+            await s.settle();
+            if (!(await ui(s, 'pmCreateOrderFilledStrip').innerText()).includes(NOTIFICATION)) errs.push('the page does not say where the values come from');
+            await ui(s, 'btnMaintOrderSubmit').click();
+            await s.settle();
+            same(errs, 'order sent', net.writes.map((w) => w.body.input), [{
+                maintenanceNotification: NOTIFICATION, maintenanceOrderType: 'ZBDN', maintenanceOrderDesc: 'E2E pump leaks', maintenancePlanningPlant: '1120',
+                maintenancePlant: '1120', mainWorkCenter: 'MECH', equipment: '20000001', functionalLocation: 'E2E-FL1', maintPriority: '2'
+            }]);
+            return errs;
+        }
+    },
+    {
+        name: 'Create: equipment fills plants, work center and location; the next equipment replaces them; own input stays',
+        hash: CREATE, proposals: true,
+        run: async (s) => {
+            const errs = [];
+            const values = () => Promise.all(['PlanPlant', 'MaintPlant', 'WorkCenter', 'FuncLoc'].map((f) => input(s, `inpMaintOrder${f}`).inputValue()));
+            const equipment = async (number) => {
+                await input(s, 'inpMaintOrderEquip').fill(number);
+                await input(s, 'inpMaintOrderEquip').press('Tab');
+                await s.settle();
+            };
+            await openOptional(s);
+            await equipment('20000001');
+            same(errs, 'first equipment', await values(), ['1120', '1120', 'MECH', 'E2E-FL1']);
+            if (!/E2E Works/.test(await s.page.locator('[id$="--pmCreateOrderPage"]').innerText())) errs.push('the name of the plant is not shown');
+            await equipment('20000002');
+            same(errs, 'next equipment', await values(), ['1130', '1130', 'ELEC', '']);
+            await input(s, 'inpMaintOrderWorkCenter').fill('INST');
+            await input(s, 'inpMaintOrderWorkCenter').press('Tab');
+            await equipment('20000001');
+            same(errs, 'own work center after another equipment', await values(), ['1120', '1120', 'INST', 'E2E-FL1']);
+            return errs;
+        }
+    },
+    {
+        name: 'Approval status: the order shows number, type and status of each requisition, also of a purchased component',
+        order: order('REL', {
+            operations: ['APPROVED', 'PENDING', 'NONE'].map((approvalStatus, i) => ({ ...operation20, operation: `00${i + 2}0`, controlKey: 'PM02', purchaseRequisition: `1000000${i}`, approvalStatus, requisitionType: i === 2 ? 'NB' : 'ZNB', requisitionTypeWrong: i === 2 })),
+            components: [{ ...component10, purchaseRequisition: '10000009', approvalStatus: 'REJECTED' }]
+        }),
+        run: async (s) => {
+            const errs = [];
+            const text = await ui(s, 'pmOrderOperationsTable').innerText();
+            ['10000000', 'Approved', '10000001', 'Waiting for approval', '10000002', 'No approval set up in SAP', 'Type ZNB', 'Type NB is not ZNB'].filter((t) => !text.includes(t)).forEach((t) => errs.push(`operations do not show ${t}`));
+            same(errs, 'warnings about the type', await ui(s, 'pmOrderOperationsTable').getByText('is not ZNB').count(), 1);
+            await ui(s, 'pmOrderComponentsTable').scrollIntoViewIfNeeded();
+            const parts = await ui(s, 'pmOrderComponentsTable').innerText();
+            ['10000009', 'Rejected'].filter((t) => !parts.includes(t)).forEach((t) => errs.push(`components do not show ${t}`));
+            return errs;
+        }
+    },
+    {
+        name: 'Approvals: the list names value and creator, blocks an own requisition, and approves one after a question',
+        hash: LIST,
+        answers: { listPendingRequisitions: (net) => ({ value: net.approved ? PENDING.slice(1) : PENDING }), approveRequisition: (net) => { net.approved = true; return { purchaseRequisition: '10000001', approvalStatus: 'APPROVED' }; } },
+        run: async (s, net) => {
+            const errs = [];
+            await click(s, 'pmPendingApprovalsBtn');
+            const table = ui(s, 'pmApprovalsTable');
+            const text = await table.innerText();
+            ['10000001', '30,000.00 INR', 'E2E Maker', 'Buyer A', '2 days', 'another person must approve it'].filter((t) => !text.includes(t)).forEach((t) => errs.push(`the list does not show ${t}`));
+            if (!/ME54N/.test(await ui(s, 'pmApprovalsRejectNote').innerText())) errs.push('the way to reject is not shown');
+            const buttons = table.getByRole('button', { name: 'Approve', exact: true });
+            same(errs, 'Approve enabled (other, own, no value)', await Promise.all([0, 1, 2].map((i) => buttons.nth(i).isEnabled())), [true, false, false]);
+            await buttons.first().click();
+            const question = await s.page.locator('.sapMMessageBox').last().innerText();
+            ['10000001', '30,000.00 INR', ORDER].filter((q) => !question.includes(q)).forEach((q) => errs.push(`the question does not name ${q}`));
+            await pressBoxButton(s, 'Cancel');
+            same(errs, 'approvals after Cancel', approvals(net).length, 0);
+            await buttons.first().click();
+            await pressBoxButton(s, 'OK');
+            await s.settle();
+            same(errs, 'approvals', approvals(net).map((w) => w.body), [{ input: { maintenanceOrder: ORDER, purchaseRequisition: '10000001', totalValue: '30,000.00 INR' } }]);
+            if (!approvals(net)[0]?.key) errs.push('the approval has no key');
+            same(errs, 'rows after the approval', await rows(s, 'pmApprovalsTable'), 2);
+            return errs;
+        }
+    },
+    ...[['refused by SAP', REFUSED, /order is locked/, 2], ['not confirmed by SAP', NOT_CONFIRMED, /NOT confirmed/, 1]].map(([what, answer, message, sent]) => ({
+        name: `Approval ${what}: the reason is shown; ${sent === 1 ? 'the next press asks to check SAP first' : 'it can be tried again'}`,
+        hash: LIST,
+        answers: { listPendingRequisitions: { value: PENDING }, approveRequisition: answer },
+        run: async (s, net) => {
+            const errs = [];
+            await click(s, 'pmPendingApprovalsBtn');
+            const press = async () => { await ui(s, 'pmApprovalsTable').getByRole('button', { name: 'Approve', exact: true }).first().click(); await s.settle(); };
+            await press();
+            await pressBoxButton(s, 'OK');
+            await errorBox(s, errs, message);
+            await pressBoxButton(s, 'Close');
+            await press();
+            if (sent === 1) {
+                if (!/checked in SAP/.test(await s.page.locator('.sapMMessageBox').last().innerText())) errs.push('it does not ask whether SAP was checked');
+                await pressBoxButton(s, 'No');
+            } else {
+                await pressBoxButton(s, 'OK');
+                await errorBox(s, errs, message);
+            }
+            same(errs, 'approvals sent', approvals(net).length, sent);
+            return errs;
+        }
+    }))
 ];
 
+const openOptional = (s) => s.page.locator('[id$="--pmCreateOrderPage"] .sapMPanelExpandable [role="button"]').first().click();
+/** What the searches of the create form answer in the cases with `proposals`. */
+const PROPOSALS = {
+    getValueHelps: { orderTypes: [{ code: 'ZBDN', name: 'Breakdown' }], priorities: [{ code: '2', name: 'High' }], statusOptions: [] },
+    searchNotifications: { value: [{ code: NOTIFICATION, notificationType: 'BD', orderType: 'ZBDN', name: 'E2E pump leaks', plant: '1120', equipment: '20000001', functionalLocation: 'E2E-FL1', workCenter: 'MECH', workCenterPlant: '1120', priority: '2' }] },
+    searchEquipment: { value: [
+        { code: '20000001', name: 'E2E pump', plant: '1120', planningPlant: '1120', workCenter: 'MECH', workCenterPlant: '1120', functionalLocation: 'E2E-FL1', functionalLocationName: 'E2E hall' },
+        { code: '20000002', name: 'E2E motor', plant: '1130', planningPlant: '1130', workCenter: 'ELEC', workCenterPlant: '1130', functionalLocation: '' }
+    ] },
+    searchPlants: { value: [{ code: '1120', name: 'E2E Works' }, { code: '1130', name: 'E2E Other' }] },
+    searchWorkCenters: { value: [{ code: 'MECH', name: 'Mechanics' }, { code: 'ELEC', name: 'Electricians' }] }
+};
+
 const read = (name, c, net) => {
+    if (c.proposals) return PROPOSALS[name] || { value: [] };
     if (name === 'getDetail') return net.order;
+    if (name === 'getOperationDefaults') {
+        return {
+            operation: '0020', controlKey: 'PM01', workCenter: 'MECH', workCenterName: 'Mechanics',
+            plant: '1120', plantName: 'E2E Works',
+            materialGroup: 'SERV', materialGroupName: 'Services',
+            purchasingOrganization: 'AE01', purchasingOrgName: 'AE Purch Org',
+            costElement: '609000', costElementName: 'Repairs',
+            quantity: 1, currency: 'INR', textLineUnit: 'NOS', textLineGlAccount: '609000'
+        };
+    }
+    if (name === 'getComponentDefaults') {
+        return { operation: '0010', plant: '1120', plantName: 'E2E Works', requiredQuantity: 1, itemCategory: 'L' };
+    }
+    if (name === 'getMaterialDefaults') {
+        return { product: '', description: '', unit: '', storageLocation: '', storageLocationName: '' };
+    }
     if (name === 'searchMaterials') return c.materialError ? { failed: c.materialError } : { value: c.materials || [] };
     if (name === 'getGatePass') return c.gatePass;
     if (name === 'getSapDrawingContent') return c.sapContent;

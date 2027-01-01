@@ -5,6 +5,7 @@
     <Dialog
         id="pmAddComponentDialog"
         title="{i18n>maintOrderUiAddComponent}"
+        initialFocus="pmAddCompMaterial"
         contentWidth="32rem"
         busy="{pmOrderDetail>/compBusy}"
         busyIndicatorDelay="0">
@@ -59,6 +60,7 @@
                         filterSuggests="false"
                         startSuggestion="1"
                         liveChange=".onLiveChangeMaterial"
+                        change=".onChangeMaterial"
                         suggest=".onSuggestMaterial"
                         suggestionItemSelected=".onSelectMaterial"
                         suggestionItems="{pmOrderDetail>/materialSuggestions}">
@@ -95,6 +97,8 @@
                     <Input
                         id="pmAddCompPlant"
                         value="{pmOrderDetail>/compForm/plant}"
+                        description="{pmOrderDetail>/compNames/plant}"
+                        fieldWidth="40%"
                         placeholder="{i18n>maintOrderUiSearchPlantEG1120}"
                         maxLength="4"
                         showValueHelp="true"
@@ -115,10 +119,13 @@
                     <Input
                         id="pmAddCompSLoc"
                         value="{pmOrderDetail>/compForm/storageLocation}"
+                        description="{pmOrderDetail>/compNames/storageLocation}"
+                        fieldWidth="40%"
                         placeholder="{i18n>maintOrderUiSearchStorageLocationOptional}"
                         maxLength="4"
                         showValueHelp="true"
                         valueHelpRequest=".onValueHelpStorageLocation"
+                        liveChange=".onLiveChangeStorageLocation"
                         showSuggestion="true"
                         filterSuggests="false"
                         startSuggestion="0"
@@ -130,7 +137,7 @@
                         </suggestionItems>
                     </Input>
 
-                    <Label text="{i18n>maintOrderUiItemCategory}" />
+                    <Label text="{i18n>maintOrderUiItemCategory}" required="true" />
                     <Input
                         id="pmAddCompCat"
                         value="{pmOrderDetail>/compForm/itemCategory}"

@@ -32,7 +32,7 @@ describe('WarehouseManager is not derived from SAP data', () => {
   });
 
   test('WarehouseManager is an explicit-grant-only business role, not a privileged one', () => {
-    expect([...EXPLICIT_GRANT_ONLY_ROLES]).toEqual(['WarehouseManager']);
+    expect([...EXPLICIT_GRANT_ONLY_ROLES]).toEqual(['WarehouseManager', 'MaintenanceApprover']);
     expect(PRIVILEGED_NON_SYNC_ROLES.has('WarehouseManager')).toBe(false);
   });
 });

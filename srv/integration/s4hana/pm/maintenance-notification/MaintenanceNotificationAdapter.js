@@ -35,6 +35,7 @@ const NOTIF_LIST_SELECT = [
 
 const { parseODataV2Date } = require('../../odataDateUtils');
 const { safeRollback } = require('../bapiRollback');
+const { readUserNames } = require('../creatorNames');
 
 function _parseODataDate(dateVal) {
     if (!dateVal) return '';
@@ -81,6 +82,7 @@ class MaintenanceNotificationAdapter {
         this._rfc = options.rfcClient || new RfcClient();
         this._http = options.httpClient || new S4HttpClient();
         this._vhCache = new TtlCache({ defaultTtlMs: 5 * 60 * 1000, maxEntries: 100 });
+        this._creatorCache = new TtlCache({ defaultTtlMs: 30 * 60 * 1000, maxEntries: 5000 });
     }
 
     /**
@@ -588,6 +590,8 @@ class MaintenanceNotificationAdapter {
             };
         });
 
+        const names = await readUserNames(this._rfc, items.map((item) => item.createdBy), this._creatorCache);
+        items.forEach((item) => { item.createdByName = names.get(item.createdBy) || item.createdBy; });
         return { totalCount, items };
     }
 

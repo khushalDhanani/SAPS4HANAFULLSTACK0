@@ -15,7 +15,8 @@
     "WarehouseClerk": { "category": "business", "description": "Handling units / packing instructions / quarantine and MIB labels and outbound delivery creation", "neverDefault": false, "sapSync": true, "implies": [] },
     "WarehouseManager": { "category": "business", "description": "Same rights as WarehouseClerk today (no distinct right) - retirement candidate", "neverDefault": false, "sapSync": false, "implies": [], "status": "retirementCandidate" },
     "MaintenanceViewer": { "category": "read", "description": "Maintenance orders and notifications (display)", "neverDefault": false, "sapSync": true, "implies": [] },
-    "MaintenanceUser": { "category": "business", "description": "Read maintenance orders and notifications and create maintenance notifications", "neverDefault": false, "sapSync": true, "implies": [] }
+    "MaintenanceUser": { "category": "business", "description": "Read maintenance orders and notifications and create maintenance notifications", "neverDefault": false, "sapSync": true, "implies": [] },
+    "MaintenanceApprover": { "category": "business", "description": "Approve purchase requisitions of external maintenance operations - explicit grant with plants and together with a role that reads maintenance orders", "neverDefault": false, "sapSync": false, "implies": [] }
   },
   "actions": {
     "mmCreatePurchaseOrder": { "module": "mm", "roles": ["PurchasingManager"], "backend": ["PurchaseOrderService.createPurchaseOrder"] },
@@ -31,6 +32,7 @@
     "wmPackingInstructionCreate": { "module": "wm", "roles": ["WarehouseClerk", "WarehouseManager"], "backend": ["PackingInstructionService.create"] },
     "wmLabels": { "module": "wm", "roles": ["WarehouseClerk", "WarehouseManager"], "backend": ["QuarantineLabelService.generateLabels", "MibLabelService.generateMibSticker"] },
     "pmCreateNotification": { "module": "pm", "roles": ["MaintenanceUser"], "backend": ["MaintenanceNotificationService.createNotification", "MaintenanceNotificationService.setInProcess", "MaintenanceNotificationService.completeNotification"] },
+    "pmApproveRequisition": { "module": "pm", "roles": ["MaintenanceApprover"], "backend": ["MaintenanceOrderService.listPendingRequisitions", "MaintenanceOrderService.approveRequisition"] },
     "pmCreateOrder": { "module": "pm", "roles": ["MaintenanceUser"], "backend": ["MaintenanceOrderService.createOrder", "MaintenanceOrderService.addOperation", "MaintenanceOrderService.addComponent", "MaintenanceOrderService.requestGatePass", "MaintenanceOrderService.releaseOrder", "MaintenanceOrderService.scheduleOrder", "MaintenanceOrderService.tecoOrder", "MaintenanceOrderService.maintainAccountAssignment", "MaintenanceOrderService.uploadDrawing", "MaintenanceOrderService.reviewDrawing"] }
   },
   "services": {

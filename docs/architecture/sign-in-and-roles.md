@@ -87,6 +87,13 @@ description, category, whether defaults/SAP may grant it (`neverDefault`, `sapSy
 
 Application roles: see the registry; `MaintenanceViewer` reads maintenance orders and notifications only.
 
+`MaintenanceApprover` (2026-12-31) approves purchase requisitions of external maintenance operations (`PM02`, `PM03`):
+
+- Only an explicit grant gives it (`EXPLICIT_GRANT_ONLY_ROLES`), never SAP data or a default.
+- It reads no orders. Grant it together with `MaintenanceUser` or `MaintenanceViewer`.
+- It needs plants of its own. In `database` mode it is refused without them; the plants of the other role do not count.
+- The app refuses the creator of a requisition, also an administrator. SAP then checks the user's own release right (`M_EINK_FRG`).
+
 Step 3 needs RFC (SAP NW RFC SDK and `node-rfc`) in the running server. Without it every user without an
 override gets the default roles; see `docs/deployment/rfc-production-readiness.md`.
 

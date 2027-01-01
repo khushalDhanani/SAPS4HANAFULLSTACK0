@@ -8,7 +8,16 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Current Status
 
-- **Sign-in reads the SAP roles over one connection (`2026-12-31 14:32 IST`) — PARTIAL (live with release `4c8cf45b`):** one sign-in on the server needed 6.7 s until the roles were ready, before 14.0 and 30.6 s; about 3 s from the development Mac. The owner approved the checksum of the frozen file `srv/auth/sapRoleMapper.js`; the full suite passes. Details in the Changes Log.
+- **Dev dependency vulnerabilities reduced (`2027-01-01 13:48 IST`) — PARTIAL (local, not committed, not pushed):** production audit (`npm audit --omit=dev`, `app/fiori-app`, `npm run scan:dependencies`) remains **0 vulnerabilities**. Full `npm audit` dropped from **38 (24 moderate, 14 high) -> 8 (2 low, 6 high)** via safe `overrides` (`@isaacs/nonrecursive-glob-match`, `glob`, `minimatch`, `parse5`, `tar`, `ws`) + `npm update js-yaml`. Remaining 8 are dev-only (`pacote` major bump in `@ui5/project`, and `tar8`/`ws` bundled inside `@sap/cds-dk@10.2.2`). `npm run lint`, `ui5lint`, `cds compile`, and `test/unit/pm/` (38/38, 637 tests) PASS.
+- **Add Component backend-driven defaults and dialog optimization (`2027-01-01 13:43 IST`) — PASS (committed `d52bcb96` and pushed to `origin/stable`; live SAP write proven on DS4 order `4000058569`):** op `0010`, comp `0010`, material `8000009748`, qty `10 NOS`, plant `1520`, SLoc `FB02`, item cat `L`, reservation `560022` (`RSPOS 0002`, existing `FB01` is `RSPOS 0001`). Post-fix `npm run test:coverage` exit 0 (483/483 suites, 6,346 passed, lines `98.64%`), `verifyMaintenanceActions.e2e.js` 36/36 PASS.
+- **Add Operation backend-driven defaults and dialog optimization (`2027-01-01 13:20 IST`) — PASS (local, not committed, not deployed; live SAP write proven on DS4 order `4000058569`):** `PM01` (`0030`), `PM02` (`0040`, PR `10046583` `ZNB` `PENDING`), and `PM03` (`0050`, PR `10046584` `ZNB` `PENDING`) created via `MaintenanceOrderAdapter.addOperation` (`BAPI_ALM_ORDER_MAINTAIN` + `BAPI_TRANSACTION_COMMIT` + `API_MAINTENANCEORDER;v=2` read-back); existing ops `0010`/`0020` untouched. Full `npm run test:coverage` exit 0 (482/482 suites, 6,335 passed, lines `98.67%`), `verifyMaintenanceActions.e2e.js` 36/36 PASS, live READ-ONLY `T001K`/`T001`/`T024W` verified.
+- **Type of the purchase requisition on `PM02`/`PM03` operations (`2026-12-31 17:14 IST`) — PARTIAL (committed on `stable`, not pushed, not deployed):** the order shows the type and warns when it is not `ZNB`. SAP needs no change of the type: it is `ZNB` already.
+- **No approval email for purchase requisitions (`2026-12-31 16:56 IST`) — BLOCKED (SAP team):** cause found, READ-ONLY: the release codes have no workflow and no approver. The owner chose the SAP workflow; the setup request is `docs/decisions/requisition-approval-workflow-setup-2026-12-31.md`. Nothing is changed in SAP.
+- **Approval of external work (`PM02`, `PM03`) with the release strategy of SAP (`2026-12-31 16:45 IST`) — PARTIAL (committed on `stable`, not pushed, not deployed):** the order shows the approval status of each purchase requisition; the new role `MaintenanceApprover` gets a list of the waiting ones and can approve, never their own. Rejecting stays in `ME54N`. Proven with simulated answers; the reads were checked live, READ-ONLY. **No approval was posted in SAP yet.** Details in the Changes Log.
+- **Less manual input on the PM create forms, package P1 (`2026-12-31 16:15 IST`) — PARTIAL (local, not committed, not deployed):** a notification fills order type and work center, equipment fills plants, work center and location, the notification form proposes `BD` and takes the plant from the equipment. Proven with simulated answers in the browser; the SAP reads were checked live, READ-ONLY. The owner confirmed that both forms fill correctly in the local app (`2026-12-31 16:18 IST`). No order or notification was created in SAP by this work. P2 and P3 wait for decisions: `docs/decisions/pm-input-automation-assessment-2026-12-31.md`.
+- **Both PM lists show the name of the creator (`2026-12-31 15:52 IST`) — PARTIAL (local, not committed, not deployed):** never the mark `IP10` and date that SAP writes for orders from maintenance plan scheduling. Checked with live SAP data through the adapters (READ-ONLY) and in the browser with simulated answers; the owner confirmed the names on the orders list in the local app with live SAP data (`2026-12-31 15:54 IST`); the notifications list is not confirmed there yet. Details in the Changes Log.
+
+- **Sign-in reads the SAP roles over one connection (`2026-12-31 14:32 IST`) and remembers the SAP service names for one hour — PASS (live with release `f519abaa`):** on the server 2.5 s until the roles are ready, 6.7 s in the first sign-in after a start; before 14.0 and 30.6 s. The owner approved the checksum of the frozen file `srv/auth/sapRoleMapper.js`; the full suite passes. Details in the Changes Log.
 
 - **Deployments run beside the running version, users keep their sign-in and their postings (`2026-12-30 12:49 IST`) — PASS (release `ac31ac47` runs on the server with the session store; no password question and the notice in open tabs confirmed by the owner; S, A and B reviewed twice, C, D and E once; one finding of E accepted, all others fixed):** changes S, A, B, C, D and E of `egm-reviews/egm_lite_checklist.md`. Change E (notice in open tabs, `2026-12-30 12:38 IST`) is built and reviewed; three findings are fixed, one is accepted. Details in the Changes Log.
 
@@ -171,10 +180,11 @@ Checked and shortened on 2026-12-29 11:53 IST. A closed point and its proof are 
 
 **1. Ready, needs only the owner's approval**
 
-- Sign-in remembers the SAP service names for one hour (committed to `stable`): release it, then measure two sign-ins in a row on the server.
 - At the next planned server reboot, check that `saps4hana-proxy` starts by itself. Decide on automatic Ubuntu updates on the server (switched off).
 - GitHub: require approval for all external contributors, because the runner on the production server belongs to a public repository.
 - Live test of the release lock and the material search on one released order: needs the owner's written "go" that names the environment and the order.
+
+- First real approval of a purchase requisition from the app: needs the owner's written "go" that names system, client, order and requisition, and a second user with the release right who did not create it.
 
 **2. Owner decides**
 
@@ -192,6 +202,8 @@ Checked and shortened on 2026-12-29 11:53 IST. A closed point and its proof are 
 
 **3. SAP Basis, ABAP or IT**
 
+- Approval email for requisitions, by purchasing group, first `130` and `131`: the approvers are confirmed (2026-12-31), deputies are open; the SAP team follows `docs/decisions/requisition-approval-workflow-setup-2026-12-31.md`.
+- Approval of external work: purchasing groups `001` to `003`, `137` to `140` and requisition type `NB` have no release strategy, so SAP asks for no approval there. A change of price or quantity keeps a given approval (`T161S`, indicator `G`). SAP lets a creator release the own requisition (25 of 83); only the app stops that.
 - `SAP_ALL` (H4, High): a new connection user with the small role, `docs/deployment/sap-connection-user-role.md`. Also the 6 technical users and 7 locked personal users that hold it.
 - Off-server copy of `/opt/sap/backups/*.age` every day (H5, N5): IT confirms.
 - `S_SERVICE` entries for the PFCG roles of users who should keep the apps: 35 role grants were removed on 2026-12-09.
@@ -223,6 +235,302 @@ Checked and shortened on 2026-12-29 11:53 IST. A closed point and its proof are 
 - Mac only: the local `backend` container still runs code from before the AI removal (rebuild it); the image `saps4hana-mm-agent` is unused; the owner removes the AI keys from the local settings files and revokes them at the providers.
 
 ## Changes Log
+
+### 2027-01-01 13:48 IST — Fix npm devDependency vulnerabilities (38 -> 8; prod 0) — PARTIAL (local, not committed, not pushed)
+
+- **REASON:** user asked to fix vulnerabilities after GitHub Dependabot reported 23 alerts on default branch.
+- **FOUND:** `npm audit --omit=dev` (root and `app/fiori-app`) already reported **0** production vulnerabilities. Full `npm audit` reported **38** devDependency findings (24 moderate, 14 high). Blind `npm audit fix --dry-run` would have downgraded `node-gyp` and added vulnerable `tar@6.2.1` (38 -> 44 findings), so it was rejected.
+- **CHANGED:** `package.json` `overrides` (`@isaacs/nonrecursive-glob-match` `^1.1.15`, `glob` `^15.0.21`, `minimatch` `^11.0.33`, `parse5` `^8.1.1`, `tar` `^8.2.4`, `ws` `^8.23.4`) + `npm install` + `npm update js-yaml` (`package-lock.json`).
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — `npm run scan:dependencies`, `npm run lint`, `npm --prefix app/fiori-app run lint`, `npx cds compile srv/ --to json`, `npx jest test/unit/pm/`.
+- **RESULT:**
+  - `npm audit --omit=dev` (root & `app/fiori-app`) and `npm run scan:dependencies`: **0 vulnerabilities**, exit 0.
+  - Full `npm audit`: **38 -> 8** (2 low, 6 high; 0 moderate, 0 critical). Remaining: `pacote` (`<=21.5.0`, under `@ui5/project`, major bump `22.x` not forced) and `tar8`/`ws` (**bundled** inside `@sap/cds-dk@10.2.2`, latest release).
+  - `npm run lint`, `npm --prefix app/fiori-app run lint`, `npx cds compile srv/ --to json`, `git diff --check`: 0 issues.
+  - `npx jest test/unit/pm/`: **38/38 suites, 637/637 tests PASS**.
+- **NEXT:** await user approval to commit/push `package.json`, `package-lock.json`, and `WORKSTATUS.md`. Revisit `tar8`/`ws` when SAP releases `@sap/cds-dk > 10.2.2` and `pacote` when `@ui5/project` updates it.
+
+### 2027-01-01 13:43 IST — Controlled live SAP write proof of Add Component on order `4000058569` — PASS
+
+- **SAP (WRITE, explicit written approval, `DS4CLNT220`, order `4000058569`):**
+  - Pre-check READ-ONLY: status `REL  CSER MSPT PRC` (`componentsAllowed: true`), `MARA-MEINS = 'NOS'`, `MARC` extended in `1520` (`LVORM = ''`, `LGPRO = ''`, `LGFSB = ''`), `T001L` `1520`/`FB02` (`Anshu Engg`), no duplicate component.
+  - Input: `{ maintenanceOrder: '4000058569', product: '8000009748', plant: '1520', requiredQuantity: 10, unit: 'NOS', storageLocation: 'FB02' }` (backend derived `ACTIVITY: '0010'`, `ITEM_CAT: 'L'`).
+  - `BAPI_ALM_ORDER_MAINTAIN`: `IW 085` `"Order 4000058569 saved with notification 10053073"`, `IWO_BAPI2 110` `"BAPI control was ended"`.
+  - `BAPI_TRANSACTION_COMMIT` (`WAIT: 'X'`): `NUMBER: '000'`.
+  - Read-back (`API_MAINTENANCEORDER;v=2`): created op `0010`, comp `0010`, material `8000009748`, qty `10 NOS`, plant `1520`, SLoc `FB02`, item cat `L`, reservation `560022`. Existing component on op `0050` (`1 NOS`, `FB01`, resv `560022`) verified untouched.
+- **NOTE:** no application code changed; scratch script kept outside repo. No Git commit/push/deploy performed.
+- **NEXT:** commit, push, and deploy only with explicit user approval.
+
+### 2027-01-01 13:38 IST — Final verification of Add Component post-`_clearMaterialDerived` — COMPLETE (local, not committed, not deployed; live SAP write pending written "go")
+
+- **RESULT:**
+  - Post-fix `npm run test:coverage`: exit 0 — **483/483 suites, 6,346 passed, 13 skipped, 0 failed**; statements `97.37%`, branches `86.09%`, functions `98.3%`, lines `98.64%`.
+  - Post-fix `verifyMaintenanceActions.e2e.js` (isolated server + installed Google Chrome): **36/36 PASS**, exit 0.
+  - `npx cds compile srv/ --to json`, `npm run lint`, `npm --prefix app/fiori-app run lint`, `git diff --check`: 0 issues.
+- **AUDIT:** material selection/clearing/stale API prevention (`_clearMaterialDerived`, `_iMatDefaultsSeq`), `MARA-MEINS` unit and `MARC-LGPRO`->`LGFSB` storage-location auto-fill, `IT_METHODS`/`IT_COMPONENT` payload, commit/rollback/idempotency/read-back all verified. Static UI5 suggestion lists (`units`, `itemCategories`) retained intentionally — no verified dynamic OData replacement in repo.
+- **NOT VERIFIED:** live SAP `addComponent` write (no write performed; requires explicit written "go" + a released `REL` test order; `4000058569` is `CRTD`).
+- **NEXT:** commit/push only with explicit user approval; perform live `addComponent` test only with explicit written "go" on an approved released test order.
+
+### 2027-01-01 13:35 IST — Second deep verification of Add Component: full coverage gate + material-change stale-defaults fix — PARTIAL (local, not committed, not deployed)
+
+- **REASON:** user requested second deep verification: full `npm run test:coverage`, audit defaults/sorting/`MARA-MEINS`/`MARC-LGPRO`→`LGFSB`/item category, plant-scope & released-order checks, frontend/backend consistency, async races, and error handling.
+- **FOUND (FIXED):** `MaintenanceOrderDetail.controller.js` kept previous material's `unit`, `storageLocation`, `compNames/storageLocation`, `selectedMaterialName`, and in-flight `getMaterialDefaults` request when changing or clearing `product`. Added `_clearMaterialDerived()` (bumps `_iMatDefaultsSeq` and clears stale fields) and wired it into `onLiveChangeMaterial` (when empty), `onChangeMaterial`, `onSelectMaterial`, and `onMaterialVhConfirm`.
+- **CHANGED:** `app/fiori-app/webapp/modules/pm/maintenance-order/controller/MaintenanceOrderDetail.controller.js`, `test/unit/pm/maintenanceOrderDetailController.test.js`.
+- **TEST DECISION:** TEST UPDATED (`maintenanceOrderDetailController.test.js` — clearing/changing material + late response invalidation).
+- **RESULT:**
+  - `npm run test:coverage` (before `_clearMaterialDerived` edit): exit 0 — **483/483 suites, 6,345 passed, 13 skipped, 0 failed** (statements `97.37%`, branches `86.09%`, functions `98.3%`, lines `98.64%`).
+  - After `_clearMaterialDerived` edit: `npx jest` on 4 affected PM suites -> **4/4 suites, 136/136 tests PASS**; `npx cds compile srv/ --to json`, `npm run lint`, `npm --prefix app/fiori-app run lint`, `git diff --check` -> clean.
+  - Earlier `verifyMaintenanceActions.e2e.js` (isolated server + Chrome): **36/36 PASS** (not rerun after `_clearMaterialDerived` edit).
+- **NOT VERIFIED:** `verifyMaintenanceActions.e2e.js` and full `npm run test:coverage` rerun after `_clearMaterialDerived` edit; live SAP `addComponent` write (requires explicit written "go" + a released test order — `4000058569` is `CRTD`).
+- **NEXT:** rerun E2E / full coverage if wanted before commit; perform live `addComponent` proof only on an approved released test order with explicit written "go".
+
+### 2027-01-01 13:32 IST — Optimize Add Component with backend-driven order & material-master defaults — PARTIAL (local, not committed, not deployed)
+
+- **REASON:** user requested minimizing manual input in Add Component by moving derivable defaults and validations to the backend using verified SAP master data, without hardcoding or live SAP writes.
+- **FOUND (code + live READ-ONLY DS4 check):**
+  - `MaintenanceOrderDetail.controller.js` picked `aOps[0].operation`, which returned `0050` instead of `0010` on unsorted SAP OData responses (observed on `4000058569`).
+  - Typing a material number (without picking from suggestion) did not derive `MARA-MEINS` unit or storage location; `addComponent` rejected omitted `unit`/`operation`/`plant`/`itemCategory` with 400.
+  - Plant and Storage Location showed no display names beside codes (`STANDARD.md` §4); `Item Category` label lacked `required="true"`; dialog had no `initialFocus`.
+  - Live READ-ONLY DS4: `T418T` confirmed `L` = `Stock item`, `N` = `Non-stock item`; `MARC` (`WERKS = '1120'`) confirmed `LGPRO` populated on materials (e.g. `8300000205` -> `PT01`).
+- **CHANGED:** added `srv/integration/s4hana/pm/maintenance-order/componentDefaults.js`; exposed `getComponentDefaults` and `getMaterialDefaults` in `srv/pm/maintenance-order/service.cds`, `srv/pm/maintenance-order/service.js` (with plant-scope guards), and `srv/integration/s4hana/pm/maintenance-order/MaintenanceOrderAdapter.js`; updated `addComponent` to derive omitted (`undefined`) fields while preserving explicit empty/invalid rejection and `assertComponentsAllowed`; updated `AddComponentDialog.fragment.xml` (`initialFocus="pmAddCompMaterial"`, Plant/SLoc `description`, `required="true"` on Item Category, `change=".onChangeMaterial"`, `liveChange=".onLiveChangeStorageLocation"`) and `MaintenanceOrderDetail.controller.js` (sequence-guarded `getComponentDefaults` and `getMaterialDefaults`).
+- **TEST DECISION:** TEST ADDED (`test/unit/pm/maintenanceOrderComponentDefaults.test.js`); TEST UPDATED (`roleDefinitions.test.js`, `maintenanceOrderDetailController.test.js`, `maintenanceOrderServiceHandlers.test.js`, `verifyMaintenanceActions.e2e.js`).
+- **RESULT:**
+  - `npx cds compile srv/ --to json`, `npm run lint`, `npm --prefix app/fiori-app run lint`, `git diff --check` -> PASS (0 issues).
+  - 42/43 suites passed initially (780/782 tests); fixed mock in `maintenanceOrderDetailController.test.js` -> `43/43` PASS.
+  - `verifyMaintenanceActions.e2e.js` (isolated server + Google Chrome) -> **36/36 PASS**, exit 0.
+- **NOT VERIFIED:** full `npm run test:coverage` gate and live SAP `addComponent` write (requires explicit written "go" + released test order).
+- **ASSUMPTIONS:** `MARC-LGPRO` -> `MARC-LGFSB` fallback leaves storage location empty when both are blank (never guesses). **ROLLBACK:** revert these files; no database or SAP schema change.
+- **NEXT:** run full `npm run test:coverage` before commit; perform live `addComponent` test only on an approved released test order with explicit written "go".
+
+### 2027-01-01 13:20 IST — Controlled live SAP write proof of Add Operation (`PM01`, `PM02`, `PM03`) on order `4000058569` — PASS
+
+- **SAP (WRITE, explicit written `GO` from user, `DS4CLNT220`, test order `4000058569` `TEST-BY-SAP-TEST-KCD1`):**
+  - Pre-check READ-ONLY: status `CRTD NMAT PRC`, plant `1120` (`Genesis`), work center `MECH` (`Mechanical department`), existing ops `0010` & `0020` (`PM01`); `getOperationDefaults` returned `0030`, `INR`, `AE01`, `SERV`, `609000` with live SAP names.
+  - **`0030` (`PM01`, internal):** minimal input `{ maintenanceOrder: '4000058569', description: 'TEST PM01 AUTO' }` — backend derived `0030`, `PM01`, `MECH`, `1120`. BAPI: `IW 085`, `IWO_BAPI2 110`. Commit `000`. Read-back confirmed.
+  - **`0040` (`PM02`, external):** minimal input `{ maintenanceOrder: '4000058569', controlKey: 'PM02', description: 'TEST PM02 AUTO', purchasingGroup: '131', unit: 'H', price: '100' }` — backend derived `0040`, `MECH`, `1120`, `SERV`, `AE01`, `0000609000`, `1`, `INR` (`T001-WAERS`). BAPI: `IW 085`, `IWO_BAPI2 110`. Commit `000`. Read-back confirmed with PR `10046583` item `10` (`ZNB`, `PENDING`).
+  - **`0050` (`PM03`, external service text line):** minimal input `{ maintenanceOrder: '4000058569', controlKey: 'PM03', description: 'TEST PM03 AUTO', purchasingGroup: '131', serviceLines: [{ service: '', shortText: 'TEST TEXT LINE', quantity: 1, unit: 'NOS', price: 10, glAccount: '609000' }] }` — backend derived `0050`, `MECH`, `1120`, `SERV`, `AE01`, `1 LE`. BAPI: `IW 085`, `IWO_BAPI2 110`. Commit `000`. Read-back confirmed with PR `10046584` item `10` (`ZNB`, `PENDING`).
+  - Existing operations `0010` and `0020` verified untouched.
+- **NOTE:** no repo files changed during this live write test (scratch script kept outside repo). SAP created PRs `10046583` and `10046584` even though order `4000058569` is `CRTD`.
+- **NEXT:** commit, push, and deploy only with explicit user approval.
+
+### 2027-01-01 13:17 IST — Final verification and closure of Add Operation — COMPLETE (local, not committed, not deployed; live SAP write pending written "go")
+
+- **REASON:** user requested final closure: full `npm run test:coverage`, Playwright `verifyMaintenanceActions.e2e.js` on isolated server, live READ-ONLY SAP checks for `T001K`/`T001`/`T024W`, fix plant-change async race, consistent work-center derivation on `addOperation`, lint, and `git diff --check`.
+- **SAP (READ-ONLY, DS4 via `tools/start.js` `buildLaunchEnv`):**
+  - `T001K`: `1110`–`1160` -> `BUKRS 1000`; `2100`, `2120` -> `BUKRS 2000`.
+  - `T001`: `1000` -> `INR`, `2000` -> `INR` (confirms dynamic `T001-WAERS`).
+  - `T024W`: `1110`–`1150` -> `AE01`–`AE05`; `1160` -> `AE01`–`AE02`; `2100` -> `AE04`, `AS01`, `AS02`; `2120` -> `AS01`, `AS02` (confirms `AE01`/`AS01` are valid assigned orgs; multiple `EKORG`s per plant mean `T024W` alone cannot pick a single default).
+- **CHANGED:**
+  - `srv/integration/s4hana/pm/maintenance-order/operationDefaults.js`: extracted shared `resolveWorkCenter(adapter, order, plant)`.
+  - `srv/integration/s4hana/pm/maintenance-order/MaintenanceOrderAdapter.js`: `addOperation` reuses `resolveWorkCenter` when `workCenter` is omitted and `order.mainWorkCenter` is empty.
+  - `app/fiori-app/webapp/modules/pm/maintenance-order/controller/MaintenanceOrderDetail.controller.js`: guarded plant-scoped fields (`workCenter`, `purchasingOrganization`, `currency`, and names) in `_applyOperationDefaults` by `bSamePlant`; placed `operation` right after `maintenanceOrder` in `onSubmitAddOperation` payload.
+  - `test/e2e/pm/verifyMaintenanceActions.e2e.js`: trimmed hidden screen-reader text from `pmAddOpNumber.innerText()` (`split('\n')[0]`).
+  - `test/unit/pm/maintenanceOrderOperationDefaults.test.js` and `test/unit/pm/maintenanceOrderExternalOperation.test.js`: added equipment work-center fallback test on `addOperation` and plant-change async race test.
+- **TEST DECISION:** TEST UPDATED (unit + E2E).
+- **RESULT:**
+  - `npm run test:coverage` -> exit 0: **482/482 suites, 6,335 passed, 13 skipped, 0 failed** (statements `97.39%`, branches `86.15%`, functions `98.3%`, lines `98.67%`).
+  - `verifyMaintenanceActions.e2e.js` (isolated server + Google Chrome) -> **36/36 PASS**, exit 0.
+  - After key-order edit in `MaintenanceOrderDetail.controller.js`: `npx jest` on 3 affected PM operation suites -> **3/3 suites, 110/110 tests PASS**.
+  - `npm run lint`, `npm --prefix app/fiori-app run lint`, `git diff --check` -> no issues.
+- **NOT VERIFIED:** live SAP `addOperation` write on order `4000058569` (pending explicit written "go"); Playwright default `chromium_headless_shell-1200` remains missing (installed Google Chrome used instead).
+- **NEXT:** commit/push/deploy only with user approval; run live `addOperation` test on order `4000058569` only after explicit written "go".
+
+### 2027-01-01 13:10 IST — Second deep verification of Add Operation: contract fixes, `T001K` fallback fix, E2E update — PARTIAL (local, not committed, not deployed)
+
+- **REASON:** user requested second deep verification: run `verifyMaintenanceActions.e2e.js`, run full `npm run test:coverage`, audit `PM01`/`PM02`/`PM03` BAPI payloads, verify currency/fallback/unknown-plant handling, rollback/commit/read-back, and fix confirmed issues.
+- **FOUND (FIXED):**
+  1. `test/unit/integration/sapServiceRegistryContract.test.js` failed: `MaintenanceOrderService` lacked `T001` and `T001K` in `srv/integration/s4hana/sapServiceRegistry.js`.
+  2. `test/unit/common/roleDefinitions.test.js` failed: `MaintenanceUser` allowlist lacked `saps4hana.pm.MaintenanceOrderService.getOperationDefaults`.
+  3. `srv/integration/s4hana/pm/maintenance-order/operationDefaults.js`: `resolveOrderCurrency` put `_companyCodeOf` inside the same `try/catch` as `T001K`/`T001`, so a `_companyCodeOf` error skipped the `T001K` fallback.
+  4. `test/e2e/pm/verifyMaintenanceActions.e2e.js`: still called `input('pmAddOpNumber').inputValue()` after `pmAddOpNumber` became a read-only `ObjectStatus`, and lacked the `getOperationDefaults` mock response.
+- **CHANGED:** `srv/integration/s4hana/sapServiceRegistry.js`, `srv/integration/s4hana/pm/maintenance-order/operationDefaults.js`, `test/unit/common/roleDefinitions.test.js`, `test/unit/pm/maintenanceOrderOperationDefaults.test.js`, `test/e2e/pm/verifyMaintenanceActions.e2e.js`.
+- **TEST DECISION:** TEST UPDATED (`roleDefinitions.test.js`, `maintenanceOrderOperationDefaults.test.js`, `verifyMaintenanceActions.e2e.js`).
+- **RESULT:**
+  - `npm run test:coverage` (before the 2 contract fixes): exit 1 — 480/482 suites, 6,331 passed, 2 failed, 13 skipped; statements `97.39%`, branches `86.15%`, functions `98.3%`, lines `98.67%`.
+  - Targeted rerun after fixes: `npx jest sapServiceRegistryContract.test.js roleDefinitions.test.js maintenanceOrderOperationDefaults.test.js` -> 3/3 suites, 26/26 tests PASS.
+  - `npm run lint` -> no issues; `git diff --check` -> clean.
+  - `verifyMaintenanceActions.e2e.js` -> **BLOCKED**: Playwright `chromium_headless_shell-1200` executable missing; Chrome fallback timed out waiting for `pmOrderDetailStatus` (no local server running on `localhost:4004`; task cancelled).
+- **NOT VERIFIED:** full `npm run test:coverage` rerun after the 2 contract fixes; `verifyMaintenanceActions.e2e.js` execution against a running isolated local server; live `T024W` table read for plants outside `1110`–`1160`/`2100`/`2120`; live `T001K`/`T001` read and live `BAPI_ALM_ORDER_MAINTAIN` write on order `4000058569` (requires written "go").
+- **NEXT:** start isolated local server and run `verifyMaintenanceActions.e2e.js` (with installed Chrome or `npx playwright install`), rerun full `npm run test:coverage`, and verify live SAP only after explicit written "go".
+
+### 2027-01-01 13:06 IST — Derive Add Operation currency from SAP `T001-WAERS` instead of hardcoded `INR` — PARTIAL (local, not committed, not deployed)
+
+- **REASON:** user asked to eliminate unverified/hardcoded defaults and align Add Operation strictly with standard `BAPI_ALM_ORDER_MAINTAIN` behavior.
+- **FOUND:** `srv/common/BusinessConfigCustomizer.js:55-64` and `srv/integration/s4hana/sapServiceRegistry.js:252` already verify `T001K` (`BWKEY` -> `BUKRS`) and `T001` (`BUKRS` -> `WAERS`). `MaintenanceOrderAdapter._companyCodeOf(orderNo)` already reads `CompanyCode`.
+- **CHANGED:** `srv/integration/s4hana/pm/maintenance-order/operationDefaults.js` (removed `DEFAULT_CURRENCY = 'INR'`, added `resolveOrderCurrency` using `_companyCodeOf` -> `T001-WAERS` with `T001K` fallback, returning `''` when unavailable), `srv/integration/s4hana/pm/maintenance-order/MaintenanceOrderAdapter.js` (resolves currency on `PM02` `addOperation` when `price` is set and `currency` is omitted), and `test/unit/pm/maintenanceOrderOperationDefaults.test.js` (added `resolveOrderCurrency` tests incl. non-INR `USD` and failure fallback).
+- **TEST DECISION:** TEST UPDATED (`test/unit/pm/maintenanceOrderOperationDefaults.test.js`).
+- **RESULT:** `npx jest` on 5 PM operation suites -> 5/5 suites, 190/190 tests PASS; `npm run lint` no issues; `git diff --check` clean.
+- **NOT VERIFIED:** live `T001K`/`T001` read and live `BAPI_ALM_ORDER_MAINTAIN` write on order `4000058569` (requires written "go"), Playwright `verifyMaintenanceActions.e2e.js`, and full `npm run test:coverage`.
+- **ASSUMPTIONS:** none for `T001K`/`T001` contract (verified in `BusinessConfigCustomizer.js:55-64`). **ROLLBACK:** revert these three files.
+- **NEXT:** run Playwright E2E + full coverage gate when ready; verify live `addOperation` on order `4000058569` only after explicit written "go".
+
+### 2027-01-01 13:01 IST — Optimize Add Operation with backend-driven defaults and read-only auto-assigned number — PARTIAL (local, not committed, not deployed)
+
+- **REASON:** user requested moving reliably derivable Add Operation fields, defaults, calculations, and validations to the backend, hiding unnecessary editable technical inputs, and fixing hardcoded frontend defaults.
+- **FOUND:** `ExternalOperation.js` hardcoded `purchasingOrganization: "AE01"` (wrong for plants `2100`/`2120`, which use `AS01` per `docs/abap/system-metadata.md:1949`), `materialGroup: "SERV"`, `costElement: "609000"`, `currency: "INR"`, and `TEXT_LINE` (`NOS`/`609000`). `MaintenanceOrderDetail.controller.js` calculated `_nextOperationNumber()` on the client, made `pmAddOpNumber` editable/required, did not display Plant/Work Center names beside codes, and sent 3–4 separate `searchPurchasing` calls on control-key change.
+- **CHANGED:** added `srv/integration/s4hana/pm/maintenance-order/operationDefaults.js`; added `OperationDefaults` type and `getOperationDefaults(maintenanceOrder)` function to `srv/pm/maintenance-order/service.cds`, `srv/pm/maintenance-order/service.js` (with `assertOrderPlants`), and `srv/integration/s4hana/pm/maintenance-order/MaintenanceOrderAdapter.js`; updated `addOperation` to derive omitted (`undefined`) fields while preserving explicit empty/invalid rejection; simplified `ExternalOperation.js`, `MaintenanceOrderDetail.controller.js`, and `AddOperationDialog.fragment.xml` (read-only Operation, `initialFocus="pmAddOpDesc"`, Description first, Plant/Work Center names via `description`, removed redundant `_nextOperationNumber()`); added `maintOrderUiAutoAssigned` and removed unused `maintOrderUiEG0030` in both `i18n*.properties` bundles.
+- **TEST DECISION:** TEST ADDED (`test/unit/pm/maintenanceOrderOperationDefaults.test.js`); TEST UPDATED (`test/unit/pm/maintenanceOrderExternalOperation.test.js`, `test/unit/pm/maintenanceOrderDetailController.test.js`, `test/unit/pm/maintenanceOrderServiceHandlers.test.js`).
+- **RESULT:** `npx cds compile srv/ --to json` exit 0; `npm run lint` and `npm --prefix app/fiori-app run lint` no issues; `npx jest test/unit/pm/` 37/37 suites, 623/623 tests PASS; `namesForScreenReaders.test.js`, `maintenanceTexts.test.js`, and `repoHygiene.test.js` PASS; `git diff --check` clean.
+- **NOT VERIFIED:** live SAP `addOperation` write (requires written "go"), live `T024W` table read for plants outside `1110`–`1160`/`2100`/`2120`, Playwright `verifyMaintenanceActions.e2e.js`, and full coverage gate (`npm run test:coverage`). `cds-mcp` and `ui5-mcp` were not invoked.
+- **ASSUMPTIONS:** purchasing org mapping for plants `1110`–`1160` (`AE01`) and `2100`/`2120` (`AS01`) relies on documented DS4 read (`docs/abap/system-metadata.md:1949`, 2026-12-29); unknown plants return `''`. **ROLLBACK:** revert these files; no database or SAP schema change.
+- **NEXT:** run Playwright `verifyMaintenanceActions.e2e.js` and full coverage gate when ready; verify live `T024W` lookup and live `addOperation` write on order `4000058569` only after explicit written "go".
+
+### 2026-12-31 17:14 IST — Maintenance order shows the type of the purchase requisition and warns when it is not `ZNB` — PARTIAL (committed on `stable`, not pushed)
+
+- **REASON:** the owner asked that requisitions of external work use type `ZNB`, and that the app shows the type and warns about another one.
+- **FOUND (READ-ONLY, `DS4`, client 220):** all 122 requisitions of `PM02`/`PM03` operations that could be read are `ZNB` with a release strategy (3 more not found since 2024). Source: `TCOKT-BART_001`, order category 30. Seven `NB` requisitions for maintenance orders, not made from the order, have no strategy. Details in `docs/decisions/requisition-approval-workflow-setup-2026-12-31.md`. No customizing change is needed for the type.
+- **CHANGED:** `srv/integration/s4hana/pm/maintenance-order/requisitionApproval.js` (one more field in the read that exists), `srv/pm/maintenance-order/service.cds` (`requisitionType`, `requisitionTypeWrong`), `MaintenanceOrderDetail.view.xml`, `ExternalOperation.js`, both i18n files, tests, `docs/e2e-coverage-matrix.md`, the setup request.
+- **TEST DECISION:** TEST ADDED, `requisitionApproval.test.js`; TEST UPDATED, `maintenanceOrderExternalOperation.test.js` and `verifyMaintenanceActions.e2e.js`.
+- **RESULT:** `npm run test:coverage` exit 0: 481 suites, 6316 tests pass, 13 skipped; lines 98.66%. After that only the wording of the warning, comments and documents changed; then unit tests alone: 424 suites, 5645 tests pass, lines 98.13%, statements 96.59%, branches 84.91%, functions 95.45% (the last three below 98%); that run ends with exit 1, because functions of `srv/authorization` (not changed here) reach 88.59% of 90% without the integration tests; the full run meets it. Browser with simulated answers on an isolated server without SAP: `verifyMaintenanceActions` 36 of 36; the five approval and external cases again after the new wording: pass. Installed Google Chrome was used. ESLint, UI5 lint, CDS compile, secret scan, `git diff --check`: no findings.
+- **SAP:** READ-ONLY only. Order `4000058467` read through the changed adapter: operation `0020`, requisition `10046581`, type `ZNB`, waiting; the `PM01` operation has none.
+- **NOT VERIFIED:** the warning with a real `NB` requisition (none is linked to an operation); the approval email (SAP setup open). `ui5-mcp` and `cds-mcp` failed; UI5 lint and `cds compile` were used instead.
+- **ASSUMPTIONS:** none for the code. **ROLLBACK:** revert this change; no data is stored.
+- **NEXT:** the owner decides on push and deployment; the SAP team makes the workflow settings.
+
+### 2026-12-31 17:01 IST — Approvers of purchasing groups `130` and `131` confirmed — BLOCKED (SAP team)
+
+- **REASON:** the owner confirmed that the contacts of both groups are the approvers ("Yes, both").
+- **CHANGED:** setup request only: decision recorded, plants in use added (read READ-ONLY in `DS4`, client 220). Both users are unlocked and have an email address. The names are left out because the repository is public.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — documentation only (`docsIndex`, `repoHygiene`).
+- **NEXT:** the SAP team makes the settings; after that a READ-ONLY check of them, then one test requisition with the owner's written "go".
+
+### 2026-12-31 17:00 IST — Setup request: approval email by purchasing group — BLOCKED (SAP team)
+
+- **REASON:** the owner wants the standard email to go to the approver of the purchasing group.
+- **CHANGED:** `docs/decisions/requisition-approval-workflow-setup-2026-12-31.md` only: each purchasing group has its own release group, so SAP can choose the approver by group; start with `130` and `131`.
+- **FOUND (READ-ONLY, `DS4`, client 220):** 37 groups have a contact with an email address. In 13 the contact holds the release right by role, in 24 not.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — documentation only (`docsIndex`, `repoHygiene`).
+- **NOT VERIFIED:** that the contact is the approver (INFERRED); rights that come from profiles outside roles.
+- **NEXT:** the owner confirms the approvers of `130` and `131`; the SAP team makes the settings.
+
+### 2026-12-31 16:56 IST — No approval email for purchase requisition `10046581`: cause found, setup request written — BLOCKED (SAP team)
+
+- **REASON:** the owner reported that the approval email is not sent, asked for the cause first, then chose "SAP workflow" instead of an email from the app.
+- **CAUSE (CONFIRMED):** `T16FC-FRGWF` is empty ("No Workflow") for `D4`/`10` and all other codes; no approver is entered; no notification job exists. SAP therefore creates no work item and no email. Mail sending itself works. The app sends mail only for user locks and password expiry.
+- **CHANGED:** new `docs/decisions/requisition-approval-workflow-setup-2026-12-31.md` and its row in `docs/INDEX.md`. No code, configuration, database or SAP object was changed.
+- **SAP:** READ-ONLY, `RFC_READ_TABLE` in `DS4`, client 220, as the connection user. No write, no test email, no workflow restart.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — documentation only (`docsIndex`, `repoHygiene`).
+- **NOT VERIFIED:** the event of this requisition (the purchasing events checked in the trace are from October 2025); whether the workflow tasks are general tasks; arrival in a mailbox; the production system. **ASSUMPTIONS:** marked INFERRED in the document.
+- **NEXT:** the owner names the approver and a deputy for group `130` and gives the document to the SAP team.
+
+### 2026-12-31 16:45 IST — Approval of external maintenance operations (`PM02`, `PM03`) — PARTIAL
+
+- **REASON:** the owner asked for an approval of external work with the standard of SAP and approved the plan ("Approve plan"), with rejection in `ME54N`. `PM01` needs no approval.
+- **HOW IT WORKS:** SAP makes a purchase requisition for the operation and blocks it by release strategy. The app reads that status and posts the release as the signed-in user. It keeps no approval data of its own.
+- **CHANGED, screens:** requisition number with status on operations and components; a note in "Add Operation" for `PM02` and `PM03`; on the orders list the button "Approvals of External Work" with value, creator, waiting days and "Approve".
+- **CHANGED, server:** `listPendingRequisitions` (reads only) and `approveRequisition`. Before the release the server checks against SAP: role, plants of the approver role, the requisition belongs to an external operation of the order, it still waits, the creator is known and is not the caller, the value is the one the approver saw. With more or fewer than one open release step nothing is posted. Success only when SAP shows the requisition as released. A repeated request gives the first result.
+- **CHANGED, role:** new role `MaintenanceApprover` (explicit grant only, with plants of its own, together with a role that reads orders) and right `pmApproveRequisition`, also for Admin. The checksums of the two frozen files `srv/auth/permissions.json` and `srv/auth/appUsers.js` in `permissionsMatchCds.test.js` were updated for it.
+- **FILES:** new `requisitionApproval.js` in `srv/integration/s4hana/pm/maintenance-order/` and `srv/pm/maintenance-order/`, `PendingApprovals.js`, `PendingApprovalsDialog.fragment.xml`; changed adapter, service, `sapServiceRegistry.js`, role files and seeds, three views, both `i18n` files, `tools/import-users.js`, example files, tests and documents.
+- **SAP CONTRACT:** `docs/abap/system-metadata.md`, "Purchase requisitions of external operations". Reads: `C_PURREQUISITION_FS_SRV`, `API_MAINTENANCEORDER;v=2`, `BAPI_REQUISITION_GETRELINFO`. Write: `BAPI_REQUISITION_RELEASE_GEN` with `BAPI_TRANSACTION_COMMIT`.
+- **SAP CHECK (READ-ONLY, `DS4`, client 220, connection user):** 35 waiting requisitions in 1.7 s; value, status and purchasing group of the requisitions looked at agree with SAP. **Found and fixed by this check:** SAP answered the value 0 unless price and quantity are asked for too, and the first version took 14.5 s.
+- **TEST DECISION:** TEST ADDED.
+- **RESULT:** `npm run test:coverage` exit 0: 481 suites, 6310 tests pass, 13 skipped; lines 98.66%, statements 97.39%, branches 86.15%, functions 98.29%. Unit tests alone: 424 suites, 5639 tests pass; lines 98.12%, statements 96.59% (below 98%), branches 84.91% (below 98%), functions 95.45% (below 98%). Browser with simulated answers on an isolated server without SAP: `verifyMaintenanceActions` 36 of 36, 4 cases new; role matrix: API for 15 users and screens of the 3 maintenance users pass. The Playwright browser is not installed on this Mac, so the installed Google Chrome was used with an empty profile. Lint, UI5 lint, CDS compile, secret scan and `git diff --check`: no findings. On the way: one browser case failed because the test read the page too early (test fixed), and two matrix rules failed until the new actions were listed.
+- **NOT VERIFIED:** a real approval; the reads and the release with an ordinary user's rights; the pages with a personal SAP sign-in; what happens to the requisition when a completed order is opened again; the production system. `cds-mcp` could not compile the model; `npx cds compile srv/` was used instead and passes.
+- **ASSUMPTIONS:** a requisition belongs to one order (INFERRED); the approver's app user or SAP session user equals the creator field of SAP when it is the same person.
+- **BACKUP AND ROLLBACK:** no table changes. The start adds rows for the role and the right to the authorization tables; take the usual backup before the deployment. Rollback is the previous app version; these rows then stay without effect. Approvals already posted stay in SAP.
+- **COMMIT:** approved by the owner on 2026-12-31, on local `stable` only.
+- **NEXT:** the owner decides about the first real approval in SAP and about the push.
+
+### 2026-12-31 16:18 IST — Owner confirmed both PM create forms in the local app
+
+- **RESULT:** the owner answered "Yes, both work" to the question whether both create forms fill correctly in the local app. This closes "the pages with a personal SAP sign-in" of the entry below. The owner did not say which values or cases were tried.
+- **CHANGED:** this log only. **TEST DECISION:** EXISTING TEST SUFFICIENT — documentation only (`repoHygiene`, `docsIndex`).
+- **STILL NOT VERIFIED:** a real create with filled values (needs the owner's written "go"); a user who may not read `TQ80`.
+- **NEXT:** the owner decides about the commit on `stable`. Push, pull request and deployment each need their own approval.
+
+### 2026-12-31 16:15 IST — PM create forms fill what SAP already knows (P1 of the automation assessment) — PARTIAL
+
+- **REASON:** the owner approved P1 ("Build P1") of `docs/decisions/pm-input-automation-assessment-2026-12-31.md`.
+- **CHANGED, Create Order:** a notification (picked, typed or handed over) also fills the order type, from SAP customizing `TQ80-AUART` and only if the planning plant has it, and the work center, else that of the equipment. Equipment (picked or typed) fills both plants, work center and functional location. The next equipment replaces what the previous one filled; what the user entered stays. A line above the form says where the values come from. Names beside codes are hidden when they do not belong to the code any more.
+- **CHANGED, Create Notification:** proposes type `BD` instead of `M1` (else the first allowed type). Equipment stands before the plant and fills it.
+- **FIXED on the way:** (1) finding 1 of the assessment entry: the functional location of the previous equipment stayed on the order. (2) Late order types of a plant that was changed meanwhile replaced the right ones.
+- **FILES:** `MaintenanceOrderAdapter.js`, `sapServiceRegistry.js` (`TQ80`), `srv/pm/maintenance-order/service.cds` (new fields in the search answers), both create controllers and views, both `i18n` files, three unit test files (one new: `createMaintenanceFormProposals.test.js`), two E2E files, assessment, `docs/INDEX.md`, `docs/e2e-coverage-matrix.md`.
+- **SAP CONTRACT:** only reads, services already in use: `C_ObjPgTechnicalObject` and `API_MAINTNOTIFICATION` with `MainWorkCenter`, `MainWorkCenterPlant`; `RFC_READ_TABLE` on `TQ80`, as the signed-in user, kept 10 minutes. The create request to SAP is unchanged. A failed read costs the proposal only.
+- **TEST DECISION:** TEST ADDED.
+- **RESULT:** `npm run test:coverage` exit 0: 479 suites, 6251 tests pass, 13 skipped; lines 98.66%, statements 97.37%, branches 86.1%, functions 98.31%. Unit tests alone: lines 98.11%, statements 96.57% (below 98%), branches 84.86% (below 98%), functions 95.41% (below 98%); that run had 1 failure (`sapServiceRegistryContract`: `TQ80` not declared), fixed and passed in the full run after it. Browser with simulated answers: `verifyMaintenanceActions` 32 of 32, `verifyNotificationActions` 19 of 19, 3 cases new. Lint, UI5 lint, UI5 build, CDS compile, secret scan and `git diff --check`: no findings.
+- **SAP CHECK (READ-ONLY, connection user):** one notification gives `ZBDN`, `MECH`, plant `1120`, and the plant has that order type; its equipment gives plants, work center and location. All 25 newest notifications have order type and work center.
+- **NOT VERIFIED:** the pages with a personal SAP sign-in; whether an ordinary user may read `TQ80` (without it the order type stays empty); a real create with filled values (needs the owner's "go"). `ui5-mcp` and `cds-mcp` answered with errors; existing project patterns, UI5 lint and the CDS compiler were used instead.
+- **OPEN:** Create Notification still says that no functional location is installed for machines below another equipment. On Create Order, notification and equipment stand in "Optional Fields", closed at the start.
+- **BACKUP AND ROLLBACK:** no database or SAP change; rollback is the previous app version.
+- **NEXT:** the owner tries both forms in the local app, then decides about the commit.
+
+### 2026-12-31 16:06 IST — Assessment: less manual input on the PM screens — document only, waits for review
+
+- **REASON:** the owner asked for an assessment of every way to reduce manual input on the PM screens, without any implementation.
+- **CHANGED:** new `docs/decisions/pm-input-automation-assessment-2026-12-31.md` and its row in `docs/INDEX.md`. No code, configuration, database or SAP object was changed.
+- **MAIN RESULT:** 18 opportunities (5 P1, 9 P2, 4 P3) and 7 ideas not recommended. The order type and work center of an order can come from its notification (149 of 149 and 143 of 143 matches), plant and work center from the equipment.
+- **FINDINGS (not fixed):** (1) Create Order keeps the functional location of the previous equipment when the equipment is changed (`CreateMaintenanceOrder.controller.js`, `onSelectEquipment`). (2) Create Notification proposes type `M1`; its order type `PM01` is not set up in the eight company plants. (3) The notification screen says that no functional location is installed for machines below another equipment, although SAP has one for 3,293 of them.
+- **SAP:** READ-ONLY: `RFC_READ_TABLE`, function interfaces, service metadata and OData GET, as the connection user. No write was sent. Two early reads used a wrong filter; their numbers were discarded and read again.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — documentation only (`docsIndex`, `repoHygiene`).
+- **RESULT:** `npx jest` on `repoHygiene`, `docsIndex` and `e2eCoverageMatrix`: 16 tests pass; `npm run scan:secrets` and `git diff --check`: exit 0.
+- **NOT VERIFIED:** screens in the browser with a personal SAP sign-in; reads as an ordinary SAP user; SAP's own derivation in a new order (needs a write). **ASSUMPTIONS:** marked INFERRED in the document.
+- **NEXT:** the owner reviews the document, answers its section 9 and approves package 1. No implementation before that.
+
+### 2026-12-31 15:54 IST — Owner confirmed the creator names on the orders list — PARTIAL (local, not committed, not deployed)
+
+- **VERIFIED BY THE OWNER:** the orders list in the local app (port 4004, own SAP sign-in) shows names. This closes the open browser check of the entry below for the orders list.
+- **NOT VERIFIED:** the notifications list, the order page and the notification dialog in the browser with live SAP data.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — documentation only (`docsIndex`, `repoHygiene`). **ASSUMPTIONS:** none.
+- **NEXT:** commit to `stable` after the owner's approval.
+
+### 2026-12-31 15:52 IST — "Created By" shows a name, never `IP10` and a date — PARTIAL (local, not committed, not deployed)
+
+- **REASON:** the owner: end users do not understand values like `IP1020261231`; show the name of the creator. This replaces "show the SAP user ID" of the entry below.
+- **ROOT CAUSE (live, READ-ONLY, 58,130 PM orders):** the SAP job that schedules maintenance plans (report `RISTRA20`) writes `IP10` and the date into `AUFK-ERNAM`, not a user. 57,816 orders have this mark and all of them belong to a maintenance plan. The app showed the SAP value correctly. `MHIO`/`MHIS-USERMOD` are empty in the orders checked. 52,554 of these orders have a notification, almost all of them created within one minute of the order; its creator is the user the job ran under. 5,262 orders (June and December 2025) have no notification.
+- **CHANGED:** new `srv/integration/s4hana/pm/creatorNames.js`. An order with the mark takes the creator of its notification (`API_MAINTNOTIFICATION`, with the rights of the signed-in user). The names of the users come from the view `USER_ADDR`, read as the SAP connection user and only for the creators shown. New field `createdByName` in the orders list, the order detail and the notifications list; `createdByUser` and `createdBy` stay unchanged. Both lists, the order page and the notification dialog show the name. No name in SAP: the user ID. No notification: "Automatic (maintenance plan)".
+- **FILES:** `creatorNames.js`, `MaintenanceOrderAdapter.js`, `MaintenanceNotificationAdapter.js`, `sapServiceRegistry.js`, both PM `service.cds`, `MaintenanceOrders.view.xml`, `MaintenanceOrderDetail.view.xml`, `MaintenanceNotifications.view.xml`, `NotificationDetailDialog.fragment.xml`, both i18n files (`pmCreatedByPlan`), `test/unit/pm/creatorNames.test.js` (new), `test/unit/pm/maintenanceOrderAdapter.test.js`, `test/e2e/pm/verifyPmScreens.e2e.js`, `docs/deployment/sap-connection-user-role.md`, `docs/e2e-coverage-matrix.md`.
+- **INTEGRATION CHECK:** (1) `API_MAINTNOTIFICATION/MaintenanceNotification` and `USER_ADDR`, both already used by the app; (2) `$filter` on up to 50 notification numbers, answers come without leading zeros; (3) signed-in user for the notifications, connection user for the names; (4) `USER_ADDR` is already in the role of the connection user, no new SAP right; (5) reads only; a failed read costs the name, never the list. Notifications not readable for a user: "Automatic (maintenance plan)".
+- **TEST DECISION:** TEST ADDED (`creatorNames.test.js`, 9 cases) and TEST UPDATED (`verifyPmScreens.e2e.js` fails when a row shows the mark; call count in `maintenanceOrderAdapter.test.js`).
+- **TESTED LIVE (READ-ONLY, changed adapters with the connection user):** 325 orders on four pages and one order detail: 321 orders with the mark, none shown with it. 200 notifications have a name or user ID. First page 1.2 s cold, 0.4 s after that.
+- **TESTED IN THE BROWSER (simulated answers, 1440, 768 and 375 px):** all 12 steps PASS; a run in which the service returns the mark as name fails, as intended. `npm run lint`, UI5 lint, `cds compile srv/`, secret scan, UI5 build, `git diff --check`: exit 0.
+- **COVERAGE:** unit tests alone: lines 98.11%, statements 96.57%, branches 84.86%, functions 95.4%; 421 suites, 5562 tests pass, 13 skipped. `npm run test:coverage`: exit 0; lines 98.66%, statements 97.37%, branches 86.11%, functions 98.31%; 478 suites, 6233 tests pass, 13 skipped. `creatorNames.js`: lines 100%, branches 79.41%. Below 98%: statements and branches in both runs, functions in the unit run.
+- **FOR THE OWNER:** (1) the job runs under one user, so nearly all orders and notifications show that same user, the shared user case of the request; (2) that user has only the user ID as name in SAP, and four other creators have no name: SAP master data (`SU01`), not an app fault.
+- **NOT VERIFIED:** the lists in the browser with live SAP data under a personal SAP user. `cds-mcp` could not compile the model ("Failed to compile CDS model") and the UI5 API reference was not reachable; `cds compile` and UI5 lint were used instead.
+- **SAP:** READ-ONLY; no write was sent. **ASSUMPTIONS:** the creator of the notification stands for the creator of the order, because one job run makes both.
+- **ROLLBACK:** revert the files above; no data affected.
+- **NEXT:** the owner reloads the orders list on the local app. Commit only with the owner's approval.
+
+### 2026-12-31 15:42 IST — "Created By" on both PM lists — PARTIAL (local, not committed, not deployed)
+
+- **CHANGED:** Maintenance Orders and Maintenance Notifications have a "Created By" column before Date with the SAP user ID (`createdByUser`, `createdBy`, both from SAP `CreatedByUser`), "—" when empty. Below 1024 px it is in the pop-in with its label. UI only: no service, adapter or database change. No PM controller or CSS rule depended on six columns.
+- **FILES:** `MaintenanceOrders.view.xml`, `MaintenanceNotifications.view.xml`, `i18n.properties`, `i18n_en.properties` (new key `pmColCreatedBy`), `test/e2e/pm/verifyPmScreens.e2e.js`, `docs/e2e-coverage-matrix.md`, `egm-reviews/created_by_lists_plan.md`, `egm-reviews/goldfish_review_report.md`.
+- **REASON:** request of the repository owner: see in the list who created a document. The plan was reviewed once by two fresh reviewers; the owner accepted the fixes and ended the loop after round 1.
+- **TEST DECISION:** TEST UPDATED — `verifyPmScreens.e2e.js` expects seven cells and checks the creator of every row on both lists at 1440, 768 and 375 px. It fails when no row has a creator.
+- **TESTED:** the updated suite with simulated list answers on a private server of this working tree: all 12 steps PASS (25 rows, some without a creator); the same run with no creator at all fails in the 6 creator steps, as intended. Screenshots checked by eye. `npm run lint`, `npm --prefix app/fiori-app run lint`, `npm run scan:secrets`, `git diff --check`: exit 0. `npx jest test/unit/pm test/unit/frontend test/unit/tools test/unit/controller`: 94 suites, 1347 tests pass. UI5 build (`ui5 build --all`, output outside the repository): exit 0.
+- **COVERAGE:** unit tests alone (`npx jest test/unit --coverage --coverageThreshold='{}'`): lines 98.11%, statements 96.56%, branches 84.87%, functions 95.37%; 420 suites, 5553 tests pass, 13 skipped. `npm run test:coverage`: exit 0; lines 98.65%, statements 97.36%, branches 86.12%, functions 98.3%; 477 suites, 6224 tests pass, 13 skipped. Below 98%: statements and branches in both runs, functions in the unit run.
+- **FAILED RUNS:** (1) on port 4004 every sign-in of the test user was refused with 401, then 429, because `LOCAL_DEV_PASSWORD` is not set; (2) on the private server with a generated test password the sign-in worked, but both lists answered 401 "Please sign in with your SAP credentials". The Playwright browser is not installed on this computer; the installed Google Chrome was used with an empty profile, through a script outside the repository.
+- **LIVE (reported by the owner from the local app):** the orders list shows a creator from SAP, `IP1020261231`. This is not a personal user ID. INFERRED, not confirmed: SAP writes `IP10` and the date when the scheduling of a maintenance plan creates the order. Evidence: a row in `test/unit/pm/maintenanceOrderAdapter.test.js:166` (order type Preventive Maintenance, with a maintenance plan) has the creator `IP1020261127` and a creation time in the night of that date. The app shows the SAP value unchanged, as requested.
+- **NOT VERIFIED:** the notifications list with live SAP data, the E2E suite with live SAP data, and whether the order with `IP1020261231` has a maintenance plan. The UI5 API reference of ui5-mcp was not reachable; the new column repeats the settings of the Equipment and Date columns.
+- **KNOWN LIMIT:** the search finds a creator on the notifications list but not on the orders list (`MaintenanceNotificationAdapter.js:547`, `MaintenanceOrderAdapter.js:234`). Not changed.
+- **SAP:** READ-ONLY; no write was sent. **ASSUMPTIONS:** none.
+- **ROLLBACK:** revert the files above; no data affected.
+- **NEXT:** open the order with `IP1020261231` and check that it has a maintenance plan; look at the notifications list with live data (READ-ONLY). Commit only with the owner's approval.
+
+### 2026-12-31 15:32 IST — Release `f519abaa` with remembered service names is live and measured — PASS
+
+- **RESULT:** #173 merged into `main` from the owner's GitHub account at 15:28 IST after all checks that ran had passed; deployment approved by the owner (GitHub run 52943882475). Release `f519abaa87b9-20261231153017` runs in `backend-2`. Backup made by the deployment: 2026-12-31 15:30.
+- **VERIFIED ON THE SERVER (READ-ONLY):** `/version` answers with `f519abaa`, the container is healthy, the proxy points to it, `healthcheck.sh` reports nothing, no errors in the log.
+- **MEASURED (server log, two browser sign-ins of the same user by the owner):** 6.73 s until the roles were derived in the first sign-in after the start (15:31:52 IST), 2.49 s in the second (15:32:15 IST). Before today's two releases: 14.0 and 30.6 s. Same derived app roles in both, the same as before.
+- **LIMITS:** one measurement each. The first sign-in after a start, and the first after the names expire (one hour), still needs about 7 s.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — documentation only (`docsIndex`, `repoHygiene`). **ASSUMPTIONS:** none.
+- **ROLLBACK:** `tools/docker/stack.sh back` on the server; no data affected.
+- **NEXT:** none for the sign-in time.
+
+### 2026-12-31 15:27 IST — Pull request #172 merged into `development` after a second run — PARTIAL (not deployed)
+
+- **RESULT:** the owner approved a second run of the failed job and the merge. Attempt 2 of run 52942584908 passed (15 checks passed, 4 skipped); merge commit `405147d0`. `main` and the server are unchanged (`4c8cf45b`).
+- **EVIDENCE:** `passwordRestart.test.js` took 41.7 s this time, 60.9 s in the failed run, on the same commit. This supports the slow CI machine as the cause but does not prove it.
+- **OPEN:** the 60 s limit of these tests has little reserve in CI, so the failure can come back.
+- **TEST DECISION:** EXISTING TEST SUFFICIENT — documentation only (`docsIndex`, `repoHygiene`). **ASSUMPTIONS:** none.
+- **NEXT:** the owner decides on the release pull request `development` into `main`; after the deployment measure two sign-ins in a row.
+
+### 2026-12-31 15:23 IST — Pull request #172 (service names remembered at sign-in): one test job failed — BLOCKED (not merged, not deployed)
+
+- **OBSERVED:** `Jest shard 5/5` failed (GitHub run 52942584908), and with it `Build, Test & Validate`. In `test/postgres/passwordRestart.test.js` two of four tests exceeded their 60 s limit; no assertion failed. All other checks that ran passed. The merge into `development` was stopped.
+- **EVIDENCE:** the whole file took 45.4, 50.2, 52.1 and 52.7 s in four earlier passing CI runs, 60.9 s in this one. On the development Mac the same commit `36556cdd` passes 4 of 4 in 14.0 s.
+- **CAUSE (INFERRED):** a slower CI machine and a limit with little reserve; not proven. The tests start real app processes one after the other, with four tests at the same time.
+- **CHANGE:** none; test and limit unchanged. **TEST DECISION:** EXISTING TEST SUFFICIENT — `passwordRestart.test.js`.
+- **ASSUMPTIONS:** none beyond the inferred cause.
+- **NEXT:** the owner decides on a second run of the failed job. If it fails again, look for the slow step before any change of the limit.
 
 ### 2026-12-31 15:17 IST — Sign-in remembers the SAP service names for one hour — PARTIAL (committed to `stable`, not deployed)
 

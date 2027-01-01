@@ -25,6 +25,13 @@
                     </VBox>
                     <HBox wrap="Wrap" class="pmPageHeaderActions">
                         <Button
+                            id="pmPendingApprovalsBtn"
+                            text="{i18n>pmApprovalsTitle}"
+                            icon="sap-icon://approvals"
+                            visible="{= ${auth>/perm/pmApproveRequisition} === true }"
+                            press=".onOpenPendingApprovals"
+                            class="sapUiTinyMarginEnd" />
+                        <Button
                             id="pmMaintOrdersCreateBtn"
                             text="{i18n>maintOrdersCreateButton}"
                             icon="sap-icon://add"
@@ -135,7 +142,7 @@
                         press=".onClearFilters" />
                 </VBox>
 
-                <!-- Main Responsive Table: 6 Key Fields Only -->
+                <!-- Main Responsive Table: 7 Key Fields Only -->
                 <Table
                     id="pmMaintOrdersTable"
                     items="{pmMaintOrdersView>/items}"
@@ -178,6 +185,9 @@
                         <Column hAlign="End" importance="High">
                             <Text text="{i18n>pmColStatus}" />
                         </Column>
+                        <Column minScreenWidth="Desktop" demandPopin="true" popinDisplay="Inline" importance="Medium">
+                            <Text text="{i18n>pmColCreatedBy}" />
+                        </Column>
                         <Column minScreenWidth="Desktop" demandPopin="true" popinDisplay="Inline" importance="Low">
                             <Text text="{i18n>pmColDate}" />
                         </Column>
@@ -197,6 +207,7 @@
                                     text="{= ${pmMaintOrdersView>statusLabel} || ${pmMaintOrdersView>systemStatusText} || ${i18n>maintOrderUiNoStatus} }"
                                     state="{= ${pmMaintOrdersView>statusState} || ${path: 'pmMaintOrdersView>systemStatusText', formatter: '.formatOrderStatusState'} }"
                                     tooltip="{pmMaintOrdersView>statusTooltip}" />
+                                <Text text="{= ${pmMaintOrdersView>createdByName} || (${pmMaintOrdersView>createdByUser} ? ${i18n>pmCreatedByPlan} : '—') }" />
                                 <Text text="{path: 'pmMaintOrdersView>maintOrdBasicStartDate', formatter: '.formatDisplayDate'}" />
                             </cells>
                         </ColumnListItem>

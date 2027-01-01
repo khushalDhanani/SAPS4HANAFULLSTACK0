@@ -107,39 +107,6 @@
                                         </f:fields>
                                     </f:FormElement>
 
-                                    <f:FormElement label="{i18n>createMaintNotifPlantLabel}">
-                                        <f:fields>
-                                            <Input
-                                                id="inpMaintNotifPlant"
-                                                value="{pmCreateNotifView>/form/plant}"
-                                                valueState="{pmCreateNotifView>/validation/plantState}"
-                                                valueStateText="{pmCreateNotifView>/validation/plantText}"
-                                                maxLength="4"
-                                                required="true"
-                                                showValueHelp="true"
-                                                valueHelpRequest=".onValueHelpPlant"
-                                                change=".onPlantChange"
-                                                showSuggestion="true"
-                                                filterSuggests="false"
-                                                startSuggestion="1"
-                                                suggest=".onSuggestPlant"
-                                                suggestionItemSelected=".onSelectPlant"
-                                                suggestionItems="{pmCreateNotifView>/plantSuggestions}"
-                                                placeholder="{i18n>createMaintNotifPlantPlaceholder}">
-                                                <suggestionItems>
-                                                    <core:ListItem key="{pmCreateNotifView>code}" text="{pmCreateNotifView>code}" additionalText="{pmCreateNotifView>name}" />
-                                                </suggestionItems>
-                                            </Input>
-                                            <ObjectStatus
-                                                id="pmNotifPlantInfo"
-                                                text="{pmCreateNotifView>/selectedPlantName}"
-                                                state="Information"
-                                                visible="{= !!${pmCreateNotifView>/selectedPlantName} }">
-                                                <layoutData><f:ColumnElementData cellsSmall="12" cellsLarge="12" /></layoutData>
-                                            </ObjectStatus>
-                                        </f:fields>
-                                    </f:FormElement>
-
                                     <f:FormElement label="{i18n>createMaintNotifEquipLabel}">
                                         <f:fields>
                                             <Input
@@ -168,6 +135,39 @@
                                                 text="{pmCreateNotifView>/selectedEquipName}"
                                                 state="Information"
                                                 visible="{= !!${pmCreateNotifView>/selectedEquipName} }">
+                                                <layoutData><f:ColumnElementData cellsSmall="12" cellsLarge="12" /></layoutData>
+                                            </ObjectStatus>
+                                        </f:fields>
+                                    </f:FormElement>
+
+                                    <f:FormElement label="{i18n>createMaintNotifPlantLabel}">
+                                        <f:fields>
+                                            <Input
+                                                id="inpMaintNotifPlant"
+                                                value="{pmCreateNotifView>/form/plant}"
+                                                valueState="{pmCreateNotifView>/validation/plantState}"
+                                                valueStateText="{pmCreateNotifView>/validation/plantText}"
+                                                maxLength="4"
+                                                required="true"
+                                                showValueHelp="true"
+                                                valueHelpRequest=".onValueHelpPlant"
+                                                change=".onPlantChange"
+                                                showSuggestion="true"
+                                                filterSuggests="false"
+                                                startSuggestion="1"
+                                                suggest=".onSuggestPlant"
+                                                suggestionItemSelected=".onSelectPlant"
+                                                suggestionItems="{pmCreateNotifView>/plantSuggestions}"
+                                                placeholder="{i18n>createMaintNotifPlantPlaceholder}">
+                                                <suggestionItems>
+                                                    <core:ListItem key="{pmCreateNotifView>code}" text="{pmCreateNotifView>code}" additionalText="{pmCreateNotifView>name}" />
+                                                </suggestionItems>
+                                            </Input>
+                                            <ObjectStatus
+                                                id="pmNotifPlantInfo"
+                                                text="{pmCreateNotifView>/selectedPlantName}"
+                                                state="Information"
+                                                visible="{= !!${pmCreateNotifView>/selectedPlantName} }">
                                                 <layoutData><f:ColumnElementData cellsSmall="12" cellsLarge="12" /></layoutData>
                                             </ObjectStatus>
                                         </f:fields>

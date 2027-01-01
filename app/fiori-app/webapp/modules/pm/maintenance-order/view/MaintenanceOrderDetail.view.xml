@@ -120,7 +120,7 @@
                 </VBox>
                 <VBox class="sapUiSmallMarginBottom">
                     <Label text="{i18n>maintOrderUiCreatedBy}" class="sapUiTinyMarginBottom" />
-                    <Text text="{pmOrderDetail>/order/createdByUser}" />
+                    <Text text="{= ${pmOrderDetail>/order/createdByName} || (${pmOrderDetail>/order/createdByUser} ? ${i18n>pmCreatedByPlan} : '—') }" />
                 </VBox>
             </FlexBox>
         </uxap:headerContent>
@@ -245,7 +245,17 @@
                                             <Text text="{pmOrderDetail>duration}" />
                                             <Text text="{pmOrderDetail>actualWork}" />
                                             <ObjectStatus text="{pmOrderDetail>status}" state="{= ${pmOrderDetail>status}.indexOf('TECO') !== -1 ? 'Success' : 'None' }" />
-                                            <Text text="{pmOrderDetail>purchaseRequisition}" />
+                                            <VBox>
+                                                <Text text="{pmOrderDetail>purchaseRequisition}" />
+                                                <ObjectStatus
+                                                    text="{parts: ['pmOrderDetail>requisitionType', 'pmOrderDetail>requisitionTypeWrong'], formatter: '.formatRequisitionType'}"
+                                                    state="{= ${pmOrderDetail>requisitionTypeWrong} ? 'Warning' : 'None' }"
+                                                    visible="{= !!${pmOrderDetail>requisitionType} }" />
+                                                <ObjectStatus
+                                                    text="{path: 'pmOrderDetail>approvalStatus', formatter: '.formatApprovalText'}"
+                                                    state="{path: 'pmOrderDetail>approvalStatus', formatter: '.formatApprovalState'}"
+                                                    visible="{= !!${pmOrderDetail>approvalStatus} }" />
+                                            </VBox>
                                         </cells>
                                     </ColumnListItem>
                                 </items>
@@ -300,6 +310,7 @@
                                     <Column minScreenWidth="Desktop" demandPopin="true" popinDisplay="Inline"><Text text="{i18n>maintOrderUiCat}" /></Column>
                                     <Column minScreenWidth="Desktop" demandPopin="true" popinDisplay="Inline"><Text text="{i18n>maintOrderUiReservation}" /></Column>
                                     <Column minScreenWidth="Desktop" demandPopin="true" popinDisplay="Inline"><Text text="{i18n>maintOrderUiPrice}" /></Column>
+                                    <Column minScreenWidth="Desktop" demandPopin="true" popinDisplay="Inline"><Text text="{i18n>maintOrderUiPurchaseReq}" /></Column>
                                 </columns>
                                 <items>
                                     <ColumnListItem>
@@ -315,6 +326,13 @@
                                             <Text text="{pmOrderDetail>itemCategory}" />
                                             <Text text="{pmOrderDetail>reservation}" />
                                             <Text text="{pmOrderDetail>price}" />
+                                            <VBox>
+                                                <Text text="{pmOrderDetail>purchaseRequisition}" />
+                                                <ObjectStatus
+                                                    text="{path: 'pmOrderDetail>approvalStatus', formatter: '.formatApprovalText'}"
+                                                    state="{path: 'pmOrderDetail>approvalStatus', formatter: '.formatApprovalState'}"
+                                                    visible="{= !!${pmOrderDetail>approvalStatus} }" />
+                                            </VBox>
                                         </cells>
                                     </ColumnListItem>
                                 </items>

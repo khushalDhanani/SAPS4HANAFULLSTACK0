@@ -7,7 +7,7 @@
 #   - roles: single role or quoted comma-list
 #   - Lines starting with # are ignored
 #   - Roles: Admin, Viewer, PurchasingManager, SalesRepresentative, SalesRepresentativeNoBilling, SalesManager,
-#            WarehouseClerk, WarehouseManager, SapLogsReader
+#            WarehouseClerk, WarehouseManager, SapLogsReader, MaintenanceUser, MaintenanceViewer, MaintenanceApprover
 #
 username,roles
 JSMITH,"Viewer,SalesManager"

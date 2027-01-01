@@ -22,6 +22,7 @@ All calls only read.
 | 3 | Sign-in: allowed PM notification types | `getAuthorizedNotificationTypes` in `MaintenanceNotificationAdapter.js` | `RFC_READ_TABLE`, `AUTHORITY_CHECK` for the user who signs in | `TQ80` |
 | 4 | Lock monitor and password-expiry job | `UserTableReader.js`, `UserHistoryReader.js` | `RFC_READ_TABLE` | `USR02`, `USER_ADDR`, `USH02` |
 | 5 | Maintenance orders: status texts, order types per plant | `_getStatusMaps`, `getValueHelps` in `MaintenanceOrderAdapter.js` | `RFC_READ_TABLE` | `TJ02T`, `TJ30T`, `T399X` |
+| 5a | Maintenance orders and notifications: names of the creators shown | `readUserNames` in `srv/integration/s4hana/pm/creatorNames.js` | `RFC_READ_TABLE` | `USER_ADDR` |
 | 6 | Only when row 2 cannot use RFC | `readAllUsersAndRolesViaHttp` in `SapAuthorizationReader.js` | OData `/sap/opu/odata/iwfnd/USERSERVICE` | none |
 | 7 | Only when an Admin calls the diagnostics with `includeServices=true` | `srv/common/health.js` | OData metadata and reads of the registered services | none |
 

@@ -273,6 +273,27 @@ const createCases = [
             if (await shown(s, 'pmNotifEquipInfo')) errs.push('the name of the equipment is still shown');
             return errs;
         }
+    },
+    {
+        name: 'Create: type BD is proposed, and equipment (before the plant) fills the plant',
+        proposals: true,
+        answers: { createNotification: CREATED },
+        run: async (s, net) => {
+            const errs = [];
+            same(errs, 'proposed type', await input(s, 'selMaintNotifType').inputValue(), 'BD');
+            const top = async (id) => (await ui(s, id).boundingBox());
+            const [equipment, plant] = [await top('inpMaintNotifEquip'), await top('inpMaintNotifPlant')];
+            if (equipment.x === plant.x && equipment.y > plant.y) errs.push('the equipment is below the plant');
+            await input(s, 'inpMaintNotifDesc').fill('E2E pump');
+            await input(s, 'inpMaintNotifReportedBy').fill('E2E');
+            await input(s, 'inpMaintNotifEquip').fill('20000001');
+            await input(s, 'inpMaintNotifEquip').press('Tab');
+            await s.settle();
+            if (!/E2E Works/.test(await ui(s, 'pmNotifPlantInfo').innerText())) errs.push('the name of the plant is not shown');
+            await send(s);
+            same(errs, 'requests', net.writes.map((w) => [w.body.notificationType, w.body.plant, w.body.equipment]), [['BD', '1120', '20000001']]);
+            return errs;
+        }
     }
 ].map((c) => ({ ...c, hash: CREATE }));
 
@@ -280,9 +301,15 @@ const ROW = { notificationNumber: NUMBER, notificationType: 'M1', description: '
 const VALUE_HELPS = { notificationTypes: [{ code: 'M1', name: 'E2E type' }], priorities: [], notificationTypesCheck: 'OK' };
 const READS = { list: { items: [ROW], totalCount: 1 }, getValueHelps: VALUE_HELPS };
 
+const PROPOSALS = {
+    getValueHelps: { notificationTypes: [{ code: 'M1', name: 'E2E type' }, { code: 'BD', name: 'Breakdown' }], priorities: [], notificationTypesCheck: 'OK' },
+    searchEquipment: { value: [{ code: '20000001', name: 'E2E pump', plant: '1120', functionalLocation: 'E2E-FL1', functionalLocationName: 'E2E hall' }] },
+    searchPlants: { value: [{ code: '1120', name: 'E2E Works' }] }
+};
+
 const verifyNotificationActions = (options) => runMockedCases({
     title: 'Changes on the maintenance notification screens', service: '/odata/v4/notification/', cases: [...listCases, ...createCases],
-    read: (name, c, net) => (name === 'searchPlants' && c.latePlant && net.gate
+    read: (name, c, net) => (c.proposals ? PROPOSALS[name] || { value: [] } : name === 'searchPlants' && c.latePlant && net.gate
         ? net.gate.then(() => ({ value: [{ code: '1130', name: 'E2E plant' }] })) : READS[name] || { value: [] }),
     open: (s, c) => openHash(s, c.hash || LIST)
 }, options);
