@@ -64,7 +64,10 @@ async function readGatePass(rfc, order) {
         reservation: await openReservation(rfc, orderNo),
         receivingPlant: RECEIVING_PLANT,
         ...PROPOSAL,
-        items: rows.filter((r) => !text(r.XLOEK)).map((r) => toItem(r, names))
+        items: rows
+            .filter((r) => !text(r.XLOEK))
+            .map((r) => toItem(r, names))
+            .sort((a, b) => (parseInt(a.item, 10) || 0) - (parseInt(b.item, 10) || 0) || a.item.localeCompare(b.item))
     };
 }
 
@@ -84,7 +87,7 @@ async function createGatePass(rfc, maintenanceOrder, request, input) {
     if (request.reservation) {
         throw refuse(409, `Maintenance order ${orderNo} already has the open gate pass reservation ${request.reservation}. Nothing was posted.`);
     }
-    const chosen = new Set(input.items || []);
+    const chosen = new Set((Array.isArray(input.items) ? input.items : []).map(text).filter(Boolean));
     if (!chosen.size) throw refuse(400, 'Choose at least one component. Nothing was posted.');
     const items = request.items.filter((i) => !i.reason && chosen.has(i.item));
     if (items.length !== chosen.size) {

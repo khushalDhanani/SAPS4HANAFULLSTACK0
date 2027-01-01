@@ -8,6 +8,7 @@ Entries that are not in this file any more are in Git history (last commit with 
 
 ## Current Status
 
+- **Request Gate Pass audit & fixes (`2027-01-01 13:54 IST`) — COMPLETE for code/unit/E2E/lint scope (local, not committed, not pushed; no live SAP write):** fixed unsorted `RESB` items in `gatePass.js` (`0003/0001/0002` live on `4000058569` -> `0001/0002/0003`), item normalization/dedup, removed hardcoded `RECEIVING_PLANT = "1520"` in `GatePass.js`, added same-plant UI validation (`maintOrderUiGatePassSamePlant`), and guarded `onChangeGatePassCode` against stale `sendingStorageLocation` name lookups. `npm run test:coverage` exit 0 (**483/483 suites, 6,349 passed, 13 skipped**; statements `97.37%`, branches `86.09%`, functions `98.31%`, lines `98.64%`), `verifyMaintenanceActions.e2e.js` **36/36 PASS**, `maintenanceOrderGatePass.test.js` **32/32 PASS**, backend/UI5 lint, CDS compile, and `git diff --check` clean.
 - **Dev dependency vulnerabilities reduced (`2027-01-01 13:48 IST`) — PARTIAL (local, not committed, not pushed):** production audit (`npm audit --omit=dev`, `app/fiori-app`, `npm run scan:dependencies`) remains **0 vulnerabilities**. Full `npm audit` dropped from **38 (24 moderate, 14 high) -> 8 (2 low, 6 high)** via safe `overrides` (`@isaacs/nonrecursive-glob-match`, `glob`, `minimatch`, `parse5`, `tar`, `ws`) + `npm update js-yaml`. Remaining 8 are dev-only (`pacote` major bump in `@ui5/project`, and `tar8`/`ws` bundled inside `@sap/cds-dk@10.2.2`). `npm run lint`, `ui5lint`, `cds compile`, and `test/unit/pm/` (38/38, 637 tests) PASS.
 - **Add Component backend-driven defaults and dialog optimization (`2027-01-01 13:43 IST`) — PASS (committed `d52bcb96` and pushed to `origin/stable`; live SAP write proven on DS4 order `4000058569`):** op `0010`, comp `0010`, material `8000009748`, qty `10 NOS`, plant `1520`, SLoc `FB02`, item cat `L`, reservation `560022` (`RSPOS 0002`, existing `FB01` is `RSPOS 0001`). Post-fix `npm run test:coverage` exit 0 (483/483 suites, 6,346 passed, lines `98.64%`), `verifyMaintenanceActions.e2e.js` 36/36 PASS.
 - **Add Operation backend-driven defaults and dialog optimization (`2027-01-01 13:20 IST`) — PASS (local, not committed, not deployed; live SAP write proven on DS4 order `4000058569`):** `PM01` (`0030`), `PM02` (`0040`, PR `10046583` `ZNB` `PENDING`), and `PM03` (`0050`, PR `10046584` `ZNB` `PENDING`) created via `MaintenanceOrderAdapter.addOperation` (`BAPI_ALM_ORDER_MAINTAIN` + `BAPI_TRANSACTION_COMMIT` + `API_MAINTENANCEORDER;v=2` read-back); existing ops `0010`/`0020` untouched. Full `npm run test:coverage` exit 0 (482/482 suites, 6,335 passed, lines `98.67%`), `verifyMaintenanceActions.e2e.js` 36/36 PASS, live READ-ONLY `T001K`/`T001`/`T024W` verified.
@@ -235,6 +236,26 @@ Checked and shortened on 2026-12-29 11:53 IST. A closed point and its proof are 
 - Mac only: the local `backend` container still runs code from before the AI removal (rebuild it); the image `saps4hana-mm-agent` is unused; the owner removes the AI keys from the local settings files and revokes them at the providers.
 
 ## Changes Log
+
+### 2027-01-01 13:54 IST — Audit & fix existing Request Gate Pass implementation — COMPLETE (local, not committed, not pushed; no live SAP write)
+
+- **REASON:** user requested audit & fix of existing Request Gate Pass on maintenance order `4000058569` without creating a duplicate workflow or damaging Add Operation / Add Component.
+- **FOUND (code + live READ-ONLY check on `4000058569`):**
+  1. Architecture verified: no `ZGATEPASS` program or custom DB approval table exists in SAP/repo (`docs/abap/system-metadata.md:1967-1977`); the SAP 301 transfer reservation (`SGTXT = 'PM order <orderNo>'`) IS the gate pass request; stores transfer & print in SAP.
+  2. Live `readGatePass('4000058569')` returned `RESB` items unsorted (`0003`, `0001`, `0002`).
+  3. `createGatePass` built `new Set(input.items || [])` without trimming/deduping empty or padded item strings.
+  4. `GatePass.js` hardcoded `RECEIVING_PLANT = "1520"` instead of using `oRequest.receivingPlant` from backend `getGatePass`.
+  5. `GatePass.js` allowed submitting `sendingPlant === receivingPlant` to the server without an immediate UI check.
+  6. `onChangeGatePassCode` did not verify `sendingPlant` stayed unchanged when resolving `sendingStorageLocation` name (stale lookup race).
+- **CHANGED:** `srv/integration/s4hana/pm/maintenance-order/gatePass.js`, `app/fiori-app/webapp/modules/pm/maintenance-order/controller/GatePass.js`, `app/fiori-app/webapp/i18n/i18n.properties`, `app/fiori-app/webapp/i18n/i18n_en.properties`, `test/unit/pm/maintenanceOrderGatePass.test.js`.
+- **TEST DECISION:** TEST UPDATED (`maintenanceOrderGatePass.test.js` — sorting, item normalization, same-plant UI check, stale `sendingStorageLocation` lookup race).
+- **RESULT:**
+  - `npm run test:coverage` -> exit 0: **483/483 suites, 6,349 passed, 13 skipped, 0 failed**; statements `97.37%`, branches `86.09%`, functions `98.31%`, lines `98.64%`.
+  - `verifyMaintenanceActions.e2e.js` (isolated server + Google Chrome) -> **36/36 PASS**, exit 0.
+  - `npx jest test/unit/pm/maintenanceOrderGatePass.test.js` -> **32/32 PASS**.
+  - `npx cds compile srv/ --to json`, `npm run lint`, `npm --prefix app/fiori-app run lint`, `git diff --check` -> 0 issues.
+- **NOT VERIFIED:** live `requestGatePass` write on `4000058569` (not authorized; no write performed).
+- **NEXT:** await explicit user approval before any Git commit/push or live SAP write.
 
 ### 2027-01-01 13:48 IST — Fix npm devDependency vulnerabilities (38 -> 8; prod 0) — PARTIAL (local, not committed, not pushed)
 

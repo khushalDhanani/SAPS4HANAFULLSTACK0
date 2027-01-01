@@ -82,6 +82,19 @@ describe('MaintenanceOrderAdapter: gate pass request (301 reservation to plant 1
         expect(call.mock.calls[0][1].RESERVATIONITEMS[0]).not.toHaveProperty('STGE_LOC');
     });
 
+    test('sorts RESB items numerically ascending and normalizes duplicate/padded item numbers', async () => {
+        const sorted = await setup({
+            rows: [row({ RSPOS: '0003' }), row({ RSPOS: '0001' }), row({ RSPOS: '0002' })]
+        }).adapter.readGatePass(ORDER);
+        expect(sorted.items.map((i) => i.item)).toEqual(['0001', '0002', '0003']);
+
+        const dedup = await send({
+            rows: [row()],
+            open: [[], [{ RSNUM: '0000536300' }]]
+        }, { items: [' 0001 ', '0001', ''] });
+        await expect(dedup.result).resolves.toEqual({ reservation: '536300' });
+    });
+
     test.each([
         ['an open request', { open: [{ RSNUM: '0000536299' }] }, {}, 409, /536299/],
         ['no chosen component', {}, { items: [] }, 400, /at least one component/],
@@ -273,5 +286,25 @@ describe('Gate pass dialog', () => {
         const texts = ['PLANT', 'CATEGORY', 'DONE', ''].map((r) => mixin.formatGatePassReason.call(c, r));
         expect(new Set(texts).size).toBe(4);
         expect(texts[0]).toMatch(/1520/);
+    });
+
+    test('rejects sendingPlant equal to receivingPlant in UI before calling SAP', async () => {
+        const { c, gatePass } = await open();
+        gatePass().sendingPlant = '1520';
+        c.onSubmitGatePass();
+        expect(client.post).not.toHaveBeenCalled();
+        expect(gatePass().error).toMatch(/other than 1520/);
+    });
+
+    test('drops stale sendingStorageLocation name lookup after sendingPlant changes', async () => {
+        const { c, gatePass } = await open();
+        let resolveLate;
+        gatePass().names.sendingStorageLocation = '';
+        client.get.mockImplementationOnce(() => new Promise((resolve) => { resolveLate = resolve; }));
+        c.onChangeGatePassCode();
+        gatePass().sendingPlant = '1130';
+        resolveLate([{ code: 'HS01', name: 'Old Plant Store' }]);
+        await settle();
+        expect(gatePass().names.sendingStorageLocation).toBe('');
     });
 });
