@@ -3,6 +3,7 @@
 const LOG = require('../../../../common/logger')('maintenance-order-gate-pass');
 const { todayYMD } = require('../../../../common/dateUtils');
 const { classifyBapiReturn } = require('../maintenance-notification/mapper');
+const { translateBapiErrors } = require('../bapiErrorTranslator');
 const { safeRollback } = require('../bapiRollback');
 
 // Owner's decisions (2026-12-29): parts go to the fabrication plant 1520. The order names only the plant that uses a part,
@@ -115,20 +116,36 @@ async function createGatePass(rfc, maintenanceOrder, request, input) {
 
     // Kept outside the session: a timeout during the commit must still name the reservation SAP may have saved.
     let reservation = '';
+    let missingNumber = false;
     await rfc.session(async (call) => {
         const res = await call('BAPI_RESERVATION_CREATE1', payload);
         const ret = classifyBapiReturn(res?.RETURN);
         const number = withoutZeros(res?.RESERVATION);
         if (ret.hasFailure || !number) {
             await safeRollback(call, LOG);
-            if (!ret.hasFailure) throw refuse(502, 'BAPI_RESERVATION_CREATE1 returned no reservation number; nothing was saved.');
-            throw refuse(400, ret.errors.map((e) => e.message).filter(Boolean).join('; ') || 'SAP rejected the reservation (BAPI_RESERVATION_CREATE1).',
-                { code: 'SAP_BAPI_ERROR', sapMessages: ret.all });
+            if (!ret.hasFailure) {
+                missingNumber = true;
+                throw refuse(502, 'BAPI_RESERVATION_CREATE1 returned no reservation number; nothing was saved.');
+            }
+            const userMessage = translateBapiErrors(ret, {
+                fallback: 'SAP rejected the reservation (BAPI_RESERVATION_CREATE1).',
+                log: LOG,
+                context: `requestGatePass (${orderNo})`
+            });
+            throw refuse(400, userMessage, { code: 'SAP_BAPI_ERROR', sapMessages: ret.all });
         }
         reservation = number;
         const commit = await call('BAPI_TRANSACTION_COMMIT', { WAIT: 'X' });
         if (classifyBapiReturn(commit?.RETURN).hasFailure) throw new Error('BAPI_TRANSACTION_COMMIT failed.');
-    }, { timeoutMs: Math.max(rfc.timeoutMs || 0, 90000) }).catch((cause) => {
+    }, { timeoutMs: Math.max(rfc.timeoutMs || 0, 90000) }).catch(async (cause) => {
+        if (missingNumber) {
+            const existing = await openReservation(rfc, orderNo).catch(() => '');
+            if (existing) {
+                throw refuse(502, `SAP did not return a reservation number, but open reservation ${existing} exists for order ${orderNo}. Check it in SAP before trying again.`,
+                    { code: 'SAP_READBACK_UNCONFIRMED', documentNumber: existing, cause });
+            }
+            throw cause;
+        }
         if (!reservation) throw cause;
         throw refuse(504, `SAP created reservation ${reservation}, but the commit got no answer, so it is NOT confirmed. Check it in SAP before trying again.`,
             { code: 'SAP_WRITE_NOT_CONFIRMED', documentNumber: reservation, cause });

@@ -122,6 +122,19 @@ describe('MaintenanceOrderAdapter: gate pass request (301 reservation to plant 1
         expect(call.mock.calls.map(([fm]) => fm)).toEqual(['BAPI_RESERVATION_CREATE1', 'BAPI_TRANSACTION_ROLLBACK']);
     });
 
+    test('when SAP returns no reservation number, checks RESB before reporting nothing was saved', async () => {
+        const { result } = await send({
+            create: { RESERVATION: '', RETURN: [] },
+            open: [[], [{ RSNUM: '0000536399' }]]
+        });
+        await expect(result).rejects.toMatchObject({
+            code: 'SAP_READBACK_UNCONFIRMED',
+            status: 502,
+            documentNumber: '536399',
+            message: expect.stringContaining('536399')
+        });
+    });
+
     test.each([
         ['the commit gets no answer', { commit: new Error('timeout') }, 'SAP_WRITE_NOT_CONFIRMED', 504],
         ['the commit reports an error', { commit: { RETURN: { TYPE: 'E', MESSAGE: 'x' } } }, 'SAP_WRITE_NOT_CONFIRMED', 504],
