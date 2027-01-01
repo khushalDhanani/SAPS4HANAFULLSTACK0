@@ -23,6 +23,12 @@ const DASHBOARD_METRIC_KEYS = [
   'maintenanceNotificationCount'
 ];
 
+const MASTER_DATA_METRIC_KEYS = new Set([
+  'supplierCount',
+  'customerCount',
+  'warehouseCount'
+]);
+
 /**
  * Adapter class to encapsulate all communication with S/4HANA services
  * using the SAP Cloud SDK via S4HttpClient.
@@ -39,12 +45,49 @@ class PurchaseOrderAdapter {
     this.metricsCache = new TtlCache({ defaultTtlMs: 30000, namespace: 'po-metrics', enableRedis: true }); // 30s TTL for aggregated dashboard
     this.masterDataCountCache = new TtlCache({ defaultTtlMs: 300000, namespace: 'po-master-counts', enableRedis: true }); // 5m TTL for master data counts
     this.paymentTermsCache = new TtlCache({ defaultTtlMs: 300000 }); // 5m TTL scoped per user/destination (stores Map, L1 only)
+    this._requestGenerations = new Map();
+  }
+
+  /**
+   * Acquires a ref-counted per-key generation handle so overlapping forceRefresh calls
+   * cannot let an older request overwrite or delete a newer request's cached result.
+   *
+   * @param {string} key
+   * @param {boolean} [bump=false]
+   * @returns {{ isCurrent: () => boolean, release: () => void }}
+   */
+  _acquireGeneration(key, bump = false) {
+    const entry = this._requestGenerations.get(key) || { gen: 0, active: 0 };
+    entry.active += 1;
+    if (bump) entry.gen += 1;
+    this._requestGenerations.set(key, entry);
+    const captured = entry.gen;
+    let released = false;
+    return {
+      isCurrent: () => {
+        const current = this._requestGenerations.get(key);
+        return Boolean(current && current.gen === captured);
+      },
+      release: () => {
+        if (released) return;
+        released = true;
+        const current = this._requestGenerations.get(key);
+        if (!current) return;
+        current.active -= 1;
+        if (current.active <= 0) {
+          this._requestGenerations.delete(key);
+        }
+      }
+    };
   }
 
   /**
    * Resets internal metrics and lookup caches.
    */
   clearMetricsCache() {
+    for (const entry of this._requestGenerations.values()) {
+      entry.gen += 1;
+    }
     this.metricsCache.invalidateAllAsync().catch(() => {});
     this.masterDataCountCache.invalidateAllAsync().catch(() => {});
     this.paymentTermsCache.clear();
@@ -263,158 +306,178 @@ class PurchaseOrderAdapter {
       : null;
     // TtlCache already isolates entries per user session; the key adds the permitted metric set.
     const cacheKey = `${rootUrl}:${dest.url || ''}:${allowedKeys ? [...allowedKeys].sort().join(',') : '*'}`;
+    const isForceRefresh = Boolean(options.forceRefresh);
+    const activeKeys = DASHBOARD_METRIC_KEYS.filter((key) => !allowedKeys || allowedKeys.has(key));
 
-    if (options.forceRefresh) {
-      await this.metricsCache.deleteAsync(cacheKey);
+    // Capture per-key generations synchronously before any await so overlapping forceRefresh calls
+    // strictly order cache writes/deletes by request start order without leaking map entries.
+    const metricsHandle = this._acquireGeneration(`metrics:${this.metricsCache._scopedKey(cacheKey)}`, isForceRefresh);
+    const masterHandles = new Map();
+    for (const key of activeKeys) {
+      if (MASTER_DATA_METRIC_KEYS.has(key)) {
+        masterHandles.set(key, this._acquireGeneration(`master:${this.masterDataCountCache._scopedKey(key)}`, isForceRefresh));
+      }
     }
 
-    const fetchMetrics = async () => {
-      const reqHeaders = {
-        'Accept': 'application/json',
-        ...(dest.headers || {}),
-        ...(options.headers || {})
-      };
-
-      const toCount = (value) => {
-        if (value === null || value === undefined || String(value).trim() === '') return null;
-        const n = Number(String(value).trim());
-        return Number.isInteger(n) && n >= 0 ? n : null;
-      };
-
-      let lastError = null;
-      let authFailed = false;
-      let allFailuresForbidden = true;
-      const status = {};
-
-      // OData V2 $inlinecount (d.__count) or V4 @odata.count; null when SAP returned no count.
-      const fetchCount = async (serviceRelPath, key) => {
-        if (authFailed) {
-          status[key] = 'skipped';
-          return null;
-        }
-        try {
-          const res = await executeFn(dest, { method: 'get', url: `${rootUrl}${serviceRelPath}`, headers: reqHeaders });
-          const data = res && res.data;
-          const count = toCount(data?.d?.__count ?? data?.['@odata.count']);
-          status[key] = count === null ? 'no_count' : 'ok';
-          return count;
-        } catch (err) {
-          lastError = err.message || String(err);
-          const httpStatus = err.response?.status || err.status;
-          if (httpStatus !== 403) allFailuresForbidden = false;
-          status[key] = httpStatus === 403 ? 'sap_forbidden' : 'error';
-          if (httpStatus === 401 || String(lastError).includes('401')) {
-            authFailed = true;
-            status[key] = 'sap_unauthorized';
-          }
-          LOG.warn(`Dashboard metric unavailable (${serviceRelPath.split('?')[0]}): ${err.message}`);
-          return null;
-        }
-      };
-
-      const sources = {
-        totalCount: () => fetchCount('/sap/opu/odata/sap/C_PURCHASEORDER_FS_SRV/C_PurchaseOrderFs?$inlinecount=allpages&$top=1&$select=PurchaseOrder', 'totalCount'),
-        supplierCount: () => fetchCount('/sap/opu/odata/sap/MM_PUR_PO_MAINT_V2_SRV/C_MM_SupplierValueHelp?$inlinecount=allpages&$top=1', 'supplierCount'),
-        salesInquiryCount: () => fetchCount('/sap/opu/odata/sap/SD_F2370_INQY_WL_SRV/C_InquiryWL_F2370?$inlinecount=allpages&$top=1', 'salesInquiryCount'),
-        customerCount: () => fetchCount('/sap/opu/odata/sap/SD_F2370_INQY_WL_SRV/I_Customer_VH?$inlinecount=allpages&$top=1', 'customerCount'),
-        openSalesOrderCount: () => fetchCount("/sap/opu/odata/sap/SD_F1873_SO_WL_SRV/C_SalesOrderWl_F1873?$inlinecount=allpages&$top=1&$filter=OverallSDProcessStatus ne 'C'", 'openSalesOrderCount'),
-        totalSalesOrderCount: () => fetchCount('/sap/opu/odata/sap/SD_F1873_SO_WL_SRV/C_SalesOrderWl_F1873?$inlinecount=allpages&$top=1', 'totalSalesOrderCount'),
-        warehouseCount: () => fetchCount('/sap/opu/odata/sap/API_WAREHOUSE/Warehouse?$inlinecount=allpages&$top=1', 'warehouseCount'),
-        ordersDueCount: () => fetchCount('/sap/opu/odata/sap/LE_SHP_QC_DLVREF_SRV/C_DelivWthRefQuickCreate?$inlinecount=allpages&$top=1', 'ordersDueCount'),
-        customerInvoiceCount: () => fetchCount('/sap/opu/odata/sap/SD_CUSTOMER_INVOICES_MANAGE/C_BillingDocument_F0797?$inlinecount=allpages&$top=1', 'customerInvoiceCount'),
-        customerReturnCount: () => fetchCount('/sap/opu/odata/sap/SD_F2651_CRT_CREATE_SRV/C_CustomerReturnOPg?$inlinecount=allpages&$top=1', 'customerReturnCount'),
-        maintenanceOrderCount: () => fetchCount('/sap/opu/odata/sap/API_MAINTENANCEORDER;v=2/MaintenanceOrder?$inlinecount=allpages&$top=1&$select=MaintenanceOrder', 'maintenanceOrderCount'),
-        maintenanceNotificationCount: () => fetchCount('/sap/opu/odata/sap/API_MAINTNOTIFICATION/MaintenanceNotification?$inlinecount=allpages&$top=1&$select=MaintenanceNotification', 'maintenanceNotificationCount')
-      };
-
-      const MASTER_DATA_METRIC_KEYS = new Set([
-        'supplierCount',
-        'customerCount',
-        'warehouseCount'
-      ]);
-
-      const notPermitted = Object.keys(sources).filter((key) => allowedKeys && !allowedKeys.has(key));
-      const keys = Object.keys(sources).filter((key) => !allowedKeys || allowedKeys.has(key));
-      for (const key of notPermitted) status[key] = 'not_permitted';
-      if (keys.length === 0) {
-        const none = Object.fromEntries(notPermitted.map((key) => [key, null]));
-        return { ...none, unavailable: [], notPermitted, status, asOf: new Date().toISOString() };
+    try {
+      if (isForceRefresh) {
+        await this.metricsCache.deleteAsync(cacheKey, { shouldDelete: metricsHandle.isCurrent });
       }
 
-      // Probe totalCount first to verify backend authentication & reachability before firing remaining queries.
-      // If S/4HANA returns 401 Unauthorized, authFailed is set and the remaining queries
-      // immediately return null without making HTTP calls, preventing SU01 user locks and needless gateway load.
-      const firstKey = keys[0]; // 'totalCount' when the PO metric is permitted
-      const firstValue = await sources[firstKey]();
+      const fetchMetrics = async () => {
+        const reqHeaders = {
+          'Accept': 'application/json',
+          ...(dest.headers || {}),
+          ...(options.headers || {})
+        };
 
-      const masterEpoch = useCache ? await this.masterDataCountCache.captureWriteEpoch() : null;
-      const otherKeys = keys.slice(1);
-      const otherValues = await Promise.all(otherKeys.map(async (key) => {
-        if (authFailed) {
-          status[key] = 'skipped';
-          return null;
-        }
-        if (useCache && MASTER_DATA_METRIC_KEYS.has(key)) {
-          if (!options.forceRefresh) {
-            const cachedCount = await this.masterDataCountCache.getAsync(key);
-            if (cachedCount !== undefined) {
-              status[key] = 'ok';
-              return cachedCount;
+        const toCount = (value) => {
+          if (value === null || value === undefined || String(value).trim() === '') return null;
+          const n = Number(String(value).trim());
+          return Number.isInteger(n) && n >= 0 ? n : null;
+        };
+
+        let lastError = null;
+        let authFailed = false;
+        let allFailuresForbidden = true;
+        const status = {};
+
+        // OData V2 $inlinecount (d.__count) or V4 @odata.count; null when SAP returned no count.
+        const fetchCount = async (serviceRelPath, key) => {
+          if (authFailed) {
+            status[key] = 'skipped';
+            return null;
+          }
+          try {
+            const res = await executeFn(dest, { method: 'get', url: `${rootUrl}${serviceRelPath}`, headers: reqHeaders });
+            const data = res && res.data;
+            const count = toCount(data?.d?.__count ?? data?.['@odata.count']);
+            status[key] = count === null ? 'no_count' : 'ok';
+            return count;
+          } catch (err) {
+            lastError = err.message || String(err);
+            const httpStatus = err.response?.status || err.status;
+            if (httpStatus !== 403) allFailuresForbidden = false;
+            status[key] = httpStatus === 403 ? 'sap_forbidden' : 'error';
+            if (httpStatus === 401 || String(lastError).includes('401')) {
+              authFailed = true;
+              status[key] = 'sap_unauthorized';
             }
+            LOG.warn(`Dashboard metric unavailable (${serviceRelPath.split('?')[0]}): ${err.message}`);
+            return null;
           }
-          const val = await sources[key]();
-          if (val !== null) {
-            await this.masterDataCountCache.setAsync(key, val, undefined, masterEpoch);
+        };
+
+        const sources = {
+          totalCount: () => fetchCount('/sap/opu/odata/sap/C_PURCHASEORDER_FS_SRV/C_PurchaseOrderFs?$inlinecount=allpages&$top=1&$select=PurchaseOrder', 'totalCount'),
+          supplierCount: () => fetchCount('/sap/opu/odata/sap/MM_PUR_PO_MAINT_V2_SRV/C_MM_SupplierValueHelp?$inlinecount=allpages&$top=1', 'supplierCount'),
+          salesInquiryCount: () => fetchCount('/sap/opu/odata/sap/SD_F2370_INQY_WL_SRV/C_InquiryWL_F2370?$inlinecount=allpages&$top=1', 'salesInquiryCount'),
+          customerCount: () => fetchCount('/sap/opu/odata/sap/SD_F2370_INQY_WL_SRV/I_Customer_VH?$inlinecount=allpages&$top=1', 'customerCount'),
+          openSalesOrderCount: () => fetchCount("/sap/opu/odata/sap/SD_F1873_SO_WL_SRV/C_SalesOrderWl_F1873?$inlinecount=allpages&$top=1&$filter=OverallSDProcessStatus ne 'C'", 'openSalesOrderCount'),
+          totalSalesOrderCount: () => fetchCount('/sap/opu/odata/sap/SD_F1873_SO_WL_SRV/C_SalesOrderWl_F1873?$inlinecount=allpages&$top=1', 'totalSalesOrderCount'),
+          warehouseCount: () => fetchCount('/sap/opu/odata/sap/API_WAREHOUSE/Warehouse?$inlinecount=allpages&$top=1', 'warehouseCount'),
+          ordersDueCount: () => fetchCount('/sap/opu/odata/sap/LE_SHP_QC_DLVREF_SRV/C_DelivWthRefQuickCreate?$inlinecount=allpages&$top=1', 'ordersDueCount'),
+          customerInvoiceCount: () => fetchCount('/sap/opu/odata/sap/SD_CUSTOMER_INVOICES_MANAGE/C_BillingDocument_F0797?$inlinecount=allpages&$top=1', 'customerInvoiceCount'),
+          customerReturnCount: () => fetchCount('/sap/opu/odata/sap/SD_F2651_CRT_CREATE_SRV/C_CustomerReturnOPg?$inlinecount=allpages&$top=1', 'customerReturnCount'),
+          maintenanceOrderCount: () => fetchCount('/sap/opu/odata/sap/API_MAINTENANCEORDER;v=2/MaintenanceOrder?$inlinecount=allpages&$top=1&$select=MaintenanceOrder', 'maintenanceOrderCount'),
+          maintenanceNotificationCount: () => fetchCount('/sap/opu/odata/sap/API_MAINTNOTIFICATION/MaintenanceNotification?$inlinecount=allpages&$top=1&$select=MaintenanceNotification', 'maintenanceNotificationCount')
+        };
+
+        const notPermitted = Object.keys(sources).filter((key) => allowedKeys && !allowedKeys.has(key));
+        const keys = Object.keys(sources).filter((key) => !allowedKeys || allowedKeys.has(key));
+        for (const key of notPermitted) status[key] = 'not_permitted';
+        if (keys.length === 0) {
+          const none = Object.fromEntries(notPermitted.map((key) => [key, null]));
+          return { ...none, unavailable: [], notPermitted, status, asOf: new Date().toISOString() };
+        }
+
+        // Probe totalCount first to verify backend authentication & reachability before firing remaining queries.
+        // If S/4HANA returns 401 Unauthorized, authFailed is set and the remaining queries
+        // immediately return null without making HTTP calls, preventing SU01 user locks and needless gateway load.
+        const firstKey = keys[0]; // 'totalCount' when the PO metric is permitted
+        const firstValue = await sources[firstKey]();
+
+        const masterEpoch = useCache ? await this.masterDataCountCache.captureWriteEpoch() : null;
+        const otherKeys = keys.slice(1);
+        const otherValues = await Promise.all(otherKeys.map(async (key) => {
+          if (authFailed) {
+            status[key] = 'skipped';
+            return null;
           }
-          return val;
-        }
-        return await sources[key]();
-      }));
+          if (useCache && MASTER_DATA_METRIC_KEYS.has(key)) {
+            if (!isForceRefresh) {
+              const cachedCount = await this.masterDataCountCache.getAsync(key);
+              if (cachedCount !== undefined) {
+                status[key] = 'ok';
+                return cachedCount;
+              }
+            }
+            const val = await sources[key]();
+            if (val !== null) {
+              const masterHandle = masterHandles.get(key);
+              if (masterHandle.isCurrent()) {
+                await this.masterDataCountCache.setAsync(key, val, undefined, {
+                  ...masterEpoch,
+                  shouldWrite: masterHandle.isCurrent
+                });
+              }
+            }
+            return val;
+          }
+          return await sources[key]();
+        }));
 
-      const values = [firstValue, ...otherValues];
+        const values = [firstValue, ...otherValues];
 
-      const metrics = {};
-      const unavailable = [];
-      keys.forEach((key, i) => {
-        metrics[key] = values[i];
-        if (values[i] === null) unavailable.push(key);
-      });
-      for (const key of notPermitted) metrics[key] = null;
-      metrics.unavailable = unavailable;
-      metrics.notPermitted = notPermitted;
-      metrics.status = status;
-      // When these figures were read from SAP. A cached answer keeps its original asOf, so the screen can say how old it is.
-      metrics.asOf = new Date().toISOString();
-      if (unavailable.length === keys.length && lastError) {
-        if (lastError.includes('401')) {
-          metrics.error = `SAP S/4HANA backend logon rejected (HTTP 401 Unauthorized): Check credentials or SU01 lock status for configured user on system ${s4Config.getSystemName()} client ${s4Config.getClient()}.`;
-        } else if (allFailuresForbidden) {
-          metrics.error = SAP_NOT_AUTHORIZED_MESSAGE;
-        } else {
-          metrics.error = `SAP S/4HANA backend unavailable: ${lastError}`;
+        const metrics = {};
+        const unavailable = [];
+        keys.forEach((key, i) => {
+          metrics[key] = values[i];
+          if (values[i] === null) unavailable.push(key);
+        });
+        for (const key of notPermitted) metrics[key] = null;
+        metrics.unavailable = unavailable;
+        metrics.notPermitted = notPermitted;
+        metrics.status = status;
+        // When these figures were read from SAP. A cached answer keeps its original asOf, so the screen can say how old it is.
+        metrics.asOf = new Date().toISOString();
+        if (unavailable.length === keys.length && lastError) {
+          if (lastError.includes('401')) {
+            metrics.error = `SAP S/4HANA backend logon rejected (HTTP 401 Unauthorized): Check credentials or SU01 lock status for configured user on system ${s4Config.getSystemName()} client ${s4Config.getClient()}.`;
+          } else if (allFailuresForbidden) {
+            metrics.error = SAP_NOT_AUTHORIZED_MESSAGE;
+          } else {
+            metrics.error = `SAP S/4HANA backend unavailable: ${lastError}`;
+          }
         }
+
+        return metrics;
+      };
+
+      const totalMetricsCount = allowedKeys ? allowedKeys.size : DASHBOARD_METRIC_KEYS.length;
+
+      if (useCache && !isForceRefresh) {
+        return await this.metricsCache.getOrSet(
+          cacheKey,
+          fetchMetrics,
+          (metrics) => (metrics?.unavailable?.length === totalMetricsCount ? (options.negativeTtlMs || 15000) : (options.ttlMs || 30000))
+        );
       }
 
-      return metrics;
-    };
-
-    const totalMetricsCount = allowedKeys ? allowedKeys.size : DASHBOARD_METRIC_KEYS.length;
-
-    if (useCache && !options.forceRefresh) {
-      return await this.metricsCache.getOrSet(
-        cacheKey,
-        fetchMetrics,
-        (metrics) => (metrics?.unavailable?.length === totalMetricsCount ? (options.negativeTtlMs || 15000) : (options.ttlMs || 30000))
-      );
+      const metricsEpoch = useCache ? await this.metricsCache.captureWriteEpoch() : null;
+      const result = await fetchMetrics();
+      if (useCache && metricsHandle.isCurrent()) {
+        const ttl = result?.unavailable?.length === totalMetricsCount ? (options.negativeTtlMs || 15000) : (options.ttlMs || 30000);
+        await this.metricsCache.setAsync(cacheKey, result, ttl, {
+          ...metricsEpoch,
+          shouldWrite: metricsHandle.isCurrent
+        });
+      }
+      return result;
+    } finally {
+      metricsHandle.release();
+      for (const handle of masterHandles.values()) handle.release();
     }
-
-    const metricsEpoch = useCache ? await this.metricsCache.captureWriteEpoch() : null;
-    const result = await fetchMetrics();
-    if (useCache) {
-      const ttl = result?.unavailable?.length === totalMetricsCount ? (options.negativeTtlMs || 15000) : (options.ttlMs || 30000);
-      await this.metricsCache.setAsync(cacheKey, result, ttl, metricsEpoch);
-    }
-    return result;
   }
 }
 

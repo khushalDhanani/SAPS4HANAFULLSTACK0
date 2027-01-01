@@ -238,10 +238,14 @@ class TtlCache {
    * @param {string} key
    * @param {any} value
    * @param {number} [ttlMs]
-   * @param {{ expectedClearEpoch?: number, namespaceVersion?: string|null, hasNamespaceVersion?: boolean }} [options]
+   * @param {{ expectedClearEpoch?: number, namespaceVersion?: string|null, hasNamespaceVersion?: boolean, shouldWrite?: () => boolean }} [options]
    * @returns {Promise<this>}
    */
   async setAsync(key, value, ttlMs, options = {}) {
+    const shouldWrite = options && typeof options.shouldWrite === 'function' ? options.shouldWrite : null;
+    if (shouldWrite && !shouldWrite()) {
+      return this;
+    }
     const hasExpectedClear = Boolean(options && options.expectedClearEpoch !== undefined);
     if (hasExpectedClear && this._localClearEpoch !== options.expectedClearEpoch) {
       return this;
@@ -253,16 +257,15 @@ class TtlCache {
       return this;
     }
     const sk = this._scopedKey(key);
-    this.inFlight.delete(sk);
     const clearEpoch = hasExpectedClear ? options.expectedClearEpoch : this._localClearEpoch;
     while (this._pendingInvalidation) await this._pendingInvalidation;
-    if (this._localClearEpoch !== clearEpoch) {
+    if (this._localClearEpoch !== clearEpoch || (shouldWrite && !shouldWrite())) {
       return this;
     }
     const supportsVersions = typeof l2.getNamespaceVersion === 'function';
     const ver = await this._syncNsVersion(l2, { create: true });
-    // If clear()/invalidateAllAsync() ran locally while syncing the remote epoch, do not resurrect stale data.
-    if (this._localClearEpoch !== clearEpoch) {
+    // If clear()/invalidateAllAsync() ran locally or a newer request superseded this write during sync, abort.
+    if (this._localClearEpoch !== clearEpoch || (shouldWrite && !shouldWrite())) {
       return this;
     }
     // If caller pinned a remote namespace version before fetching, refuse to resurrect stale data on mismatch.
@@ -276,6 +279,7 @@ class TtlCache {
       }
     }
     // Write L1 after _syncNsVersion so a remote epoch change cannot wipe the value just stored.
+    // this.set() also clears any in-flight getOrSet() promise only once this write is committed.
     this.set(key, value, ttl);
     await l2.set(sk, value, ttl, {
       namespace: this.namespace,
@@ -288,14 +292,31 @@ class TtlCache {
    * Deletes a key from both L1 memory and L2 Redis (when enabled).
    *
    * @param {string} key
+   * @param {{ shouldDelete?: () => boolean }} [options]
    * @returns {Promise<boolean>}
    */
-  async deleteAsync(key) {
+  async deleteAsync(key, options = {}) {
+    const shouldDelete = options && typeof options.shouldDelete === 'function' ? options.shouldDelete : null;
+    if (shouldDelete && !shouldDelete()) {
+      return false;
+    }
     const removed = this.delete(key);
     const l2 = this._l2();
     if (l2) {
       while (this._pendingInvalidation) await this._pendingInvalidation;
-      await l2.del(this._scopedKey(key), { namespace: this.namespace });
+      if (shouldDelete && !shouldDelete()) {
+        return removed;
+      }
+      const ver = typeof l2.getNamespaceVersion === 'function'
+        ? await this._syncNsVersion(l2, { create: false })
+        : null;
+      if (shouldDelete && !shouldDelete()) {
+        return removed;
+      }
+      await l2.del(this._scopedKey(key), {
+        namespace: this.namespace,
+        ...(ver !== null ? { namespaceVersion: ver } : {})
+      });
     }
     return removed;
   }

@@ -360,13 +360,6 @@ function createRedisCache(settings, { createClient = require('@redis/client').cr
     return promise;
   };
 
-  const _scopedKey = async (key, namespace, { create = true } = {}) => {
-    if (!namespace) return _fullKey(key);
-    const ver = await _resolveNamespaceVersion(namespace, { create });
-    if (ver === null) return null;
-    return `${keyPrefix}ns:${namespace}:v${ver}:${key}`;
-  };
-
   return {
     keyPrefix,
     maxPayloadBytes,
@@ -484,11 +477,19 @@ function createRedisCache(settings, { createClient = require('@redis/client').cr
     },
 
     /** Deletes a single key. Returns true if Redis accepted the delete. */
-    async del(key, { namespace = '' } = {}) {
+    async del(key, { namespace = '', namespaceVersion = null } = {}) {
       const normKey = _normalizeKey(key);
       if (!normKey || (namespace && !_isValidNamespace(namespace))) return false;
-      const fullKey = await _scopedKey(normKey, namespace, { create: false });
-      if (!fullKey) return false;
+      let fullKey;
+      if (namespace) {
+        const ver = (typeof namespaceVersion === 'string' && namespaceVersion.length > 0)
+          ? namespaceVersion
+          : await _resolveNamespaceVersion(namespace, { create: false });
+        if (ver === null) return false;
+        fullKey = `${keyPrefix}ns:${namespace}:v${ver}:${normKey}`;
+      } else {
+        fullKey = _fullKey(normKey);
+      }
       const res = await _exec('del', () => client.del(fullKey));
       if (res.ok) {
         stats.deletes += Number(res.result) || 0;
