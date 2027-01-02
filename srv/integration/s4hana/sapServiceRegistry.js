@@ -293,7 +293,8 @@ const CAP_SERVICE_ENTITLEMENTS = Object.freeze({
       'CVAPI_DOC_CHECKIN', 'SO_FOLDER_ROOT_ID_GET', 'SO_DOCUMENT_INSERT_API1', 'BINARY_RELATION_CREATE_COMMIT',
       'CVAPI_DOC_CHECKOUTVIEW', // file of a drawing kept in SAP (orderDocuments.js)
       'BAPI_RESERVATION_CREATE1', // gate pass request (gatePass.js)
-      'BAPI_REQUISITION_GETRELINFO', 'BAPI_REQUISITION_RELEASE_GEN' // approval of external operations (requisitionApproval.js)
+      'BAPI_REQUISITION_GETRELINFO', 'BAPI_REQUISITION_RELEASE_GEN', // approval of external operations (requisitionApproval.js)
+      'BAPI_USER_GETLIST' // Created By value help (creatorNames.js)
     ]),
     tables: Object.freeze(['JEST', 'TJ02T', 'TJ30T', 'T399X', 'T356_T', 'MAKT', 'MARA', 'MARC', 'RESB', 'EQST', 'TPST', 'STPO', 'T001L', 'CSKT',
       'DRAD', 'DRAW', 'TDWO', // drawings linked in SAP (orderDocuments.js)
@@ -326,8 +327,8 @@ const CAP_SERVICE_ENTITLEMENTS = Object.freeze({
     module: 'admin',
     readOData: Object.freeze([]),
     writeOData: Object.freeze([]),
-    rfcFunctions: Object.freeze(['BAPI_USER_GETLIST', 'BAPI_USER_GET_DETAIL', 'BAPI_USER_LOCK', 'BAPI_USER_UNLOCK', 'BAPI_TRANSACTION_COMMIT', 'BAPI_TRANSACTION_ROLLBACK', 'RFC_READ_TABLE']),
-    tables: Object.freeze(['USR02', 'USER_ADDR', 'USH02'])
+    rfcFunctions: Object.freeze(['BAPI_USER_GETLIST', 'BAPI_USER_GET_DETAIL', 'BAPI_USER_LOCK', 'BAPI_USER_UNLOCK', 'BAPI_USER_ACTGROUPS_ASSIGN', 'BAPI_TRANSACTION_COMMIT', 'BAPI_TRANSACTION_ROLLBACK', 'RFC_READ_TABLE']),
+    tables: Object.freeze(['USR02', 'USER_ADDR', 'USH02', 'AGR_DEFINE', 'AGR_TEXTS', 'AGR_AGRS'])
   }),
   SapLogsService: Object.freeze({
     module: 'admin',

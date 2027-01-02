@@ -19,7 +19,10 @@ require('./srv/common/productionGuard').assertDevFlagsOff(process.env, cds.env.r
 require('./srv/common/productionGuard').assertLocalAuthSecret(process.env);
 require('./srv/common/productionGuard').assertS4ConnectionConfig(process.env);
 const { passwordStoreSettings, createSessionPasswordStore } = require('./srv/auth/sessionPasswordStore');
+const { redisCacheSettings } = require('./srv/common/redisConfig');
+const { initSharedRedisCache, closeSharedRedisCache } = require('./srv/common/redisCache');
 const passwordStoreConfig = passwordStoreSettings(process.env); // stops the start on a half or malformed setting
+redisCacheSettings(process.env); // stops the start on a malformed REDIS_URL / REDIS_PASSWORD
 let passwordStore = null;
 const { authorizeCapRequest, registerRowScopeFilter, prepareAuthorizationDatabase, applyDatabaseUserRolesMiddleware } = require('./srv/auth/authorization/capEnforcer');
 
@@ -250,9 +253,16 @@ cds.on('served', async () => {
         if (passwordStoreConfig) {
             passwordStore = createSessionPasswordStore(passwordStoreConfig);
             sapSessionStore.usePasswordStore(passwordStore);
+            require('./srv/common/health').setPasswordStoreForHealth(passwordStore);
             await passwordStore.connect();
         } else if (mode === 'selfhosted') {
             require('./srv/common/logger')('auth').warn('No session store is set up (SESSION_PASSWORD_KEY, SESSION_STORE_PASSWORD): after a restart users are asked for their SAP password.');
+        }
+    }
+    if (mode !== 'test' && redisCacheSettings(process.env)) {
+        const redisCache = await initSharedRedisCache(process.env);
+        if (redisCache && redisCache.healthStatus() === 'UP') {
+            require('./srv/common/logger')('redis-cache').info('Redis cache connected.');
         }
     }
     if (mode === 'selfhosted') {
@@ -306,7 +316,11 @@ const stopApp = async (err) => {
         clearTimeout(timer);
     } catch (_) {}
     // The passwords stay in the store for the next start; an open connection would keep this process alive.
-    if (passwordStore) passwordStore.close();
+    if (passwordStore) {
+        require('./srv/common/health').setPasswordStoreForHealth(null);
+        passwordStore.close();
+    }
+    closeSharedRedisCache();
 };
 cds.on('shutdown', stopApp);
 cds.once('listening', ({ server }) => {

@@ -46,10 +46,15 @@
                 <HBox alignItems="Center" wrap="Wrap" class="pmSearchRow sapUiTinyMarginBottom">
                     <SearchField
                         id="pmMaintOrdersSearch"
+                        width="100%"
                         value="{pmMaintOrdersView>/searchQuery}"
                         placeholder="{i18n>maintOrdersSearchPlaceholder}"
                         search=".onSearch"
-                        class="pmSearchField" />
+                        class="pmSearchField">
+                        <layoutData>
+                            <FlexItemData growFactor="1" baseSize="22rem" />
+                        </layoutData>
+                    </SearchField>
                     <Button
                         id="pmMaintOrdersFilterBtn"
                         icon="sap-icon://filter"
@@ -111,8 +116,8 @@
                     alignItems="Center"
                     justifyContent="Center"
                     class="pmStateBox sapUiSmallMarginTop">
-                    <core:Icon src="sap-icon://message-error" size="2.5rem" color="Negative" class="sapUiSmallMarginBottom" />
-                    <Title text="{i18n>pmErrorTitle}" level="H4" class="sapUiTinyMarginBottom" />
+                    <core:Icon src="sap-icon://message-error" decorative="true" size="2.5rem" color="Negative" class="sapUiSmallMarginBottom" />
+                    <Title text="{i18n>pmErrorTitle}" level="H3" class="sapUiTinyMarginBottom" />
                     <Text text="{pmMaintOrdersView>/errorMessage}" textAlign="Center" class="textMuted sapUiSmallMarginBottom" />
                     <Button
                         id="pmMaintOrdersRetryBtn"
@@ -129,8 +134,8 @@
                     alignItems="Center"
                     justifyContent="Center"
                     class="pmStateBox sapUiSmallMarginTop">
-                    <core:Icon src="sap-icon://search" size="2.5rem" color="Neutral" class="sapUiSmallMarginBottom" />
-                    <Title text="{i18n>maintOrdersNoData}" level="H4" class="sapUiTinyMarginBottom" />
+                    <core:Icon src="sap-icon://search" decorative="true" size="2.5rem" color="Neutral" class="sapUiSmallMarginBottom" />
+                    <Title text="{i18n>maintOrdersNoData}" level="H3" class="sapUiTinyMarginBottom" />
                     <Text
                         text="{= ${pmMaintOrdersView>/hasActiveFilters} ? ${i18n>pmEmptyFilteredHint} : ${i18n>pmEmptyOrdersHint} }"
                         textAlign="Center"
@@ -158,7 +163,7 @@
                             <Title
                                 id="pmMaintOrdersTableTitle"
                                 text="{= ${pmMaintOrdersView>/filteredCount} !== null ? (${i18n>maintOrdersTitle} + ' (' + ${pmMaintOrdersView>/filteredCountDisplay} + ')') : ${i18n>maintOrdersTitle} }"
-                                level="H4" />
+                                level="H3" />
                             <ToolbarSpacer />
                             <Button
                                 id="pmMaintOrdersLoadMore"

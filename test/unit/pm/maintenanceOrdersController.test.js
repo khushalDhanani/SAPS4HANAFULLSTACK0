@@ -8,6 +8,7 @@ describe('MaintenanceOrders controller unit tests', () => {
     let mockRouter;
     let mockDateFormat;
     let mockFragment;
+    let mockAnnounce;
 
     class MockJSONModel {
         constructor(data) {
@@ -64,6 +65,9 @@ describe('MaintenanceOrders controller unit tests', () => {
             }
         };
         const mockPmValueHelp = { openTableSelectDialog: jest.fn() };
+        mockAnnounce = jest.fn();
+        const mockInvisibleMessage = { getInstance: () => ({ announce: mockAnnounce }) };
+        const mockCoreLibrary = { InvisibleMessageMode: { Polite: 'Polite', Assertive: 'Assertive' } };
         global.sap = {
             ui: {
                 define: (_deps, factory) => {
@@ -75,7 +79,10 @@ describe('MaintenanceOrders controller unit tests', () => {
                         mockDateFormat,
                         mockFragment,
                         mockPmValueHelp,
-                        PmListState
+                        PmListState,
+                        {},
+                        mockInvisibleMessage,
+                        mockCoreLibrary
                     );
                 }
             }
@@ -176,15 +183,108 @@ describe('MaintenanceOrders controller unit tests', () => {
     test('onApplyFilterDialog updates secondary filters and active count', async () => {
         const { controller, model } = createController();
         mockODataClient.get.mockResolvedValue({ totalCount: 0, items: [] });
-        model.setProperty('/draftFilters', { plant: '1120', orderType: 'zbdn', mainWorkCenter: 'mech', priority: '1' });
+        model.setProperty('/draftFilters', {
+            plant: '1120',
+            orderType: 'zbdn',
+            mainWorkCenter: 'mech',
+            createdBy: 'jdoe',
+            createdByName: 'Jane Doe',
+            dateFrom: '2026-12-01',
+            dateTo: '2026-12-31',
+            priority: '1'
+        });
 
         controller.onApplyFilterDialog();
 
         expect(model.getProperty('/filters/plant')).toBe('1120');
         expect(model.getProperty('/filters/orderType')).toBe('ZBDN');
         expect(model.getProperty('/filters/mainWorkCenter')).toBe('MECH');
+        expect(model.getProperty('/filters/createdBy')).toBe('JDOE');
+        expect(model.getProperty('/filters/createdByName')).toBe('Jane Doe');
+        expect(model.getProperty('/filters/dateFrom')).toBe('2026-12-01');
+        expect(model.getProperty('/filters/dateTo')).toBe('2026-12-31');
         expect(model.getProperty('/filters/priority')).toBe('1');
-        expect(model.getProperty('/activeDialogFilterCount')).toBe(4);
+        expect(model.getProperty('/activeDialogFilterCount')).toBe(7);
+        expect(mockODataClient.get).toHaveBeenCalledWith(
+            "/odata/v4/maintenance-order/list(top=25,skip=0,plant='1120',mainWorkCenter='MECH',orderType='ZBDN',createdBy='JDOE',dateFrom='2026-12-01',dateTo='2026-12-31',priority='1')"
+        );
+    });
+
+    test('onApplyFilterDialog blocks inverted dateFrom > dateTo with a toast', () => {
+        const { controller, model } = createController();
+        model.setProperty('/draftFilters', { dateFrom: '2026-12-31', dateTo: '2026-12-01' });
+
+        controller.onApplyFilterDialog();
+
+        expect(mockMessageToast.show).toHaveBeenCalledWith('Date From cannot be after Date To.');
+        expect(mockODataClient.get).not.toHaveBeenCalled();
+        expect(model.getProperty('/filters/dateFrom')).toBe('');
+    });
+
+    test('onChangeFilterCreatedBy, onSelectFilterCreatedBy and _creatorOptions manage display name and plan sentinel', async () => {
+        const { controller, model } = createController();
+        const opts = controller._creatorOptions('', [{ code: 'JDOE', name: 'Jane Doe' }]);
+        expect(opts).toEqual([
+            { code: '__PLAN__', name: 'Automatic (maintenance plan)' },
+            { code: 'JDOE', name: 'Jane Doe' }
+        ]);
+        expect(controller._creatorOptions('jdoe', [{ code: 'JDOE', name: 'Jane Doe' }])).toEqual([
+            { code: 'JDOE', name: 'Jane Doe' }
+        ]);
+
+        controller.onSelectFilterCreatedBy({ getParameter: () => ({ getKey: () => 'JDOE', getAdditionalText: () => 'Jane Doe' }) });
+        expect(model.getProperty('/draftFilters/createdBy')).toBe('JDOE');
+        expect(model.getProperty('/draftFilters/createdByName')).toBe('Jane Doe');
+
+        controller.onChangeFilterCreatedBy({ getParameter: () => 'OTHER' });
+        expect(model.getProperty('/draftFilters/createdByName')).toBe('');
+
+        controller.onChangeFilterCreatedBy({ getParameter: () => '__plan__' });
+        expect(model.getProperty('/draftFilters/createdByName')).toBe('Automatic (maintenance plan)');
+
+        controller.onChangeFilterCreatedBy({ getParameter: () => '' });
+        expect(model.getProperty('/draftFilters/createdByName')).toBe('');
+    });
+
+    test('onValueHelpFilterCreatedBy opens TableSelectDialog and falls back to plan option on error', async () => {
+        const { controller, model } = createController();
+        const openSpy = jest.spyOn(controller, '_openSelectDialog').mockImplementation(() => {});
+        mockODataClient.get.mockRejectedValueOnce(new Error('No auth for user list'));
+
+        controller.onValueHelpFilterCreatedBy();
+        await new Promise((r) => setImmediate(r));
+
+        expect(mockMessageToast.show).toHaveBeenCalledWith('No auth for user list');
+        expect(openSpy).toHaveBeenCalledWith(
+            'Filter by Created By',
+            [{ code: '__PLAN__', name: 'Automatic (maintenance plan)' }],
+            expect.any(Function),
+            expect.any(Function)
+        );
+        // Selecting a row sets both createdBy and createdByName
+        openSpy.mock.calls[0][2]({ code: 'JDOE', name: 'Jane Doe' });
+        expect(model.getProperty('/draftFilters/createdBy')).toBe('JDOE');
+        expect(model.getProperty('/draftFilters/createdByName')).toBe('Jane Doe');
+
+        // Reset via onResetFilterDialog
+        controller.onResetFilterDialog();
+        expect(model.getProperty('/draftFilters/createdBy')).toBe('');
+        expect(model.getProperty('/draftFilters/createdByName')).toBe('');
+        openSpy.mockRestore();
+    });
+
+    test('persists and restores createdBy and createdByName across navigation', async () => {
+        const first = createController();
+        mockODataClient.get.mockResolvedValue({ totalCount: 0, items: [] });
+        first.model.setProperty('/filters/createdBy', 'JDOE');
+        first.model.setProperty('/filters/createdByName', 'Jane Doe');
+        await first.controller._loadData({ skip: 0 });
+
+        const second = createController();
+        second.controller._restoreState();
+        expect(second.model.getProperty('/filters/createdBy')).toBe('JDOE');
+        expect(second.model.getProperty('/filters/createdByName')).toBe('Jane Doe');
+        expect(second.model.getProperty('/activeDialogFilterCount')).toBe(1);
     });
 
     test('onLoadMore appends next page using current items.length as skip', async () => {
@@ -227,6 +327,25 @@ describe('MaintenanceOrders controller unit tests', () => {
         expect(model.getProperty('/errorMessage')).toBe('Gateway unavailable');
         expect(model.getProperty('/busy')).toBe(false);
         expect(mockMessageToast.show).toHaveBeenCalledWith('Gateway unavailable');
+        expect(mockAnnounce).toHaveBeenCalledWith('Gateway unavailable', 'Assertive');
+    });
+
+    test('onClearFilters resets filters and returns focus to Filters button', async () => {
+        const { controller, model } = createController('pump');
+        const focus = jest.fn();
+        const origById = controller.byId;
+        controller.byId = (id) => (id === 'pmMaintOrdersFilterBtn' ? { focus } : origById(id));
+        mockODataClient.get.mockResolvedValue({ totalCount: 5, items: [] });
+        model.setProperty('/filters/createdBy', 'JDOE');
+        model.setProperty('/filters/dateFrom', '2026-12-01');
+
+        controller.onClearFilters();
+        await new Promise((r) => setImmediate(r));
+
+        expect(model.getProperty('/filters/createdBy')).toBe('');
+        expect(model.getProperty('/filters/dateFrom')).toBe('');
+        expect(focus).toHaveBeenCalledTimes(1);
+        expect(mockAnnounce).toHaveBeenCalledWith('Maintenance Orders: 5', 'Polite');
     });
 
     test('formatCount handles valid and empty inputs', () => {

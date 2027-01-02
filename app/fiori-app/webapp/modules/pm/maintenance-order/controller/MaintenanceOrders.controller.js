@@ -7,20 +7,27 @@ sap.ui.define([
     "sap/ui/core/Fragment",
     "saps4hana/fiori/modules/pm/PmValueHelp",
     "saps4hana/fiori/modules/pm/PmListState",
-    "saps4hana/fiori/modules/pm/maintenance-order/controller/PendingApprovals"
-], function (BaseController, JSONModel, ODataClient, MessageToast, DateFormat, Fragment, PmValueHelp, PmListState, PendingApprovals) {
+    "saps4hana/fiori/modules/pm/maintenance-order/controller/PendingApprovals",
+    "sap/ui/core/InvisibleMessage",
+    "sap/ui/core/library"
+], function (BaseController, JSONModel, ODataClient, MessageToast, DateFormat, Fragment, PmValueHelp, PmListState, PendingApprovals, InvisibleMessage, coreLibrary) {
     "use strict";
 
     var BASE_PATH = "/odata/v4/maintenance-order";
     var PAGE_SIZE = 25;
     var STATE_KEY = "maintenanceOrders";
-    var DIALOG_FILTER_KEYS = ["plant", "orderType", "mainWorkCenter", "priority"];
+    var DIALOG_FILTER_KEYS = ["plant", "orderType", "mainWorkCenter", "createdBy", "dateFrom", "dateTo", "priority"];
+    var PLAN_CREATOR_SENTINEL = "__PLAN__";
 
     function emptyFilters() {
         return {
             plant: "",
             orderType: "",
             mainWorkCenter: "",
+            createdBy: "",
+            createdByName: "",
+            dateFrom: "",
+            dateTo: "",
             priority: "",
             status: ""
         };
@@ -58,7 +65,8 @@ sap.ui.define([
                     priorities: [],
                     statusOptions: [],
                     plantSuggestions: [],
-                    workCenterSuggestions: []
+                    workCenterSuggestions: [],
+                    creatorSuggestions: []
                 });
                 this.getView().setModel(oModel, "pmMaintOrdersView");
                 var oRouter = this.getOwnerComponent().getRouter();
@@ -156,6 +164,9 @@ sap.ui.define([
                     plant: String(oFilters.plant || "").trim().toUpperCase(),
                     orderType: String(oFilters.orderType || "").trim().toUpperCase(),
                     mainWorkCenter: String(oFilters.mainWorkCenter || "").trim().toUpperCase(),
+                    createdBy: String(oFilters.createdBy || "").trim().toUpperCase(),
+                    dateFrom: String(oFilters.dateFrom || "").trim(),
+                    dateTo: String(oFilters.dateTo || "").trim(),
                     priority: String(oFilters.priority || "").trim(),
                     status: String(oFilters.status || "").trim().toUpperCase()
                 }, params);
@@ -175,6 +186,15 @@ sap.ui.define([
                 }
                 if (oParams.orderType) {
                     aParts.push("orderType=" + PmListState.encodeODataString(oParams.orderType));
+                }
+                if (oParams.createdBy) {
+                    aParts.push("createdBy=" + PmListState.encodeODataString(oParams.createdBy));
+                }
+                if (oParams.dateFrom) {
+                    aParts.push("dateFrom=" + PmListState.encodeODataString(oParams.dateFrom));
+                }
+                if (oParams.dateTo) {
+                    aParts.push("dateTo=" + PmListState.encodeODataString(oParams.dateTo));
                 }
                 if (oParams.priority) {
                     aParts.push("priority=" + PmListState.encodeODataString(oParams.priority));
@@ -218,6 +238,7 @@ sap.ui.define([
                     oModel.setProperty("/pageRangeText", nTotal > 0 ? (nStart.toLocaleString() + "–" + nEnd.toLocaleString() + " / " + Number(nTotal).toLocaleString()) : "");
                     oModel.setProperty("/busy", false);
                     that._persistState(nCurPage);
+                    that._announce(that.getText("maintOrdersTitle", null, "Maintenance Orders") + ": " + Number(nTotal).toLocaleString(), "Polite");
                 }).catch(function (oErr) {
                     if (nReqId !== that._requestSeq) {
                         return;
@@ -232,8 +253,17 @@ sap.ui.define([
                     }
                     oModel.setProperty("/errorMessage", sMsg);
                     oModel.setProperty("/busy", false);
+                    that._announce(sMsg, "Assertive");
                     MessageToast.show(sMsg);
                 });
+            },
+
+            _announce: function (sMessage, sMode) {
+                if (!sMessage || !InvisibleMessage || typeof InvisibleMessage.getInstance !== "function") {
+                    return;
+                }
+                var oMode = (coreLibrary && coreLibrary.InvisibleMessageMode && coreLibrary.InvisibleMessageMode[sMode]) || sMode;
+                InvisibleMessage.getInstance().announce(sMessage, oMode);
             },
 
             _loadMetrics: function () {
@@ -287,11 +317,21 @@ sap.ui.define([
             onApplyFilterDialog: function () {
                 var oModel = this.getView().getModel("pmMaintOrdersView");
                 var oDraft = oModel.getProperty("/draftFilters") || {};
+                var sDateFrom = String(oDraft.dateFrom || "").trim();
+                var sDateTo = String(oDraft.dateTo || "").trim();
+                if (sDateFrom && sDateTo && sDateFrom > sDateTo) {
+                    MessageToast.show(this.getText("maintOrdersFilterDateRangeInvalid", null, "Date From cannot be after Date To."));
+                    return;
+                }
                 var oCurrent = oModel.getProperty("/filters") || emptyFilters();
                 oModel.setProperty("/filters", Object.assign({}, oCurrent, {
                     plant: String(oDraft.plant || "").trim().toUpperCase(),
                     orderType: String(oDraft.orderType || "").trim().toUpperCase(),
                     mainWorkCenter: String(oDraft.mainWorkCenter || "").trim().toUpperCase(),
+                    createdBy: String(oDraft.createdBy || "").trim().toUpperCase(),
+                    createdByName: String(oDraft.createdBy || "").trim() ? String(oDraft.createdByName || "").trim() : "",
+                    dateFrom: sDateFrom,
+                    dateTo: sDateTo,
                     priority: String(oDraft.priority || "").trim()
                 }));
                 if (this._oFilterDialog) {
@@ -399,6 +439,10 @@ sap.ui.define([
                 PmListState.clearState(STATE_KEY);
                 this._syncFilterIndicators();
                 this._loadData({ skip: 0, append: false });
+                var oFilterBtn = this.byId("pmMaintOrdersFilterBtn");
+                if (oFilterBtn && typeof oFilterBtn.focus === "function") {
+                    oFilterBtn.focus();
+                }
             },
 
             _debouncedSuggest: function (sKey, fnFetch, sTargetProp) {
@@ -474,6 +518,71 @@ sap.ui.define([
                     var aList = Array.isArray(aRes) ? aRes : (aRes && aRes.value ? aRes.value : []);
                     this._openSelectDialog(this.getText("maintOrderUiFilterByWorkCenter", null, "Filter by Work Center"), aList, function (oSel) {
                         this.getView().getModel("pmMaintOrdersView").setProperty("/draftFilters/mainWorkCenter", oSel.code);
+                    }.bind(this), fnSearch);
+                }.bind(this));
+            },
+
+            _creatorOptions: function (sQuery, aRes) {
+                var aList = Array.isArray(aRes) ? aRes : (aRes && aRes.value ? aRes.value : []);
+                var sPlanLabel = this.getText("pmCreatedByPlan", null, "Automatic (maintenance plan)");
+                var sNeedle = String(sQuery || "").trim().toLowerCase();
+                var bMatchPlan = !sNeedle ||
+                    PLAN_CREATOR_SENTINEL.toLowerCase().indexOf(sNeedle) !== -1 ||
+                    sPlanLabel.toLowerCase().indexOf(sNeedle) !== -1;
+                var aFiltered = aList.filter(function (oItem) {
+                    return oItem && oItem.code !== PLAN_CREATOR_SENTINEL;
+                });
+                return bMatchPlan
+                    ? [{ code: PLAN_CREATOR_SENTINEL, name: sPlanLabel }].concat(aFiltered)
+                    : aFiltered;
+            },
+
+            onSuggestFilterCreatedBy: function (oEvent) {
+                var sVal = oEvent.getParameter("suggestValue") || "";
+                var that = this;
+                this._debouncedSuggest("fCreatedBy", function () {
+                    return ODataClient.get(BASE_PATH + "/searchUsers(query=" + PmListState.encodeODataString(sVal) + ")")
+                        .then(function (aRes) { return that._creatorOptions(sVal, aRes); })
+                        .catch(function () { return that._creatorOptions(sVal, []); });
+                }, "/creatorSuggestions");
+            },
+
+            onSelectFilterCreatedBy: function (oEvent) {
+                var oItem = oEvent.getParameter("selectedItem");
+                if (oItem) {
+                    var oModel = this.getView().getModel("pmMaintOrdersView");
+                    oModel.setProperty("/draftFilters/createdBy", oItem.getKey());
+                    oModel.setProperty("/draftFilters/createdByName", oItem.getAdditionalText ? (oItem.getAdditionalText() || "") : "");
+                }
+            },
+
+            onChangeFilterCreatedBy: function (oEvent) {
+                var oModel = this.getView().getModel("pmMaintOrdersView");
+                var sVal = String(oEvent.getParameter("value") || "").trim().toUpperCase();
+                if (!sVal) {
+                    oModel.setProperty("/draftFilters/createdByName", "");
+                } else if (sVal === PLAN_CREATOR_SENTINEL) {
+                    oModel.setProperty("/draftFilters/createdByName", this.getText("pmCreatedByPlan", null, "Automatic (maintenance plan)"));
+                } else {
+                    oModel.setProperty("/draftFilters/createdByName", "");
+                }
+            },
+
+            onValueHelpFilterCreatedBy: function () {
+                var that = this;
+                var fnSearch = function (sQ) {
+                    return ODataClient.get(BASE_PATH + "/searchUsers(query=" + PmListState.encodeODataString(sQ) + ")")
+                        .then(function (aRes) { return that._creatorOptions(sQ, aRes); })
+                        .catch(function (oErr) {
+                            MessageToast.show((oErr && oErr.message) || that.getText("maintOrdersLoadError", null, "Unable to load users from SAP S/4HANA."));
+                            return that._creatorOptions(sQ, []);
+                        });
+                };
+                fnSearch("").then(function (aList) {
+                    this._openSelectDialog(this.getText("maintOrderUiFilterByCreatedBy", null, "Filter by Created By"), aList, function (oSel) {
+                        var oModel = this.getView().getModel("pmMaintOrdersView");
+                        oModel.setProperty("/draftFilters/createdBy", oSel.code || "");
+                        oModel.setProperty("/draftFilters/createdByName", oSel.name || "");
                     }.bind(this), fnSearch);
                 }.bind(this));
             },

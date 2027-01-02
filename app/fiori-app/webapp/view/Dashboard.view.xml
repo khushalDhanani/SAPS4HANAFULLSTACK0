@@ -575,12 +575,13 @@
                                                             change=".onChangedRangeFilterChange" />
                                                     </VBox>
                                                     <VBox class="sapUiTinyMarginBottom">
-                                                        <Label text="{i18n>adminSearchLabel}" labelFor="adminUserSearchField" />
+                                                        <Label id="adminSearchLabel" text="{i18n>adminSearchLabel}" />
                                                         <SearchField
                                                             id="adminUserSearchField"
                                                             width="18rem"
                                                             value="{adminView>/searchInput}"
                                                             placeholder="{i18n>adminSearchPlaceholder}"
+                                                            ariaLabelledBy="adminSearchLabel"
                                                             liveChange=".onSearchUsersLive"
                                                             search=".onSearchUsers" />
                                                     </VBox>

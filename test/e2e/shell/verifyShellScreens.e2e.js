@@ -4,6 +4,7 @@
 /** Tier A read-only E2E: dashboard and login shell screens, and the sidebar every signed-in screen shares. */
 
 const { runScreens, openSession, openHash, inspectScreen, waitForRoute } = require('../support/screenCheck');
+const { checkAuthPreflight } = require('../support/basicAuth');
 
 const SIGNED_IN = [
     { name: 'Default route (dashboard)', hash: '', route: 'default' },
@@ -985,6 +986,382 @@ async function verifyThemeSwitcher(baseUrl) {
     return { errors, details };
 }
 
+async function verifyUserRoleMapping(baseUrl) {
+    console.log('\n=== SAP PFCG user-role mapping (SAP stubbed; nothing reaches SAP, write guard on) ===');
+    const errors = [];
+    const details = [];
+    const session = await openSession({ baseUrl });
+    const { page } = session;
+
+    const ROLE_USER = 'ROLEUSER';
+    let versionNum = 1;
+    const makeVersion = (n) => String(n).padStart(24, 'a');
+    let currentVersion = makeVersion(versionNum);
+    let currentRoles = [
+        { name: 'Z_DIRECT', description: 'Direct Copy', validFrom: '20250101', validTo: '99991231', orgFlag: '' },
+        { name: 'Z_DUAL', description: 'Direct Dual', validFrom: '20250201', validTo: '20271231', orgFlag: '' },
+        { name: 'Z_DUAL', description: 'Composite Dual', validFrom: '20250101', validTo: '99991231', orgFlag: 'C' },
+        { name: 'Z_HR', description: 'HR Org Role', validFrom: '20250301', validTo: '20281231', orgFlag: 'X' },
+        { name: 'Z_EP', description: 'Portal Role', validFrom: '20250401', validTo: '20291231', orgFlag: 'E' }
+    ];
+    const CATALOG = [
+        { name: 'Z_NEW_ROLE', description: 'New Role Desc', roleType: 'single' },
+        { name: 'Z_COMP_ROLE', description: 'Composite Desc', roleType: 'composite' },
+        { name: 'Z_CONFLICT', description: 'Conflict Test', roleType: 'single' },
+        { name: 'Z_DUP_TEST', description: 'Dup Test', roleType: 'single' }
+    ];
+    const posts = [];
+    const catalogSearches = [];
+    let detailReads = 0;
+    let nextAssignConflict = false;
+    let holdAssignGate = null;
+    let onAssignIntercepted = null;
+
+    const readRoleTableState = () => page.evaluate(() => {
+        const Element = window.sap.ui.require('sap/ui/core/Element');
+        const byId = (suffix) => Element.registry.filter((c) => c.getId().endsWith('--' + suffix))[0];
+        const table = byId('userDetailRoles');
+        return table.getItems().map((item) => {
+            const role = item.getBindingContext('adminView').getObject();
+            const cells = item.getCells();
+            const buttons = cells[3].getItems();
+            return {
+                name: role.name,
+                description: role.description,
+                orgFlag: role.orgFlag || '',
+                source: cells[1].getText(),
+                validity: cells[2].getText(),
+                editEnabled: buttons[0].getEnabled(),
+                revokeEnabled: buttons[1].getEnabled(),
+                editTooltip: buttons[0].getTooltip_AsString(),
+                revokeTooltip: buttons[1].getTooltip_AsString()
+            };
+        });
+    });
+
+    const dialogFocusState = () => page.evaluate(() => {
+        const Element = window.sap.ui.require('sap/ui/core/Element');
+        const byId = (suffix) => Element.registry.filter((c) => c.getId().endsWith('--' + suffix))[0];
+        const dlg = byId('assignUserRoleDialog');
+        const active = document.activeElement;
+        return {
+            open: !!(dlg && dlg.isOpen()),
+            busy: !!(dlg && dlg.getBusy()),
+            inputEnabled: byId('roleDialogInput').getEnabled(),
+            confirmEnabled: byId('btnConfirmAssignRole').getEnabled(),
+            activeId: active ? active.id : '',
+            errorText: byId('roleDialogError').getText(),
+            expectedVersion: dlg.getModel('adminView').getProperty('/roleDialog/expectedVersion')
+        };
+    });
+
+    const confirmMessageBox = async (label) => {
+        const box = page.locator('.sapMMessageBox').last();
+        await box.waitFor({ state: 'visible', timeout: 5000 });
+        await box.getByRole('button', { name: label, exact: true }).click();
+    };
+
+    try {
+        await page.route('**/odata/v4/user-management/listUsers*', (route) => route.fulfill({
+            json: { value: [{ username: ROLE_USER, fullName: 'Role Test User', detailsAvailable: true, isLocked: false, userType: 'A', lastChanged: '20261201', lastChangedBy: 'ADMIN', protectedReason: '' }] }
+        }));
+        await page.route('**/odata/v4/user-management/getUserDetail*', (route) => {
+            detailReads++;
+            return route.fulfill({
+                json: {
+                    ...paneDetail(ROLE_USER, false),
+                    protectedReason: '',
+                    rolesVersion: currentVersion,
+                    roleCount: currentRoles.length,
+                    roles: currentRoles
+                }
+            });
+        });
+        await page.route('**/odata/v4/user-management/listAvailableRoles*', (route) => {
+            const m = decodeURIComponent(route.request().url()).match(/search='([^']*)'/);
+            const q = (m ? m[1] : '').trim().toUpperCase();
+            catalogSearches.push(q);
+            const filtered = CATALOG.filter((r) => !q || r.name.includes(q) || r.description.toUpperCase().includes(q));
+            return route.fulfill({ json: { value: filtered } });
+        });
+        await page.route('**/odata/v4/user-management/assignUserRole', async (route) => {
+            const body = route.request().postDataJSON();
+            posts.push({ action: 'assign', body });
+            if (onAssignIntercepted) {
+                const cb = onAssignIntercepted;
+                onAssignIntercepted = null;
+                cb();
+            }
+            if (holdAssignGate) {
+                await holdAssignGate;
+            }
+            if (nextAssignConflict) {
+                nextAssignConflict = false;
+                versionNum++;
+                currentVersion = makeVersion(versionNum);
+                return route.fulfill({
+                    status: 409,
+                    json: { error: { code: 'ROLES_VERSION_CONFLICT', message: `User '${ROLE_USER}' role assignments changed in SAP. Refresh the user details and try again.` } }
+                });
+            }
+            const idx = currentRoles.findIndex((r) => r.name === body.roleName && !r.orgFlag);
+            if (idx >= 0) {
+                currentRoles[idx] = { ...currentRoles[idx], validFrom: body.validFrom, validTo: body.validTo };
+            } else {
+                const meta = CATALOG.find((r) => r.name === body.roleName);
+                currentRoles.push({ name: body.roleName, description: meta ? meta.description : '', validFrom: body.validFrom, validTo: body.validTo, orgFlag: '' });
+            }
+            versionNum++;
+            currentVersion = makeVersion(versionNum);
+            return route.fulfill({
+                json: {
+                    success: true,
+                    status: 'success',
+                    message: `Role '${body.roleName}' updated for user '${ROLE_USER}' and verified in SAP`,
+                    username: ROLE_USER,
+                    roleName: body.roleName,
+                    rolesVersion: currentVersion,
+                    roleCount: currentRoles.length,
+                    readBackVerified: true,
+                    roles: currentRoles,
+                    messages: []
+                }
+            });
+        });
+        await page.route('**/odata/v4/user-management/revokeUserRole', (route) => {
+            const body = route.request().postDataJSON();
+            posts.push({ action: 'revoke', body });
+            const idx = currentRoles.findIndex((r) => r.name === body.roleName && !r.orgFlag);
+            if (idx >= 0) currentRoles.splice(idx, 1);
+            versionNum++;
+            currentVersion = makeVersion(versionNum);
+            return route.fulfill({
+                json: {
+                    success: true,
+                    status: 'success',
+                    message: `Role '${body.roleName}' revoked for user '${ROLE_USER}' and verified in SAP`,
+                    username: ROLE_USER,
+                    roleName: body.roleName,
+                    rolesVersion: currentVersion,
+                    roleCount: currentRoles.length,
+                    readBackVerified: true,
+                    roles: currentRoles,
+                    messages: []
+                }
+            });
+        });
+
+        await openHash(session, 'dashboard/user-master');
+        await page.locator('[id$="--adminUsersTable"] tr', { hasText: ROLE_USER }).locator('td').nth(2).click();
+        await session.settle();
+        await page.waitForTimeout(600);
+
+        // 1. Display roles/source/validity & 2. Indirect-role read-only guard
+        const rows = await readRoleTableState();
+        const displayProblems = [];
+        if (rows.length !== 5) displayProblems.push(`expected 5 roles, got ${rows.length}`);
+        const expectedSources = [
+            ['Z_DIRECT', '', 'Direct', '01-01-2025 - 31-12-9999', true],
+            ['Z_DUAL', '', 'Direct', '01-02-2025 - 31-12-2027', true],
+            ['Z_DUAL', 'C', 'Composite', '01-01-2025 - 31-12-9999', false],
+            ['Z_HR', 'X', 'HR Org', '01-03-2025 - 31-12-2028', false],
+            ['Z_EP', 'E', 'Portal', '01-04-2025 - 31-12-2029', false]
+        ];
+        for (const [name, flag, source, validity, editable] of expectedSources) {
+            const match = rows.find((r) => r.name === name && r.orgFlag === flag);
+            if (!match) { displayProblems.push(`missing role ${name} (orgFlag=${flag})`); continue; }
+            if (match.source !== source) displayProblems.push(`${name}(${flag}) source "${match.source}" !== "${source}"`);
+            if (match.validity !== validity) displayProblems.push(`${name}(${flag}) validity "${match.validity}" !== "${validity}"`);
+            if (match.editEnabled !== editable || match.revokeEnabled !== editable) {
+                displayProblems.push(`${name}(${flag}) edit=${match.editEnabled}, revoke=${match.revokeEnabled}, expected ${editable}`);
+            }
+            if (!editable && !/Indirect assignment/i.test(match.editTooltip)) {
+                displayProblems.push(`${name}(${flag}) indirect tooltip missing: "${match.editTooltip}"`);
+            }
+        }
+        step(errors, details, 'Roles table displays source, validity and guards indirect C/X/E rows as read-only', displayProblems);
+
+        // 3. Assign role via value help (+ assign-mode focus on roleDialogInput)
+        const vBeforeAssign = currentVersion;
+        await page.locator('[id$="--btnAssignUserRole"]').click();
+        await page.waitForFunction(() => {
+            const Element = window.sap.ui.require('sap/ui/core/Element');
+            const d = Element.registry.filter((c) => c.getId().endsWith('--assignUserRoleDialog'))[0];
+            return d && d.isOpen();
+        });
+        await page.waitForTimeout(250);
+        const assignFocus = await dialogFocusState();
+        const assignProblems = [];
+        if (!assignFocus.inputEnabled) assignProblems.push('roleDialogInput should be enabled in assign mode');
+        if (!assignFocus.activeId.includes('roleDialogInput')) assignProblems.push(`expected focus on roleDialogInput in assign mode, got "${assignFocus.activeId}"`);
+
+        await page.locator('[id$="--roleDialogInput-vhi"]').click();
+        await page.locator('[id$="--roleValueHelpDialog-dialog"]').waitFor({ state: 'visible', timeout: 5000 });
+        await session.settle();
+        const vhSearch = page.locator('[id$="--roleValueHelpDialog-searchField"] input');
+        await vhSearch.fill('Z_NEW');
+        await vhSearch.press('Enter');
+        await session.settle();
+        await page.locator('[id$="--roleValueHelpDialog-table"] tbody tr', { hasText: 'Z_NEW_ROLE' }).click();
+        await session.settle();
+
+        const fromInp = page.locator('[id$="--roleDialogValidFrom-inner"]');
+        const toInp = page.locator('[id$="--roleDialogValidTo-inner"]');
+        await fromInp.fill('01-01-2027');
+        await fromInp.press('Tab');
+        await toInp.fill('31-12-2027');
+        await toInp.press('Tab');
+        await page.locator('[id$="--roleDialogReason-inner"]').fill('Ticket 101');
+        await page.locator('[id$="--btnConfirmAssignRole"]').click();
+        await confirmMessageBox('OK');
+        await session.settle();
+        await page.waitForTimeout(300);
+
+        const assignPost = posts.find((p) => p.action === 'assign' && p.body.roleName === 'Z_NEW_ROLE');
+        if (!catalogSearches.includes('Z_NEW')) assignProblems.push(`value help searches missing Z_NEW: ${JSON.stringify(catalogSearches)}`);
+        if (!assignPost) {
+            assignProblems.push('assignUserRole POST for Z_NEW_ROLE was not sent');
+        } else {
+            if (assignPost.body.validFrom !== '20270101' || assignPost.body.validTo !== '20271231') assignProblems.push(`wrong dates: ${JSON.stringify(assignPost.body)}`);
+            if (assignPost.body.reason !== 'Ticket 101') assignProblems.push(`wrong reason: ${assignPost.body.reason}`);
+            if (assignPost.body.expectedVersion !== vBeforeAssign) assignProblems.push(`wrong expectedVersion: ${assignPost.body.expectedVersion}`);
+        }
+        const afterAssignRows = await readRoleTableState();
+        if (!afterAssignRows.some((r) => r.name === 'Z_NEW_ROLE' && r.validity === '01-01-2027 - 31-12-2027')) {
+            assignProblems.push('Z_NEW_ROLE did not appear after detail refresh');
+        }
+        step(errors, details, 'Assign role via value help focuses roleDialogInput, posts expectedVersion and refreshes table', assignProblems);
+
+        // 4. Edit validity dates (+ edit-mode focus on roleDialogValidFrom, NOT disabled roleDialogInput)
+        const vBeforeEdit = currentVersion;
+        const editProblems = [];
+        await page.locator('[id$="--userDetailRoles"] tbody tr', { hasText: 'Z_DIRECT' }).locator('button[title="Edit validity dates"]').click();
+        await page.waitForFunction(() => {
+            const Element = window.sap.ui.require('sap/ui/core/Element');
+            const d = Element.registry.filter((c) => c.getId().endsWith('--assignUserRoleDialog'))[0];
+            return d && d.isOpen();
+        });
+        await page.waitForTimeout(250);
+        const editFocus = await dialogFocusState();
+        if (editFocus.inputEnabled) editProblems.push('roleDialogInput should be disabled in edit mode');
+        if (!editFocus.activeId.includes('roleDialogValidFrom')) editProblems.push(`expected focus on roleDialogValidFrom in edit mode, got "${editFocus.activeId}"`);
+        const editTo = page.locator('[id$="--roleDialogValidTo-inner"]');
+        await editTo.fill('30-06-2028');
+        await editTo.press('Tab');
+        await page.locator('[id$="--btnConfirmAssignRole"]').click();
+        await confirmMessageBox('OK');
+        await session.settle();
+        await page.waitForTimeout(300);
+
+        const editPost = posts.find((p) => p.action === 'assign' && p.body.roleName === 'Z_DIRECT');
+        if (!editPost || editPost.body.validTo !== '20280630' || editPost.body.expectedVersion !== vBeforeEdit) {
+            editProblems.push(`unexpected edit POST: ${JSON.stringify(editPost)}`);
+        }
+        const afterEditRows = await readRoleTableState();
+        if (!afterEditRows.some((r) => r.name === 'Z_DIRECT' && r.validity === '01-01-2025 - 30-06-2028')) {
+            editProblems.push('Z_DIRECT validity did not refresh to 30-06-2028');
+        }
+        step(errors, details, 'Edit validity focuses roleDialogValidFrom (not disabled role input) and persists updated dates', editProblems);
+
+        // 5. Revoke direct role while preserving sibling indirect row with same name
+        const vBeforeRevoke = currentVersion;
+        const revokeProblems = [];
+        await page.locator('[id$="--userDetailRoles"] tbody tr', { hasText: 'Direct Dual' }).locator('button[title="Revoke direct SAP PFCG role assignment"]').click();
+        await confirmMessageBox('OK');
+        await session.settle();
+        await page.waitForTimeout(300);
+
+        const revokePost = posts.find((p) => p.action === 'revoke' && p.body.roleName === 'Z_DUAL');
+        if (!revokePost || revokePost.body.expectedVersion !== vBeforeRevoke) {
+            revokeProblems.push(`unexpected revoke POST: ${JSON.stringify(revokePost)}`);
+        }
+        const afterRevokeRows = await readRoleTableState();
+        if (afterRevokeRows.some((r) => r.name === 'Z_DUAL' && !r.orgFlag)) revokeProblems.push('direct Z_DUAL still present after revoke');
+        if (!afterRevokeRows.some((r) => r.name === 'Z_DUAL' && r.orgFlag === 'C')) revokeProblems.push('sibling indirect Z_DUAL (C) disappeared after direct revoke');
+        step(errors, details, 'Revoking direct role preserves sibling indirect row with the same AGR_NAME', revokeProblems);
+
+        // 6. 409 stale rolesVersion conflict refreshes detail and updates expectedVersion for retry
+        const conflictProblems = [];
+        nextAssignConflict = true;
+        const consoleBefore409 = session.consoleErrors.length;
+        const networkBefore409 = session.networkErrors.length;
+        await page.locator('[id$="--btnAssignUserRole"]').click();
+        await page.waitForTimeout(250);
+        await page.locator('[id$="--roleDialogInput-inner"]').fill('Z_CONFLICT');
+        await page.locator('[id$="--roleDialogInput-inner"]').press('Tab');
+        await page.locator('[id$="--btnConfirmAssignRole"]').click();
+        await confirmMessageBox('OK');
+        await page.locator('.sapMMessageBox').last().waitFor({ state: 'visible', timeout: 5000 });
+        await session.settle();
+        const refreshedVersion = currentVersion;
+        const conflictState = await dialogFocusState();
+        if (!/changed in SAP/i.test(conflictState.errorText)) conflictProblems.push(`expected inline 409 error strip, got "${conflictState.errorText}"`);
+        if (conflictState.expectedVersion !== refreshedVersion) {
+            conflictProblems.push(`expected dialog expectedVersion ${refreshedVersion}, got ${conflictState.expectedVersion}`);
+        }
+        await page.locator('.sapMMessageBox').last().getByRole('button', { name: 'Close', exact: true }).click();
+        await session.settle();
+        session.consoleErrors.splice(consoleBefore409);
+        session.networkErrors.splice(networkBefore409);
+
+        // Retry with refreshed expectedVersion should succeed
+        await page.locator('[id$="--btnConfirmAssignRole"]').click();
+        await confirmMessageBox('OK');
+        await session.settle();
+        await page.waitForTimeout(300);
+        const conflictPosts = posts.filter((p) => p.action === 'assign' && p.body.roleName === 'Z_CONFLICT');
+        if (conflictPosts.length !== 2) {
+            conflictProblems.push(`expected 2 Z_CONFLICT posts (409 then retry), got ${conflictPosts.length}`);
+        } else if (conflictPosts[1].body.expectedVersion !== refreshedVersion) {
+            conflictProblems.push(`retry sent stale version ${conflictPosts[1].body.expectedVersion}, expected ${refreshedVersion}`);
+        }
+        step(errors, details, '409 stale rolesVersion refreshes user detail and lets retry succeed with updated version', conflictProblems);
+
+        // 7. Duplicate-submit guard while POST is in-flight
+        const dupProblems = [];
+        let releaseGate;
+        holdAssignGate = new Promise((resolve) => { releaseGate = resolve; });
+        const assignStarted = new Promise((resolve) => { onAssignIntercepted = resolve; });
+        const readsBeforeDup = detailReads;
+        await page.locator('[id$="--btnAssignUserRole"]').click();
+        await page.waitForTimeout(250);
+        await page.locator('[id$="--roleDialogInput-inner"]').fill('Z_DUP_TEST');
+        await page.locator('[id$="--roleDialogInput-inner"]').press('Tab');
+        await page.locator('[id$="--btnConfirmAssignRole"]').click();
+        await confirmMessageBox('OK');
+        await assignStarted;
+        await page.waitForTimeout(50);
+        const busyState = await dialogFocusState();
+        if (!busyState.busy) dupProblems.push('dialog should be busy while assign POST is pending');
+        if (busyState.confirmEnabled) dupProblems.push('confirm button should be disabled while assign POST is pending');
+        // Attempt second confirm programmatically while pending (simulating rapid double-submit)
+        await page.evaluate(() => {
+            const Element = window.sap.ui.require('sap/ui/core/Element');
+            const view = Element.registry.filter((c) => c.getController && c.getController().onConfirmAssignRole)[0];
+            view.getController().onConfirmAssignRole();
+        });
+        releaseGate();
+        holdAssignGate = null;
+        await session.settle();
+        await page.waitForTimeout(300);
+        const dupPosts = posts.filter((p) => p.action === 'assign' && p.body.roleName === 'Z_DUP_TEST');
+        if (dupPosts.length !== 1) dupProblems.push(`expected exactly 1 Z_DUP_TEST POST, got ${dupPosts.length}`);
+        if (detailReads <= readsBeforeDup) dupProblems.push('expected detail refresh after duplicate-guarded assign finished');
+        step(errors, details, 'Duplicate-submit guard disables confirm and sends exactly 1 POST while in-flight', dupProblems);
+
+        const problems = session.consoleErrors.concat(
+            session.networkErrors.map((e) => `HTTP ${e.status} ${e.url}`),
+            session.blocked.map((b) => `write guard blocked ${b.reason}`)
+        );
+        step(errors, details, 'Role mapping flow: no unexpected console error, failed request or blocked write', problems);
+    } catch (err) {
+        step(errors, details, 'Role mapping flow', [`${err.name}: ${err.message.split('\n')[0]}`]);
+    } finally {
+        await session.close();
+    }
+    return { errors, details };
+}
+
 async function verifyShellScreens(options = {}) {
     const baseUrl = (options.baseUrl || process.env.TARGET_URL || 'http://localhost:4004').replace(/\/+$/, '');
     const a = await runScreens({ baseUrl, title: 'Shell screens', steps: SIGNED_IN });
@@ -995,12 +1372,22 @@ async function verifyShellScreens(options = {}) {
     const f = await verifyAdministrationGroup(baseUrl);
     const g = await verifyUserDetailPane(baseUrl);
     const h = await verifyBulkFlow(baseUrl);
-    const errors = a.errors.concat(b.errors, c.errors, d.errors, e.errors, f.errors, g.errors, h.errors);
-    return { status: errors.length ? 'FAIL' : 'PASS', errors, details: a.details.concat(b.details, c.details, d.details, e.details, f.details, g.details, h.details) };
+    const i = await verifyUserRoleMapping(baseUrl);
+    const errors = a.errors.concat(b.errors, c.errors, d.errors, e.errors, f.errors, g.errors, h.errors, i.errors);
+    return { status: errors.length ? 'FAIL' : 'PASS', errors, details: a.details.concat(b.details, c.details, d.details, e.details, f.details, g.details, h.details, i.details) };
 }
 
 if (require.main === module) {
-    verifyShellScreens().then((r) => process.exit(r.status === 'PASS' ? 0 : 1));
+    const baseUrl = (process.env.TARGET_URL || 'http://localhost:4004').replace(/\/+$/, '');
+    checkAuthPreflight(baseUrl)
+        .then((authCheck) => {
+            if (!authCheck.ok) {
+                console.error(`ERROR: ${authCheck.message}`);
+                process.exit(1);
+            }
+            return verifyShellScreens({ baseUrl });
+        })
+        .then((r) => process.exit(r.status === 'PASS' ? 0 : 1));
 }
 
-module.exports = { verifyShellScreens };
+module.exports = { verifyShellScreens, verifyUserRoleMapping };

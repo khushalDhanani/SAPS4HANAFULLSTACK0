@@ -24,6 +24,9 @@ const { sapKey } = require('../integration/s4hana/sapKey');
 const { currentCacheScope } = require('../integration/s4hana/SapRequestContext');
 const { querySapCustomizing, applySapCustomizingData } = require('./BusinessConfigCustomizer');
 const { extractTrustedOverrides } = require('./BusinessConfigOverrides');
+const { getSharedRedisCache } = require('./redisCache');
+
+const REDIS_NAMESPACE = 'business-config';
 
 class BusinessConfigError extends Error {
   constructor(message) {
@@ -77,8 +80,48 @@ class BusinessConfigResolver {
     this._sapCustomizing = options.sapCustomizing || null;
     this._rfc = options.rfc || null;
     this._ttlMs = options.ttlMs !== undefined ? options.ttlMs : 300000;
+    this._redis = options.redis || null;
+    this._knownNsVersion = null;
+    this._mutationEpoch = 0;
+    this._invalidationSeq = 0;
+    this._pendingInvalidation = null;
     this._cache = new Map();
     this.FLOW_REQUIRED_FIELDS = FLOW_REQUIRED_FIELDS;
+  }
+
+  _l2() {
+    return this._redis || getSharedRedisCache();
+  }
+
+  async _syncNsVersion(l2, { create = false } = {}) {
+    if (!l2 || typeof l2.getNamespaceVersion !== 'function') return null;
+    const ver = await l2.getNamespaceVersion(REDIS_NAMESPACE, { create });
+    if (ver === null) return null;
+    if (this._knownNsVersion !== null && ver !== this._knownNsVersion) {
+      this._cache.clear();
+      this._mutationEpoch += 1;
+    }
+    this._knownNsVersion = ver;
+    return ver;
+  }
+
+  _queueRemoteInvalidation() {
+    const l2 = this._l2();
+    if (!l2) return;
+    const seq = (this._invalidationSeq += 1);
+    const prior = this._pendingInvalidation || Promise.resolve();
+    const pending = prior
+      .then(() => l2.invalidateNamespace(REDIS_NAMESPACE))
+      .then((nextVer) => {
+        if (this._invalidationSeq === seq && nextVer !== null && nextVer !== undefined) {
+          this._knownNsVersion = String(nextVer);
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (this._pendingInvalidation === pending) this._pendingInvalidation = null;
+      });
+    this._pendingInvalidation = pending;
   }
 
   /**
@@ -98,11 +141,13 @@ class BusinessConfigResolver {
    * @param {string} [warehouse]
    */
   invalidate(plant, warehouse) {
+    this._mutationEpoch += 1;
     const pl = plant ? String(plant).trim() : '';
     const wh = warehouse ? String(warehouse).trim() : '';
 
     if (!pl && !wh) {
       this._cache.clear();
+      this._queueRemoteInvalidation();
       return;
     }
 
@@ -113,11 +158,15 @@ class BusinessConfigResolver {
         this._cache.delete(key);
       }
     }
+    // Rotate namespace epoch because other users/instances may hold entries for this plant/warehouse.
+    this._queueRemoteInvalidation();
   }
 
   /** Clears the entire TTL cache. */
   clearCache() {
+    this._mutationEpoch += 1;
     this._cache.clear();
+    this._queueRemoteInvalidation();
   }
 
   /** Returns number of active cache keys. */
@@ -198,10 +247,44 @@ class BusinessConfigResolver {
     const cacheKey = this._getCacheKey(plant, warehouse, requiredFields, flow);
     const hasOverrides = Object.keys(overrides).length > 0;
 
+    const l2 = this._l2();
+    let resolveEpoch = this._mutationEpoch;
+    let capturedVersion = null;
     if (!hasOverrides && this._ttlMs > 0) {
+      while (this._pendingInvalidation) await this._pendingInvalidation;
+      const invSeqBeforeSync = this._invalidationSeq;
+      const ver = l2 ? await this._syncNsVersion(l2, { create: true }) : null;
+      // Refresh resolveEpoch after pending invalidations and remote epoch sync unless a local invalidation started mid-sync.
+      if (!this._pendingInvalidation && this._invalidationSeq === invSeqBeforeSync) {
+        resolveEpoch = this._mutationEpoch;
+      }
+      capturedVersion = ver;
       const cached = this._cache.get(cacheKey);
       if (cached && cached.expiresAt > Date.now()) {
         return JSON.parse(JSON.stringify(cached.value));
+      }
+      if (l2) {
+        const remote = await l2.get(cacheKey, {
+          namespace: REDIS_NAMESPACE,
+          ...(ver !== null ? { namespaceVersion: ver } : {})
+        });
+        if (remote && remote.hit && remote.value && typeof remote.value === 'object') {
+          if (this._mutationEpoch === resolveEpoch) {
+            const ttl = Number.isFinite(remote.ttlMs) && remote.ttlMs > 0
+              ? Math.min(this._ttlMs, remote.ttlMs)
+              : this._ttlMs;
+            this._cache.set(cacheKey, {
+              value: JSON.parse(JSON.stringify(remote.value)),
+              expiresAt: Date.now() + ttl,
+              plant: remote.value.plant || plant,
+              warehouse: remote.value.warehouse || warehouse
+            });
+          }
+          return JSON.parse(JSON.stringify(remote.value));
+        }
+        if (remote && remote.namespaceVersion !== undefined && remote.namespaceVersion !== null) {
+          capturedVersion = String(remote.namespaceVersion);
+        }
       }
     }
 
@@ -248,13 +331,21 @@ class BusinessConfigResolver {
     result.materialTypes = result.salesMaterialTypes;
 
     // Cache the resolved authentic configuration (if no request overrides were applied)
-    if (!hasOverrides && this._ttlMs > 0) {
+    if (!hasOverrides && this._ttlMs > 0 && this._mutationEpoch === resolveEpoch) {
+      const copy = JSON.parse(JSON.stringify(result));
       this._cache.set(cacheKey, {
-        value: JSON.parse(JSON.stringify(result)),
+        value: copy,
         expiresAt: Date.now() + this._ttlMs,
         plant: result.plant || plant,
         warehouse: result.warehouse || warehouse
       });
+      const supportsVersions = l2 && typeof l2.getNamespaceVersion === 'function';
+      if (l2 && (!supportsVersions || capturedVersion !== null)) {
+        await l2.set(cacheKey, copy, this._ttlMs, {
+          namespace: REDIS_NAMESPACE,
+          ...(capturedVersion !== null ? { namespaceVersion: capturedVersion } : {})
+        });
+      }
     }
 
     return result;

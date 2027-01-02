@@ -161,10 +161,18 @@ describe('server.js bootstrap, served, shutdown, and startServer lifecycle', () 
 
   test('served: the password store is connected before the server listens, and closed at shutdown', async () => {
     jest.resetModules();
-    Object.assign(process.env, { NODE_ENV: 'test', SESSION_PASSWORD_KEY: 'a'.repeat(64), SESSION_STORE_PASSWORD: 'b'.repeat(32) });
+    Object.assign(process.env, {
+      NODE_ENV: 'test',
+      SESSION_PASSWORD_KEY: 'a'.repeat(64),
+      SESSION_STORE_PASSWORD: 'b'.repeat(32),
+      REDIS_URL: 'redis://cache.example.invalid:6379'
+    });
     const steps = [];
     const fake = { connect: jest.fn(async () => { await null; steps.push('connected'); }), close: jest.fn() };
     jest.spyOn(require('../../srv/auth/sessionPasswordStore'), 'createSessionPasswordStore').mockReturnValue(fake);
+    const fakeRedis = { healthStatus: () => 'UP', close: jest.fn() };
+    const initRedis = jest.spyOn(require('../../srv/common/redisCache'), 'initSharedRedisCache').mockResolvedValue(fakeRedis);
+    const closeRedis = jest.spyOn(require('../../srv/common/redisCache'), 'closeSharedRedisCache').mockImplementation(() => {});
     const cds = require('@sap/cds');
     const listeners = {};
     jest.spyOn(cds, 'on').mockImplementation((event, fn) => {
@@ -181,8 +189,10 @@ describe('server.js bootstrap, served, shutdown, and startServer lifecycle', () 
       steps.push('served');
       expect(steps).toEqual(['connected', 'served']);
       expect(sapSessionStore._passwords).toBe(fake);
+      expect(initRedis).toHaveBeenCalledTimes(1);
       for (const fn of listeners.shutdown) await fn();
       expect(fake.close).toHaveBeenCalledTimes(1);
+      expect(closeRedis).toHaveBeenCalledTimes(1);
     } finally {
       cds.db = origDb;
       sapSessionStore.usePersistence(null);

@@ -105,25 +105,79 @@
                     </f:FormContainer>
                     </f:formContainers>
                 </f:Form>
-                <List
+                <Table
                     id="userDetailRoles"
-                    headerText="{i18n>adminDetailRoles} ({adminView>/selectedUser/roleCount})"
                     noDataText="{i18n>adminDetailNoRoles}"
                     growing="true"
                     growingThreshold="10"
                     items="{adminView>/selectedUser/roles}">
-                    <StandardListItem
-                        title="{adminView>name}"
-                        description="{adminView>description}"
-                        info="{parts: ['adminView>validFrom', 'adminView>validTo'], formatter: '.formatAdminValidity'}" />
-                </List>
+                    <headerToolbar>
+                        <OverflowToolbar>
+                            <Title text="{i18n>adminDetailRoles} ({adminView>/selectedUser/roleCount})" level="H4" />
+                            <ToolbarSpacer />
+                            <Button
+                                id="btnAssignUserRole"
+                                text="{i18n>adminRoleBtnAssign}"
+                                icon="sap-icon://add"
+                                type="Emphasized"
+                                enabled="{= !!${adminView>/selectedUser/rolesVersion} &amp;&amp; ${adminView>/selectedUser/protectedReason} !== 'self' &amp;&amp; ${adminView>/selectedUser/protectedReason} !== 'connection' }"
+                                tooltip="{i18n>adminRoleBtnAssignTooltip}"
+                                press=".onOpenAssignRoleDialog" />
+                        </OverflowToolbar>
+                    </headerToolbar>
+                    <columns>
+                        <Column>
+                            <Text text="{i18n>adminRoleColRole}" />
+                        </Column>
+                        <Column width="7rem" minScreenWidth="Tablet" demandPopin="true">
+                            <Text text="{i18n>adminRoleColSource}" />
+                        </Column>
+                        <Column width="10.5rem" minScreenWidth="Tablet" demandPopin="true">
+                            <Text text="{i18n>adminRoleColValidity}" />
+                        </Column>
+                        <Column width="6rem" hAlign="End">
+                            <Text text="{i18n>adminRoleColActions}" />
+                        </Column>
+                    </columns>
+                    <items>
+                        <ColumnListItem>
+                            <cells>
+                                <ObjectIdentifier
+                                    title="{adminView>name}"
+                                    text="{adminView>description}" />
+                                <ObjectStatus
+                                    text="{path: 'adminView>orgFlag', formatter: '.formatAdminRoleSource'}"
+                                    state="{path: 'adminView>orgFlag', formatter: '.formatAdminRoleSourceState'}" />
+                                <Text text="{parts: ['adminView>validFrom', 'adminView>validTo'], formatter: '.formatAdminValidity'}" />
+                                <HBox justifyContent="End" alignItems="Center">
+                                    <Button
+                                        icon="sap-icon://edit"
+                                        type="Transparent"
+                                        enabled="{= !${adminView>orgFlag} &amp;&amp; !!${adminView>/selectedUser/rolesVersion} &amp;&amp; ${adminView>/selectedUser/protectedReason} !== 'self' &amp;&amp; ${adminView>/selectedUser/protectedReason} !== 'connection' }"
+                                        tooltip="{= ${adminView>orgFlag} ? ${i18n>adminRoleIndirectReadOnly} : ${i18n>adminRoleBtnEditTooltip} }"
+                                        press=".onOpenEditRoleDialog" />
+                                    <Button
+                                        icon="sap-icon://delete"
+                                        type="Transparent"
+                                        enabled="{= !${adminView>orgFlag} &amp;&amp; !!${adminView>/selectedUser/rolesVersion} &amp;&amp; ${adminView>/selectedUser/protectedReason} !== 'self' &amp;&amp; ${adminView>/selectedUser/protectedReason} !== 'connection' }"
+                                        tooltip="{= ${adminView>orgFlag} ? ${i18n>adminRoleIndirectReadOnly} : ${i18n>adminRoleBtnRevokeTooltip} }"
+                                        press=".onRevokeUserRole" />
+                                </HBox>
+                            </cells>
+                        </ColumnListItem>
+                    </items>
+                </Table>
                 <List
                     id="userDetailProfiles"
-                    headerText="{i18n>adminDetailProfiles} ({adminView>/selectedUser/profileCount})"
                     noDataText="{i18n>adminDetailNoProfiles}"
                     growing="true"
                     growingThreshold="10"
                     items="{adminView>/selectedUser/profiles}">
+                    <headerToolbar>
+                        <OverflowToolbar>
+                            <Title text="{i18n>adminDetailProfiles} ({adminView>/selectedUser/profileCount})" level="H4" />
+                        </OverflowToolbar>
+                    </headerToolbar>
                     <StandardListItem
                         title="{adminView>name}"
                         description="{adminView>description}" />

@@ -1,8 +1,9 @@
 'use strict';
 
 const { checkAuthPreflight } = require('../../e2e/runAllE2E');
+const { checkAuthPreflight: sharedCheckAuthPreflight } = require('../../e2e/support/basicAuth');
 
-describe('runAllE2E.checkAuthPreflight', () => {
+describe('checkAuthPreflight', () => {
   const originalFetch = global.fetch;
 
   afterEach(() => {
@@ -24,6 +25,7 @@ describe('runAllE2E.checkAuthPreflight', () => {
     const res = await checkAuthPreflight('http://127.0.0.1:4004');
     expect(res.ok).toBe(false);
     expect(res.status).toBe(401);
+    expect(res.message).toMatch(/npm start/);
     expect(res.message).toMatch(/LOCAL_DEV_PASSWORD/);
     expect(res.message).toMatch(/NODE_ENV=development/);
   });
@@ -35,5 +37,15 @@ describe('runAllE2E.checkAuthPreflight', () => {
     expect(res.status).toBe(429);
     expect(res.message).toMatch(/429/);
     expect(res.message).toMatch(/15 minutes/);
+  });
+
+  test('shared helper normalizes trailing slashes and passes network errors through as status 0', async () => {
+    global.fetch = jest.fn().mockRejectedValue(new Error('ECONNREFUSED'));
+    const res = await sharedCheckAuthPreflight('http://127.0.0.1:4004///');
+    expect(res).toEqual({ ok: true, status: 0 });
+    expect(global.fetch).toHaveBeenCalledWith(
+      'http://127.0.0.1:4004/odata/v4/purchase-order/$metadata',
+      expect.any(Object)
+    );
   });
 });

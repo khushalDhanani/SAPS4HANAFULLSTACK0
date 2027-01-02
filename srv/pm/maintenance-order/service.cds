@@ -58,6 +58,9 @@ service MaintenanceOrderService @(path: '/odata/v4/maintenance-order') {
                   orderType: String(4),
                   priority: String(1),
                   status: String(4),
+                  createdBy: String(12),
+                  dateFrom: String(10),
+                  dateTo: String(10),
                   searchQuery: String(100),
                   top: Integer,
                   skip: Integer)                                                                returns MaintenanceOrderListResult;
@@ -474,6 +477,15 @@ service MaintenanceOrderService @(path: '/odata/v4/maintenance-order') {
         'MaintenanceViewer'
     ])
     function searchCostCenters(query: String(40), controllingArea: String(4))                   returns array of ValueHelpOption;
+
+    // Read-only: SAP users (code + full name) for Created By filter value help.
+    @(requires: [
+        'Viewer',
+        'Admin',
+        'MaintenanceUser',
+        'MaintenanceViewer'
+    ])
+    function searchUsers(query: String(40))                                                     returns array of ValueHelpOption;
 
     // ─── Supplier Drawing Upload & Tag Number Management ─────────────────────
 

@@ -45,10 +45,12 @@ describe('Integration: /health/live, /health/ready and /health/dependencies', ()
         expect((await open('/health/ready')).data).toEqual({ status: 'UP' });
 
         const { data } = await open('/health/dependencies');
-        expect(Object.keys(data.dependencies).sort()).toEqual(['database', 'rfcSdk', 's4Destination', 'sapOData', 'sapSync']);
+        expect(Object.keys(data.dependencies).sort()).toEqual(['database', 'redis', 'rfcSdk', 's4Destination', 'sapOData', 'sapSync', 'sessionStore']);
         expect(data.dependencies.database).toBe('UP');
         // The test profile does not schedule the SAP sync (audit F-03).
         expect(data.dependencies.sapSync).toBe('DISABLED');
+        expect(data.dependencies.redis).toBe('DISABLED');
+        expect(data.dependencies.sessionStore).toBe('DISABLED');
         expect(data.dependencies.sapOData).toBe('NOT_CHECKED');
         expect(['CONFIGURED', 'NOT_CONFIGURED']).toContain(data.dependencies.s4Destination);
         expect(data.dependencies.rfcSdk).toBe(RfcClient.isAvailable() ? 'UP' : 'DOWN');
@@ -75,7 +77,9 @@ describe('health endpoints with controlled checks', () => {
                 database: async () => { calls++; return state.database; },
                 s4Destination: async () => state.s4Destination,
                 rfcSdk: () => state.rfcSdk,
-                sapSync: async () => state.sapSync
+                sapSync: async () => state.sapSync,
+                redis: async () => state.redis,
+                sessionStore: async () => state.sessionStore
             }
         });
         server = app.listen(0, '127.0.0.1', () => {
@@ -87,7 +91,7 @@ describe('health endpoints with controlled checks', () => {
     beforeEach(() => {
         clock = (clock || 0) + 5000; // past the cache
         calls = 0;
-        state = { database: 'UP', s4Destination: 'CONFIGURED', rfcSdk: 'UP', sapSync: 'FRESH' };
+        state = { database: 'UP', s4Destination: 'CONFIGURED', rfcSdk: 'UP', sapSync: 'FRESH', redis: 'UP', sessionStore: 'UP' };
     });
     const get = (path) => axios.get(base + path, { validateStatus: () => true });
 
@@ -119,6 +123,31 @@ describe('health endpoints with controlled checks', () => {
             state.sapSync = sapSync;
             expect((await get('/health/dependencies')).data.status).toBe('UP');
         }
+    });
+
+    it('a DOWN redis cache or sessionStore degrades /health/dependencies distinctly while /health/ready stays UP', async () => {
+        for (const [redis, sessionStore] of [['DOWN', 'UP'], ['UP', 'DOWN'], ['DOWN', 'DOWN']]) {
+            clock += 5000;
+            state.redis = redis;
+            state.sessionStore = sessionStore;
+            const deps = await get('/health/dependencies');
+            expect(deps.data).toMatchObject({ status: 'DEGRADED', dependencies: { redis, sessionStore } });
+            expect((await get('/health/ready')).status).toBe(200);
+        }
+        for (const [redis, sessionStore] of [['UP', 'UP'], ['DISABLED', 'DISABLED'], ['UP', 'DISABLED'], ['DISABLED', 'UP']]) {
+            clock += 5000;
+            state.redis = redis;
+            state.sessionStore = sessionStore;
+            const deps = await get('/health/dependencies');
+            expect(deps.data).toMatchObject({ status: 'UP', dependencies: { redis, sessionStore } });
+        }
+    });
+
+    it('coalesces concurrent /health/dependencies probes on an expired cache', async () => {
+        clock += 5000;
+        const responses = await Promise.all(Array.from({ length: 10 }, () => get('/health/dependencies')));
+        expect(responses.every((r) => r.status === 200 && r.data.status === 'UP')).toBe(true);
+        expect(calls).toBe(1);
     });
 
     it('all up reports UP, and repeated calls inside the cache window run the checks once', async () => {

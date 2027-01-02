@@ -38,8 +38,9 @@ describe('UserManagementService wiring', () => {
     const svc = fakeService();
     await svc.init();
     expect(Object.keys(svc.handlers).sort()).toEqual([
-      'getBulkLockEmailStatus', 'getLockMonitor', 'getPasswordExpiryList', 'getPasswordExpiryMonitor', 'getPasswordExpirySummary',
-      'getUserDetail', 'listUsers', 'lockUser', 'notifySapLock', 'runIntegrationDiagnostics', 'unlockUser'
+      'assignUserRole', 'getBulkLockEmailStatus', 'getLockMonitor', 'getPasswordExpiryList', 'getPasswordExpiryMonitor',
+      'getPasswordExpirySummary', 'getUserDetail', 'listAvailableRoles', 'listUsers', 'lockUser', 'notifySapLock',
+      'revokeUserRole', 'runIntegrationDiagnostics', 'unlockUser'
     ]);
     expect(svc.handlers.getLockMonitor()).toEqual({ status: 'ok' });
     expect(superInit).toHaveBeenCalled();
@@ -64,5 +65,16 @@ describe('UserManagementService wiring', () => {
   test('getBulkLockEmailStatus passes the run id to the notifier', async () => {
     const svc = fakeService();
     await expect(svc._handleBulkLockEmailStatus({ data: { bulkRunId: 'run-1' }, reject: jest.fn() })).resolves.toEqual({ bulkRunId: 'run-1' });
+  });
+
+  test('role handlers delegate cleanly through the service instance', async () => {
+    const svc = fakeService();
+    const adapter = { listAvailableRoles: jest.fn().mockResolvedValue([]) };
+    svc._getAdapter = () => adapter;
+    const req = { data: { search: 'Z_' }, reject: jest.fn((s, m) => Object.assign(new Error(m), { status: s })) };
+    await expect(svc._handleListAvailableRoles(req)).resolves.toEqual([]);
+    await svc._handleAssignUserRole({ data: {}, reject: req.reject });
+    await svc._handleRevokeUserRole({ data: {}, reject: req.reject });
+    expect(req.reject).toHaveBeenCalledTimes(2);
   });
 });

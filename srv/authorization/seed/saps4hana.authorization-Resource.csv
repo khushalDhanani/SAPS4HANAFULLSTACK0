@@ -62,7 +62,9 @@ SalesOrderService,sd,service
 SalesOrderService.createSalesOrder,sd,action
 SapLogsService,admin,service
 UserManagementService,admin,service
+UserManagementService.assignUserRole,admin,action
 UserManagementService.lockUser,admin,action
 UserManagementService.notifySapLock,admin,action
+UserManagementService.revokeUserRole,admin,action
 UserManagementService.unlockUser,admin,action
 DashboardService,dashboard,service

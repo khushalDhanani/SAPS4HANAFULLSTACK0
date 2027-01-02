@@ -367,9 +367,19 @@
     width: 100%;
 }
 
-.pmSearchField {
-    flex: 1 1 14rem;
+.pmSearchRow > .sapMFlexItem:first-child {
+    flex: 1 1 18rem;
     min-width: 0;
+}
+
+.pmSearchField {
+    width: 100%;
+    min-width: 0;
+}
+
+.pmSearchField .sapMSFF {
+    width: 100%;
+    max-width: none;
 }
 
 .pmStatusChips {
@@ -441,8 +451,8 @@
     .pmTouchPage .sapMSltLabel,
     .pmTouchDialog .sapMInputBaseInner,
     .pmTouchDialog .sapMSltLabel {
-        min-height: 2.625rem !important;
-        line-height: 2.625rem !important;
+        min-height: 2.75rem !important;
+        line-height: 2.75rem !important;
     }
     .pmTouchPage .sapMSFB,
     .pmTouchPage .sapMInputBaseIcon,
@@ -489,4 +499,10 @@
 /* Takes the focus only from code when the section changes (Dashboard.controller.js), so it shows no focus frame. */
 .dashboardSections:focus {
     outline: none;
+}
+
+/* Expand compact value-help icon hit area to match input height on PFCG role dialog */
+.pfcgRoleInput .sapMInputBaseIconContainer .sapMInputBaseIcon {
+    min-height: 1.625rem;
+    line-height: 1.625rem;
 }

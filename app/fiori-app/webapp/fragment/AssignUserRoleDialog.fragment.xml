@@ -1,0 +1,102 @@
+<core:FragmentDefinition
+    xmlns="sap.m"
+    xmlns:core="sap.ui.core"
+    xmlns:f="sap.ui.layout.form">
+    <Dialog
+        id="assignUserRoleDialog"
+        title="{= ${adminView>/roleDialog/mode} === 'edit' ? ${i18n>adminRoleDialogEditTitle} : ${i18n>adminRoleDialogAssignTitle} }"
+        contentWidth="34rem"
+        busy="{adminView>/roleDialog/busy}"
+        busyIndicatorDelay="0"
+        initialFocus="roleDialogValidFrom">
+        <content>
+            <MessageStrip
+                id="roleDialogError"
+                text="{adminView>/roleDialog/error}"
+                type="Error"
+                showIcon="true"
+                visible="{= !!${adminView>/roleDialog/error} }"
+                class="sapUiSmallMargin" />
+            <f:Form id="assignUserRoleForm" editable="true">
+                <f:layout>
+                    <f:ColumnLayout columnsM="1" columnsL="1" columnsXL="1" />
+                </f:layout>
+                <f:formContainers>
+                    <f:FormContainer>
+                        <f:formElements>
+                            <f:FormElement label="{i18n>adminDetailUsername}">
+                                <Text text="{adminView>/roleDialog/username}" />
+                            </f:FormElement>
+                            <f:FormElement label="{i18n>adminRoleFieldName}">
+                                <Input
+                                    id="roleDialogInput"
+                                    class="pfcgRoleInput"
+                                    value="{adminView>/roleDialog/roleName}"
+                                    description="{adminView>/roleDialog/roleDescription}"
+                                    placeholder="{i18n>adminRoleFieldNamePlaceholder}"
+                                    enabled="{= ${adminView>/roleDialog/mode} !== 'edit' }"
+                                    required="{= ${adminView>/roleDialog/mode} !== 'edit' }"
+                                    maxLength="30"
+                                    showValueHelp="true"
+                                    valueHelpRequest=".onRoleValueHelpRequest"
+                                    showSuggestion="true"
+                                    filterSuggests="false"
+                                    startSuggestion="1"
+                                    suggest=".onRoleSuggest"
+                                    suggestionItemSelected=".onRoleSuggestionSelected"
+                                    suggestionItems="{adminView>/roleSuggestions}">
+                                    <suggestionItems>
+                                        <core:ListItem
+                                            key="{adminView>name}"
+                                            text="{adminView>name}"
+                                            additionalText="{adminView>description}" />
+                                    </suggestionItems>
+                                </Input>
+                            </f:FormElement>
+                            <f:FormElement label="{i18n>adminRoleFieldValidFrom}">
+                                <DatePicker
+                                    id="roleDialogValidFrom"
+                                    value="{adminView>/roleDialog/validFrom}"
+                                    valueFormat="yyyyMMdd"
+                                    displayFormat="dd-MM-yyyy"
+                                    required="true" />
+                            </f:FormElement>
+                            <f:FormElement label="{i18n>adminRoleFieldValidTo}">
+                                <DatePicker
+                                    id="roleDialogValidTo"
+                                    value="{adminView>/roleDialog/validTo}"
+                                    valueFormat="yyyyMMdd"
+                                    displayFormat="dd-MM-yyyy"
+                                    required="true" />
+                            </f:FormElement>
+                            <f:FormElement label="{i18n>adminRoleFieldReason}">
+                                <TextArea
+                                    id="roleDialogReason"
+                                    value="{adminView>/roleDialog/reason}"
+                                    rows="3"
+                                    maxLength="500"
+                                    showExceededText="true"
+                                    width="100%" />
+                            </f:FormElement>
+                        </f:formElements>
+                    </f:FormContainer>
+                </f:formContainers>
+            </f:Form>
+        </content>
+        <beginButton>
+            <Button
+                id="btnConfirmAssignRole"
+                text="{= ${adminView>/roleDialog/mode} === 'edit' ? ${i18n>adminRoleBtnSave} : ${i18n>adminRoleBtnAssign} }"
+                type="Emphasized"
+                enabled="{= !${adminView>/roleDialog/busy} }"
+                press=".onConfirmAssignRole" />
+        </beginButton>
+        <endButton>
+            <Button
+                id="btnCancelAssignRole"
+                text="{i18n>adminDialogClose}"
+                enabled="{= !${adminView>/roleDialog/busy} }"
+                press=".onCloseAssignRoleDialog" />
+        </endButton>
+    </Dialog>
+</core:FragmentDefinition>

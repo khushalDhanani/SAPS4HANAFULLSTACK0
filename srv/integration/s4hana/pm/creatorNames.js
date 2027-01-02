@@ -67,4 +67,24 @@ async function orderCreatorNames({ rfc, client, cache }, orders) {
     return users.map((user) => names.get(user) || user);
 }
 
-module.exports = { orderCreatorNames, readUserNames };
+/** Searches SAP Users (READ-ONLY) via BAPI_USER_GETLIST, cached and filtered client-side. */
+async function searchSapUsers(rfc, cache, query = '') {
+    let allUsers = cache.get('users:all');
+    if (!allUsers) {
+        // Without WITH_USERNAME SAP leaves every name empty; without MAX_ROWS it returns all users.
+        const res = await rfc.call('BAPI_USER_GETLIST', { WITH_USERNAME: 'X' });
+        allUsers = (res?.USERLIST || []).map((u) => ({
+            code: String(u.USERNAME || '').trim(),
+            name: String(u.FULLNAME || [u.FIRSTNAME, u.LASTNAME].filter(Boolean).join(' ') || u.USERNAME || '').trim()
+        })).filter((u) => u.code);
+        cache.set('users:all', allUsers);
+    }
+
+    const q = String(query || '').trim().toUpperCase();
+    const filtered = q
+        ? allUsers.filter((u) => u.code.toUpperCase().includes(q) || u.name.toUpperCase().includes(q))
+        : allUsers;
+    return filtered.slice(0, 20);
+}
+
+module.exports = { orderCreatorNames, readUserNames, searchSapUsers, isScheduled, plainNumber };
