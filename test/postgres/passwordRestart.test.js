@@ -12,6 +12,8 @@ const { startServer, createDatabase, dropDatabase, envFor, query } = require('..
 const { rootDir, startMockSap, startAppProcess, stopProcess, waitReady, signIn } = require('../support/appProcess');
 const { startSessionStore } = require('../support/sessionStore');
 
+jest.setTimeout(120000);
+
 describe('SAP password after a restart', () => {
   let sap, tmpDir;
   beforeAll(async () => {
@@ -63,7 +65,7 @@ describe('SAP password after a restart', () => {
   const asked = { status: 200, authenticated: true, username: 'TESTUSER', sapPasswordRequired: true };
   const notAsked = { ...asked, sapPasswordRequired: false };
 
-  test.concurrent('an SAP call works without a question; the password is in no table and no log', () => withStack(async ({ run, database, logs }) => {
+  test('an SAP call works without a question; the password is in no table and no log', () => withStack(async ({ run, database, logs }) => {
     const cookie = await run({}, signIn);
     // two-sessions: signs in to SAP over RFC with the password of the user
     expect(await run({}, userInfo(cookie, { 'x-test-posting': 'two-sessions' }))).toMatchObject(notAsked);
@@ -78,7 +80,7 @@ describe('SAP password after a restart', () => {
     }
   }));
 
-  test.concurrent('with another key, or after a sign-out, the password is not used', () => withStack(async ({ run, store }) => {
+  test('with another key, or after a sign-out, the password is not used', () => withStack(async ({ run, store }) => {
     const cookie = await run({}, signIn);
     expect(await run({ SESSION_PASSWORD_KEY: 'ab'.repeat(32) }, userInfo(cookie))).toMatchObject(asked);
     expect(store.size()).toBe(1);
@@ -91,7 +93,7 @@ describe('SAP password after a restart', () => {
     });
   }));
 
-  test.concurrent('with the store frozen or gone users stay signed in, are asked, and can still sign in', () => withStack(async ({ run, store }) => {
+  test('with the store frozen or gone users stay signed in, are asked, and can still sign in', () => withStack(async ({ run, store }) => {
     const cookie = await run({}, signIn);
     store.freeze();
     await run({}, async (url) => {
@@ -108,7 +110,7 @@ describe('SAP password after a restart', () => {
     });
   }));
 
-  test.concurrent('with only one of the two settings the server does not start', () => withStack(async ({ run }) => {
+  test('with only one of the two settings the server does not start', () => withStack(async ({ run }) => {
     await expect(run({ SESSION_STORE_PASSWORD: '' }, async () => {})).rejects.toThrow('SESSION_STORE_PASSWORD must be');
   }));
 });

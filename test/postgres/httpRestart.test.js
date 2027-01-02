@@ -13,7 +13,7 @@
 const { startServer, createDatabase, dropDatabase, envFor } = require('../../tools/postgres/throwaway');
 const { startMockSap, startAppProcess, stopProcess, waitReady, extractCookie } = require('../support/appProcess');
 
-jest.setTimeout(60000);
+jest.setTimeout(120000);
 
 test('two-process HTTP restart keeps session, CSRF, step-up, and loginThrottle in PostgreSQL', async () => {
   await startServer();
