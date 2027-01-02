@@ -24,6 +24,8 @@ const LOG = require('../common/logger')('auth');
 
 const DEFAULT_PATH = path.join(__dirname, 'permissions.json');
 const AUTH_NS = 'saps4hana.authorization';
+const VERSION_CHECK_TTL_MS = 250;
+const _versionCheckState = new WeakMap();
 
 /** Dashboard sections that are virtual tabs (not manifest routes), mapped to their governing read service. */
 const VIRTUAL_SECTION_ROUTES = Object.freeze([
@@ -250,15 +252,24 @@ async function _readEffectivePolicyMap(db, cache) {
 
   if (cache && typeof cache.getOrSet === 'function') {
     if (typeof cache.syncSharedVersion === 'function') {
-      try {
-        const policyEntity = _effectivePolicyEntity(db, 'AuthorizationPolicy');
-        const { SHARED_VERSION_POLICY_CODE } = require('./authorization/authorizationCache');
-        const runVer = (runner) => runner.run(cds.ql.SELECT.one.from(policyEntity).columns('version').where({ code: SHARED_VERSION_POLICY_CODE }));
-        const verRow = await ((db && typeof db.tx === 'function') ? db.tx({ user: cds.User.privileged }, runVer) : runVer(db));
-        cache.syncSharedVersion(verRow && verRow.version ? String(verRow.version) : null);
-      } catch (err) {
-        LOG.warn(`permissions: failed to read shared authz version: ${err.message}`);
-        throw err;
+      const now = Date.now();
+      const prevCheck = _versionCheckState.get(cache);
+      const cacheVersion = cache.version;
+      const shouldCheckVersion = !prevCheck ||
+        prevCheck.cacheVersion !== cacheVersion ||
+        (now - prevCheck.checkedAt) >= VERSION_CHECK_TTL_MS;
+      if (shouldCheckVersion) {
+        try {
+          const policyEntity = _effectivePolicyEntity(db, 'AuthorizationPolicy');
+          const { SHARED_VERSION_POLICY_CODE } = require('./authorization/authorizationCache');
+          const runVer = (runner) => runner.run(cds.ql.SELECT.one.from(policyEntity).columns('version').where({ code: SHARED_VERSION_POLICY_CODE }));
+          const verRow = await ((db && typeof db.tx === 'function') ? db.tx({ user: cds.User.privileged }, runVer) : runVer(db));
+          cache.syncSharedVersion(verRow && verRow.version ? String(verRow.version) : null);
+          _versionCheckState.set(cache, { checkedAt: Date.now(), cacheVersion: cache.version });
+        } catch (err) {
+          LOG.warn(`permissions: failed to read shared authz version: ${err.message}`);
+          throw err;
+        }
       }
     }
     return cache.getOrSet('effective-policy', '__catalog__', 'grants', load);
@@ -309,54 +320,55 @@ function _virtualAdminSectionRoutes(readRolesForService) {
   return VIRTUAL_SECTION_ROUTES.map(({ route, section, service }) => ({
     route,
     section,
-    roles: readRolesForService(service)
+    roles: readRolesForService(service),
+    open: false
   }));
 }
 
 /**
  * Effective route & virtual admin-section permissions for AuthService.getRouteAccess().
  * Includes `user-master` and `sap-logs` derived from UserManagementService and SapLogsService read rights
- * so the frontend holds zero hardcoded role arrays. Fails closed to [] on DB error in database/hybrid mode.
+ * so the frontend holds zero hardcoded role arrays. Fails closed (open: false, roles: []) on DB error in database/hybrid mode.
  */
 async function effectiveRouteAccess({ db = cds.db, cache = null, useDatabase } = {}) {
   const data = permissions();
   if (!_isDbPolicyEnforced(useDatabase)) {
     const readFor = (service) => expandImpliedReaders((data.services[service] && data.services[service].read) || []);
     const manifestRoutes = Object.entries(data.routes).map(([route, r]) => {
-      if (r.open) return { route, section: '', roles: [] };
+      if (r.open) return { route, section: '', roles: [], open: true };
       const read = readFor(r.service);
       const roles = r.action
         ? read.filter((role) => role === 'Admin' || data.actions[r.action].roles.includes(role))
         : read.slice();
-      return { route, section: r.section, roles };
+      return { route, section: r.section, roles, open: false };
     });
     return [...manifestRoutes, ..._virtualAdminSectionRoutes(readFor)];
   }
+  const failClosedRoutes = () => [
+    ...Object.entries(data.routes).map(([route, r]) => (
+      r.open ? { route, section: '', roles: [], open: true } : { route, section: r.section, roles: [], open: false }
+    )),
+    ...VIRTUAL_SECTION_ROUTES.map(({ route, section }) => ({ route, section, roles: [], open: false }))
+  ];
   if (!db || typeof db.run !== 'function') {
     LOG.warn('permissions: authorization DB unavailable; effectiveRouteAccess failing closed');
-    return [
-      ...Object.entries(data.routes).map(([route, r]) => ({ route, section: r.open ? '' : r.section, roles: [] })),
-      ...VIRTUAL_SECTION_ROUTES.map(({ route, section }) => ({ route, section, roles: [] }))
-    ];
+    return failClosedRoutes();
   }
   try {
     const grants = await _readEffectivePolicyMap(db, cache);
     const readFor = (service) => (grants[`read:${service}`] || []).slice();
     const manifestRoutes = Object.entries(data.routes).map(([route, r]) => {
-      if (r.open) return { route, section: '', roles: [] };
+      if (r.open) return { route, section: '', roles: [], open: true };
       const read = readFor(r.service);
-      if (!r.action) return { route, section: r.section, roles: read };
+      if (!r.action) return { route, section: r.section, roles: read, open: false };
       const actionEntry = data.actions[r.action];
       const canAct = new Set(_rolesWithAllExecuteTargets(grants, actionEntry && actionEntry.backend));
-      return { route, section: r.section, roles: read.filter((role) => canAct.has(role)) };
+      return { route, section: r.section, roles: read.filter((role) => canAct.has(role)), open: false };
     });
     return [...manifestRoutes, ..._virtualAdminSectionRoutes(readFor)];
   } catch (err) {
     LOG.warn(`permissions: effectiveRouteAccess failed closed: ${err.message}`);
-    return [
-      ...Object.entries(data.routes).map(([route, r]) => ({ route, section: r.open ? '' : r.section, roles: [] })),
-      ...VIRTUAL_SECTION_ROUTES.map(({ route, section }) => ({ route, section, roles: [] }))
-    ];
+    return failClosedRoutes();
   }
 }
 

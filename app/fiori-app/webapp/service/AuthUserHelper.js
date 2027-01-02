@@ -120,7 +120,7 @@ sap.ui.define([], function () {
                 return false;
             }
             if (this.ACTION_EXACT && this.ACTION_EXACT[sAction] === true) {
-                return this.hasAnyRole(oUser, aRoles);
+                return aRoles.length > 0 && this.hasAnyRole(oUser, aRoles);
             }
             return this.hasAnyRole(oUser, aRoles.concat(["Admin"]));
         },
@@ -147,9 +147,10 @@ sap.ui.define([], function () {
         ROUTE_ACCESS: {},
 
         /**
-         * Replaces ROUTE_ACCESS with the list from the backend.
+         * Replaces ROUTE_ACCESS with the list from the backend. Only entries with open=true open to any signed-in user;
+         * protected entries with empty roles fail closed.
          *
-         * @param {Array<{route: string, section: string, roles: string[]}>} aEntries
+         * @param {Array<{route: string, section: string, roles: string[], open?: boolean}>} aEntries
          */
         setRouteAccess: function (aEntries) {
             var oAccess = {};
@@ -157,7 +158,8 @@ sap.ui.define([], function () {
                 if (oEntry && typeof oEntry.route === "string" && Array.isArray(oEntry.roles)) {
                     oAccess[oEntry.route] = {
                         section: typeof oEntry.section === "string" ? oEntry.section : "",
-                        roles: oEntry.roles.filter(function (r) { return typeof r === "string"; })
+                        roles: oEntry.roles.filter(function (r) { return typeof r === "string"; }),
+                        open: oEntry.open === true
                     };
                 }
             });
@@ -165,7 +167,8 @@ sap.ui.define([], function () {
         },
 
         /**
-         * Whether the signed-in user may open the page of a route. An unknown route is refused (fail closed).
+         * Whether the signed-in user may open the page of a route. An unknown route, or a non-open route with empty
+         * roles, is refused (fail closed).
          *
          * @param {object} oUser
          * @param {string} sRoute
@@ -176,7 +179,7 @@ sap.ui.define([], function () {
             if (!oEntry || !oUser) {
                 return false;
             }
-            return oEntry.roles.length === 0 || this.hasAnyRole(oUser, oEntry.roles);
+            return oEntry.open === true || (oEntry.roles.length > 0 && this.hasAnyRole(oUser, oEntry.roles));
         },
 
         /**
