@@ -53,6 +53,8 @@ function generateCerts(dir) {
 
   makeServerCert('valid', 'DNS:localhost,IP:127.0.0.1');
   makeServerCert('mismatch', 'DNS:wrong-host.example.invalid');
+  // Valkey runs as uid 999 with --cap-drop ALL, so on Linux it also needs execute/read on the mounted directory itself.
+  fs.chmodSync(dir, 0o755);
   fs.chmodSync(caCrt, 0o644);
   return { caCrt };
 }
