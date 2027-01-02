@@ -359,17 +359,25 @@ describe('srv/authorization/userRoleSync (full cycle, retention, backoff, and sh
     // The very first run over HTTP is not a full sync either.
     await syncAt(httpReader, '09:58:00');
     expect((await readState()).lastFullSyncAt).toBeNull();
+    expect((await readState()).lastVerifiedFullSyncOkAt).toBeNull();
+    expect((await readState()).lastFullSyncStatus).toBe('');
 
     expect((await syncAt(rfcReader, '10:00:00')).transport).toBe('rfc_full');
-    const { lastFullSyncAt } = await readState();
+    const { lastFullSyncAt, lastVerifiedFullSyncOkAt } = await readState();
+    expect(lastVerifiedFullSyncOkAt).toBe('2026-12-29T10:00:00.000Z');
+    expect((await readState()).lastFullSyncStatus).toBe('ok');
     expect(isSapUserLifecycleBlocked(await readSapUserDirectoryEntry(db, 'UNLOCK_ME'))).toBe(true);
 
     uflag = 0;
     await syncAt(httpReader, '10:04:00');
     expect((await readState()).lastFullSyncAt).toBe(lastFullSyncAt);
+    expect((await readState()).lastVerifiedFullSyncOkAt).toBe(lastVerifiedFullSyncOkAt);
+    expect((await readState()).lastFullSyncStatus).toBe('ok');
     expect(isSapUserLifecycleBlocked(await readSapUserDirectoryEntry(db, 'UNLOCK_ME'))).toBe(true);
 
     expect((await syncAt(rfcReader, '10:06:00')).transport).toBe('rfc_full');
+    expect((await readState()).lastVerifiedFullSyncOkAt).toBe('2026-12-29T10:06:00.000Z');
+    expect((await readState()).lastFullSyncStatus).toBe('ok');
     expect(isSapUserLifecycleBlocked(await readSapUserDirectoryEntry(db, 'UNLOCK_ME'))).toBe(false);
   });
 
@@ -415,5 +423,6 @@ describe('srv/authorization/userRoleSync (full cycle, retention, backoff, and sh
     expect(dirRows.filter((r) => r.directoryStatus === 'DELETED')).toHaveLength(0);
     const state = await db.run(cds.ql.SELECT.one.from('saps4hana.authorization.SapSyncState'));
     expect(state.lastStatus).toBe('aborted_sharp_drop');
+    expect(state.lastFullSyncStatus).toBe('error');
   });
 });
