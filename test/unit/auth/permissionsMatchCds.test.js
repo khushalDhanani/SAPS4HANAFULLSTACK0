@@ -24,8 +24,11 @@ const WEBAPP = path.join(ROOT, 'app/fiori-app/webapp');
 const PERMISSIONS = loadPermissions(DEFAULT_PATH);
 
 const SECURITY_BASELINE_DIGESTS = {
-  'srv/auth/permissions.json': '9fae1bf22cb5946b8026c30304355764ce59bc87d51bc077b7010466805af2aa',
-  'srv/auth/permissions.js': 'a26c614c880d0939cea1ff432135ab0f336ca400ecb8dcc4f2dadaaf0b7240e8',
+  // Refreshed 2027-01-02 (D4/D5/D6):
+  // - srv/auth/permissions.json: 9fae1bf22cb5946b8026c30304355764ce59bc87d51bc077b7010466805af2aa -> 47a8c7fafdf87b4449d1ac56cb865288c5eea08a162164596d40cddd43b47e79 (ordersDueForDelivery section sd -> le)
+  // - srv/auth/permissions.js:   a26c614c880d0939cea1ff432135ab0f336ca400ecb8dcc4f2dadaaf0b7240e8 -> 1526fc5b1a133e64bf556f38815429e13bdd9ff3fcaf844583b35c026cf08d22 (DB-aware effectiveActionRoles/effectiveRouteAccess + virtual admin sections + expandImpliedReaders)
+  'srv/auth/permissions.json': '47a8c7fafdf87b4449d1ac56cb865288c5eea08a162164596d40cddd43b47e79',
+  'srv/auth/permissions.js': '1526fc5b1a133e64bf556f38815429e13bdd9ff3fcaf844583b35c026cf08d22',
   'config/role-map.json': '394163771265a2505d055212d6540a4ee4a01926b1d213702d4993e0c276ea7b',
   'config/role-scope.json': 'aad9d5714d71b20dc24b358c4156342fcc9f4ab570461e4899d6255da2e2ad8d',
   'srv/auth/appUsers.js': '743de7194382f4434720cc228e01a6360bb4da41e6c6783b02b557929efb9060',
@@ -254,7 +257,7 @@ describe('srv/auth/permissions.json "routes" covers every UI5 route (audit step 
     }
   });
 
-  test('every dashboard tile or button that opens a page is bound to that page permission', () => {
+  test('every dashboard tile or button that opens a page has visible= bound to that page permission', () => {
     const controller = fs.readFileSync(path.join(ROOT, 'app/fiori-app/webapp/controller/Dashboard.controller.js'), 'utf8');
     const handlerRoute = {};
     for (const m of controller.matchAll(/(onNavigateTo\w+): function \(\) \{ this\.getOwnerComponent\(\)\.getRouter\(\)\.navTo\("(\w+)"\)/g)) handlerRoute[m[1]] = m[2];
@@ -265,7 +268,8 @@ describe('srv/auth/permissions.json "routes" covers every UI5 route (audit step 
       const route = handlerRoute[m[1]];
       if (!route) continue;
       checked++;
-      if (!m[0].includes(`\${auth>/route/${route}}`) && !m[0].includes(`{auth>/route/${route}}`)) unbound.push(`${m[1]} -> ${route}`);
+      const hasVisible = new RegExp(`visible="\\{(?:=[^"}]*)?(?:\\$\\{)?auth>/route/${route}\\b`).test(m[0]);
+      if (!hasVisible && !m[0].includes('visible="false"')) unbound.push(`${m[1]} -> ${route}`);
     }
     expect(checked).toBeGreaterThan(15);
     expect(unbound).toEqual([]);
@@ -311,13 +315,16 @@ describe('the UI takes the write roles from the backend', () => {
     expect(helper.canOpenRoute(viewer, 'notARoute')).toBe(false);
     expect(helper.canOpenRoute(logsOnly, 'dashboard')).toBe(true);
     expect(helper.canOpenRoute(null, 'dashboard')).toBe(false);
-    expect(helper.sections(logsOnly)).toEqual({ mm: false, sd: false, ewm: false, pm: false, admin: false });
-    expect(helper.sections(viewer)).toEqual({ mm: true, sd: true, ewm: true, pm: true, admin: false });
-    expect(helper.sections({ scopes: ['MaintenanceUser'] })).toEqual({ mm: false, sd: false, ewm: false, pm: true, admin: false });
+    expect(helper.sections(logsOnly)).toEqual({ mm: false, sd: false, le: false, ewm: false, pm: false, admin: false, 'user-master': false, 'sap-logs': true });
+    expect(helper.sections(viewer)).toEqual({ mm: true, sd: true, le: true, ewm: true, pm: true, admin: false, 'user-master': false, 'sap-logs': false });
+    expect(helper.sections({ scopes: ['MaintenanceUser'] })).toEqual({ mm: false, sd: false, le: false, ewm: false, pm: true, admin: false, 'user-master': false, 'sap-logs': false });
+    expect(helper.sections({ scopes: ['WarehouseClerk'] })).toEqual({ mm: false, sd: false, le: true, ewm: true, pm: false, admin: false, 'user-master': false, 'sap-logs': false });
     expect(helper.sections({ scopes: ['Admin'] }).admin).toBe(false);
-    expect(helper.sections({ scopes: ['SecurityAdmin'] })).toEqual({ mm: false, sd: false, ewm: false, pm: false, admin: true });
-    expect(helper.sections({ scopes: ['SecurityAuditor'] })).toEqual({ mm: false, sd: false, ewm: false, pm: false, admin: true });
-    expect(helper.sections({ scopes: ['BusinessAdmin'] })).toEqual({ mm: false, sd: false, ewm: false, pm: false, admin: true });
+    expect(helper.sections({ scopes: ['Admin'] })['user-master']).toBe(true);
+    expect(helper.sections({ scopes: ['Admin'] })['sap-logs']).toBe(true);
+    expect(helper.sections({ scopes: ['SecurityAdmin'] })).toEqual({ mm: false, sd: false, le: false, ewm: false, pm: false, admin: true, 'user-master': false, 'sap-logs': false });
+    expect(helper.sections({ scopes: ['SecurityAuditor'] })).toEqual({ mm: false, sd: false, le: false, ewm: false, pm: false, admin: true, 'user-master': false, 'sap-logs': false });
+    expect(helper.sections({ scopes: ['BusinessAdmin'] })).toEqual({ mm: false, sd: false, le: false, ewm: false, pm: false, admin: true, 'user-master': false, 'sap-logs': false });
     expect(helper.canOpenRoute({ scopes: ['Admin'] }, 'roleRights')).toBe(false);
     expect(helper.canOpenRoute({ scopes: ['SecurityAdmin'] }, 'roleRights')).toBe(true);
     expect(helper.canOpenRoute({ scopes: ['SecurityAuditor'] }, 'roleRights')).toBe(true);

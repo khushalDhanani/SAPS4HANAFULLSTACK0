@@ -339,7 +339,9 @@ sap.ui.define([
                     that._oModel.setProperty("/rememberMe", Boolean(bRememberMe));
                     if (bRememberMe) that._oModel.setProperty("/savedUsername", oUserSession.username);
                     that.syncModelHeaders();
-                    resolve(oUserSession);
+                    that.loadPermissions().then(function () {
+                        resolve(oUserSession);
+                    });
                 }).catch(function (err) {
                     if (oLoginSpan) LoginPerformanceDiagnostics.record(oLoginSpan.operation, oLoginSpan, "failure", LoginPerformanceDiagnostics.errorDetails(err));
                     LoginPerformanceDiagnostics.clearJourney();

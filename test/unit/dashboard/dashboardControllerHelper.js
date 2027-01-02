@@ -86,11 +86,17 @@ const fullPayload = (overrides = {}) => {
     return Object.assign(payload, overrides);
 };
 
-const makeAuthModel = (bAuth) => {
+const makeAuthModel = (bAuth, mSections = null) => {
     const listeners = [];
     return {
         value: bAuth,
-        getProperty: function () { return this.value; },
+        sections: mSections,
+        getProperty: function (p) {
+            if (p && p.indexOf('/section/') === 0 && this.sections) {
+                return this.sections[p.slice('/section/'.length)] === true;
+            }
+            return this.value;
+        },
         bindProperty: jest.fn(() => ({
             attachChange: (fn, ctx) => listeners.push(fn.bind(ctx)),
             detachChange: jest.fn()

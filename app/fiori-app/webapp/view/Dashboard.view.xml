@@ -35,10 +35,19 @@
                             <VBox class="sapUiSmallMarginTop">
                                 <Title text="{i18n>tabOverviewTitle}" level="H3" titleStyle="H4" class="sapUiSmallMarginBottom" />
 
+                                <MessageStrip
+                                    id="dashboardNoModulesStrip"
+                                    type="Information"
+                                    showIcon="true"
+                                    text="{i18n>dashboardNoModulesText}"
+                                    visible="{= ${auth>/section/mm} !== true &amp;&amp; ${auth>/section/sd} !== true &amp;&amp; ${auth>/section/le} !== true &amp;&amp; ${auth>/section/ewm} !== true &amp;&amp; ${auth>/section/pm} !== true &amp;&amp; ${auth>/section/user-master} !== true &amp;&amp; ${auth>/section/sap-logs} !== true &amp;&amp; ${auth>/section/admin} !== true }"
+                                    class="sapUiSmallMarginBottom" />
+
                                 <!-- Supply Chain & Sales -->
                                 <Panel
                                     id="panelCategorySupplyChain"
                                     headerText="{i18n>overviewCategorySupplyChain}"
+                                    visible="{= ${auth>/section/mm} === true || ${auth>/section/sd} === true || ${auth>/section/le} === true || ${auth>/section/ewm} === true }"
                                     class="sapUiSmallMarginBottom"
                                     expandable="true"
                                     expanded="true">
@@ -80,7 +89,10 @@
                                         </GenericTile>
 
                                         <GenericTile
-                                            id="tileOverviewCreateSalesOrder" state="{= ${auth>/route/createSalesOrder} === true ? 'Loaded' : 'Disabled' }" tooltip="{= ${auth>/route/createSalesOrder} === true ? '' : ${i18n>noPerm_sdCreateSalesOrder} }"
+                                            id="tileOverviewCreateSalesOrder"
+                                            visible="{auth>/route/createSalesOrder}"
+                                            state="{= ${auth>/route/createSalesOrder} === true ? 'Loaded' : 'Disabled' }"
+                                            tooltip="{= ${auth>/route/createSalesOrder} === true ? '' : ${i18n>noPerm_sdCreateSalesOrder} }"
                                             header="{i18n>dashCreateSalesOrder}"
                                             subheader="{i18n>dashNewOrderVA01}"
                                             press=".onNavigateToCreateSalesOrder"
@@ -139,6 +151,87 @@
                                         </GenericTile>
                                     </HBox>
                                 </Panel>
+
+                                <!-- Plant Maintenance -->
+                                <Panel
+                                    id="panelCategoryPM"
+                                    headerText="{i18n>overviewCategoryPM}"
+                                    visible="{auth>/section/pm}"
+                                    class="sapUiSmallMarginBottom"
+                                    expandable="true"
+                                    expanded="true">
+                                    <HBox wrap="Wrap" alignItems="Center" class="dashboardTileContainer">
+                                        <GenericTile
+                                            id="tileOverviewMaintOrders"
+                                            visible="{auth>/route/maintenanceOrders}"
+                                            header="{i18n>tileMaintOrdersTitle}"
+                                            subheader="{i18n>tileMaintOrdersSub}"
+                                            press=".onNavigateToMaintenanceOrders"
+                                            state="{path: 'dashboardView>/maintenanceOrderCount', formatter: '.formatTileState'}"
+                                            class="sapUiTinyMarginEnd sapUiTinyMarginBottom">
+                                            <TileContent unit="{i18n>tileMaintOrdersUnit}">
+                                                <NumericContent truncateValueTo="10" nullifyValue="false" value="{path: 'dashboardView>/maintenanceOrderCount', formatter: '.formatMetricValue'}" icon="sap-icon://technical-object" valueColor="Neutral" />
+                                            </TileContent>
+                                        </GenericTile>
+                                        <GenericTile
+                                            id="tileOverviewMaintNotifs"
+                                            visible="{auth>/route/maintenanceNotifications}"
+                                            header="{i18n>tileMaintNotifsTitle}"
+                                            subheader="{i18n>tileMaintNotifsSub}"
+                                            press=".onNavigateToMaintNotifs"
+                                            state="{path: 'dashboardView>/maintenanceNotificationCount', formatter: '.formatTileState'}"
+                                            class="sapUiTinyMarginEnd sapUiTinyMarginBottom">
+                                            <TileContent unit="{i18n>tileMaintNotifsUnit}">
+                                                <NumericContent truncateValueTo="10" nullifyValue="false" value="{path: 'dashboardView>/maintenanceNotificationCount', formatter: '.formatMetricValue'}" icon="sap-icon://notification-2" valueColor="Neutral" />
+                                            </TileContent>
+                                        </GenericTile>
+                                    </HBox>
+                                </Panel>
+
+                                <!-- Administration -->
+                                <Panel
+                                    id="panelCategoryAdmin"
+                                    headerText="{i18n>overviewCategoryAdmin}"
+                                    visible="{= ${auth>/section/user-master} === true || ${auth>/section/sap-logs} === true || ${auth>/section/admin} === true }"
+                                    class="sapUiSmallMarginBottom"
+                                    expandable="true"
+                                    expanded="true">
+                                    <HBox wrap="Wrap" alignItems="Center" class="dashboardTileContainer">
+                                        <GenericTile
+                                            id="tileOverviewUserMaster"
+                                            visible="{auth>/section/user-master}"
+                                            header="{i18n>tabUserMasterTitle}"
+                                            subheader="{i18n>adminUserMasterTileSub}"
+                                            press=".onNavigateToUserMaster"
+                                            class="sapUiTinyMarginEnd sapUiTinyMarginBottom">
+                                            <TileContent unit="{i18n>dashAction}">
+                                                <NumericContent nullifyValue="false" icon="sap-icon://group" valueColor="Neutral" />
+                                            </TileContent>
+                                        </GenericTile>
+                                        <GenericTile
+                                            id="tileOverviewSapLogs"
+                                            visible="{auth>/section/sap-logs}"
+                                            header="{i18n>tabSapLogsTitle}"
+                                            subheader="{i18n>adminSapLogsTileSub}"
+                                            press=".onNavigateToSapLogs"
+                                            class="sapUiTinyMarginEnd sapUiTinyMarginBottom">
+                                            <TileContent unit="{i18n>dashAction}">
+                                                <NumericContent nullifyValue="false" icon="sap-icon://log" valueColor="Neutral" />
+                                            </TileContent>
+                                        </GenericTile>
+                                        <GenericTile
+                                            id="tileOverviewRoleRights"
+                                            visible="{auth>/route/roleRights}"
+                                            header="{i18n>tabRoleRightsTitle}"
+                                            subheader="{i18n>adminRoleRightsTileSub}"
+                                            press=".onNavigateToRoleRights"
+                                            class="sapUiTinyMarginEnd sapUiTinyMarginBottom">
+                                            <TileContent unit="{i18n>dashAction}">
+                                                <NumericContent nullifyValue="false" icon="sap-icon://role" valueColor="Neutral" />
+                                            </TileContent>
+                                        </GenericTile>
+                                    </HBox>
+                                </Panel>
                             </VBox>
                         </VBox>
 
@@ -152,7 +245,7 @@
                                         <Text text="{i18n>tabMMSubheading}" class="textMuted" />
                                     </VBox>
                                     <HBox wrap="Wrap" class="sapUiTinyMarginBottom dashboardTabActions">
-                                        <Button id="btnMMCreatePO" enabled="{= ${auth>/route/createPurchaseOrder} === true }" tooltip="{= ${auth>/route/createPurchaseOrder} === true ? '' : ${i18n>noPerm_mmCreatePurchaseOrder} }" text="{i18n>dashboardModuleMMCreate}" icon="sap-icon://add" type="Emphasized" press=".onNavigateToCreatePO" class="sapUiTinyMarginEnd sapUiTinyMarginBottom" />
+                                        <Button id="btnMMCreatePO" visible="{auth>/route/createPurchaseOrder}" enabled="{= ${auth>/route/createPurchaseOrder} === true }" tooltip="{= ${auth>/route/createPurchaseOrder} === true ? '' : ${i18n>noPerm_mmCreatePurchaseOrder} }" text="{i18n>dashboardModuleMMCreate}" icon="sap-icon://add" type="Emphasized" press=".onNavigateToCreatePO" class="sapUiTinyMarginEnd sapUiTinyMarginBottom" />
                                         <Button id="btnMMManagePOs" visible="{auth>/route/purchaseOrders}" text="{i18n>dashboardModuleMMAction}" icon="sap-icon://open-folder" type="Default" press=".onNavigateToPurchaseOrders" class="sapUiTinyMarginBottom" />
                                     </HBox>
                                 </HBox>
@@ -191,7 +284,7 @@
                                             <NumericContent truncateValueTo="10" nullifyValue="false" value="{path: 'dashboardView>/totalSalesOrderCount', formatter: '.formatMetricValue'}" icon="sap-icon://sales-document" valueColor="Neutral" />
                                         </TileContent>
                                     </GenericTile>
-                                    <GenericTile id="tileSDCreateOrder" state="{= ${auth>/route/createSalesOrder} === true ? 'Loaded' : 'Disabled' }" tooltip="{= ${auth>/route/createSalesOrder} === true ? '' : ${i18n>noPerm_sdCreateSalesOrder} }" header="{i18n>dashCreateSalesOrder}" subheader="{i18n>dashNewSalesOrderVA01}" press=".onNavigateToCreateSalesOrder" class="sapUiTinyMarginEnd sapUiTinyMarginBottom">
+                                    <GenericTile id="tileSDCreateOrder" visible="{auth>/route/createSalesOrder}" state="{= ${auth>/route/createSalesOrder} === true ? 'Loaded' : 'Disabled' }" tooltip="{= ${auth>/route/createSalesOrder} === true ? '' : ${i18n>noPerm_sdCreateSalesOrder} }" header="{i18n>dashCreateSalesOrder}" subheader="{i18n>dashNewSalesOrderVA01}" press=".onNavigateToCreateSalesOrder" class="sapUiTinyMarginEnd sapUiTinyMarginBottom">
                                         <TileContent unit="{i18n>dashAction}">
                                             <NumericContent nullifyValue="false" icon="sap-icon://add" valueColor="Neutral" />
                                         </TileContent>
@@ -212,11 +305,6 @@
                                             <NumericContent truncateValueTo="10" nullifyValue="false" value="{path: 'dashboardView>/customerCount', formatter: '.formatMetricValue'}" icon="sap-icon://customer" valueColor="Neutral" />
                                         </TileContent>
                                     </GenericTile>
-                                    <GenericTile id="tileSDOrdersDueForDelivery" visible="{auth>/route/ordersDueForDelivery}" header="{i18n>tileOrdersDueForDeliveryTitle}" subheader="{i18n>tileOrdersDueForDeliverySub}" press=".onNavigateToOrdersDueForDelivery" state="{path: 'dashboardView>/ordersDueCount', formatter: '.formatTileState'}" class="sapUiTinyMarginEnd sapUiTinyMarginBottom">
-                                        <TileContent unit="{i18n>tileOrdersDueForDeliveryUnit}">
-                                            <NumericContent truncateValueTo="10" nullifyValue="false" value="{path: 'dashboardView>/ordersDueCount', formatter: '.formatMetricValue'}" icon="sap-icon://shipping-status" valueColor="Neutral" />
-                                        </TileContent>
-                                    </GenericTile>
                                     <GenericTile id="tileSDCustomerInvoices" visible="{auth>/route/customerInvoices}" header="{i18n>tileCustomerInvoicesTitle}" subheader="{i18n>tileCustomerInvoicesSub}" press=".onNavigateToCustomerInvoices" state="{path: 'dashboardView>/customerInvoiceCount', formatter: '.formatTileState'}" class="sapUiTinyMarginEnd sapUiTinyMarginBottom">
                                         <TileContent unit="{i18n>tileCustomerInvoicesUnit}">
                                             <NumericContent truncateValueTo="10" nullifyValue="false" value="{path: 'dashboardView>/customerInvoiceCount', formatter: '.formatMetricValue'}" icon="sap-icon://money-bills" valueColor="Neutral" />
@@ -225,6 +313,23 @@
                                     <GenericTile id="tileSDCustomerReturns" visible="{auth>/route/customerReturns}" header="{i18n>tileCustomerReturnsTitle}" subheader="{i18n>tileCustomerReturnsSub}" press=".onNavigateToCustomerReturns" state="{path: 'dashboardView>/customerReturnCount', formatter: '.formatTileState'}" class="sapUiTinyMarginEnd sapUiTinyMarginBottom">
                                         <TileContent unit="{i18n>tileCustomerReturnsUnit}">
                                             <NumericContent truncateValueTo="10" nullifyValue="false" value="{path: 'dashboardView>/customerReturnCount', formatter: '.formatMetricValue'}" icon="sap-icon://undo" valueColor="Neutral" />
+                                        </TileContent>
+                                    </GenericTile>
+                                </HBox>
+                            </VBox>
+                        </VBox>
+
+                        <!-- LOGISTICS (LE) -->
+                        <VBox id="sectionLE" visible="{= ${dashboardView>/selectedTab} === 'le' }">
+                            <VBox class="sapUiSmallMarginTop">
+                                <VBox class="sapUiTinyMarginBottom">
+                                    <Title text="{i18n>tabLEHeading}" level="H3" titleStyle="H4" />
+                                    <Text text="{i18n>tabLESubheading}" class="textMuted" />
+                                </VBox>
+                                <HBox wrap="Wrap" class="dashboardTileContainer sapUiTinyMarginBottom">
+                                    <GenericTile id="tileLEOrdersDueForDelivery" visible="{auth>/route/ordersDueForDelivery}" header="{i18n>tileOrdersDueForDeliveryTitle}" subheader="{i18n>tileOrdersDueForDeliverySub}" press=".onNavigateToOrdersDueForDelivery" state="{path: 'dashboardView>/ordersDueCount', formatter: '.formatTileState'}" class="sapUiTinyMarginEnd sapUiTinyMarginBottom">
+                                        <TileContent unit="{i18n>tileOrdersDueForDeliveryUnit}">
+                                            <NumericContent truncateValueTo="10" nullifyValue="false" value="{path: 'dashboardView>/ordersDueCount', formatter: '.formatMetricValue'}" icon="sap-icon://shipping-status" valueColor="Neutral" />
                                         </TileContent>
                                     </GenericTile>
                                 </HBox>

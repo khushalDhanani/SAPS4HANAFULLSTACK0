@@ -161,7 +161,7 @@ async function verifySidebar(baseUrl) {
         if (metricsCalls === beforeReturn) back.push('figures were not reloaded on returning from another screen');
         step(errors, details, 'The highlighted item returns from a screen to its section', back);
 
-        for (const [hash, key] of [['mm/purchase-orders/create', 'mm'], ['sd/sales-orders', 'sd'], ['le/orders-due', 'sd'], ['wm/handling-unit', 'ewm']]) {
+        for (const [hash, key] of [['mm/purchase-orders/create', 'mm'], ['sd/sales-orders', 'sd'], ['le/orders-due', 'le'], ['wm/handling-unit', 'ewm']]) {
             await openHash(session, hash);
             step(errors, details, `Direct URL ${hash} highlights ${key}`, (await expectState(hash, key)).problems);
         }

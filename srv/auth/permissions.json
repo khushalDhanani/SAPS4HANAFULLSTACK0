@@ -80,7 +80,7 @@
     "salesInquiryDetail": { "section": "sd", "service": "SalesInquiryService" },
     "salesOrders": { "section": "sd", "service": "SalesOrderService" },
     "createSalesOrder": { "section": "sd", "service": "SalesOrderService", "action": "sdCreateSalesOrder" },
-    "ordersDueForDelivery": { "section": "sd", "service": "OutboundDeliveryService" },
+    "ordersDueForDelivery": { "section": "le", "service": "OutboundDeliveryService" },
     "customerInvoices": { "section": "sd", "service": "CustomerInvoiceService" },
     "customerReturns": { "section": "sd", "service": "CustomerReturnService" },
     "createCustomerReturn": { "section": "sd", "service": "CustomerReturnService", "action": "sdCreateCustomerReturn" },

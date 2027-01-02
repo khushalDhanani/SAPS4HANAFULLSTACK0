@@ -25,7 +25,7 @@ const {
 const sapSessionStore = require("./auth/sapSessionStore");
 const sessionCookie = require("./auth/sessionCookie");
 const LOG = require("./common/logger")("auth");
-const { actionRoles, routeAccess, withImpliedRoles } = require("./auth/permissions");
+const { effectiveActionRoles, effectiveRouteAccess, withImpliedRoles } = require("./auth/permissions");
 const loginPerfDiagnostics = require('./common/loginPerfDiagnostics');
 
 const SIGN_IN_UNAVAILABLE = "Sign-in is temporarily unavailable. Please try again in a few minutes.";
@@ -98,8 +98,8 @@ module.exports = class AuthServiceHandler extends cds.ApplicationService {
       return this._pmAdapter.getAuthorizedNotificationTypes(sUser);
     };
     this.on("getUserInfo", this._handleGetUserInfo.bind(this));
-    this.on("getPermissions", () => Object.entries(actionRoles()).map(([action, roles]) => ({ action, roles })));
-    this.on("getRouteAccess", () => routeAccess());
+    this.on("getPermissions", () => effectiveActionRoles({ db: cds.db || this.db, cache: getSharedAuthorizationCache() }));
+    this.on("getRouteAccess", () => effectiveRouteAccess({ db: cds.db || this.db, cache: getSharedAuthorizationCache() }));
     this.on("login", (req) => {
       const httpReq = req.http?.req || req._?.req;
       const diagnosticContext = loginPerfDiagnostics.contextFromRequest(httpReq);
