@@ -293,7 +293,7 @@ describe('capEnforcer RFC failure recovery without weakening fail-closed (D7)', 
     };
   }
 
-  test('stays suppressed with no sync or HTTP fallback, then recovers after a newer verified rfc_full sync', async () => {
+  test('stays suppressed with no sync or HTTP fallback, recovers after verified full sync, does not oscillate on HTTP degraded, and re-suppresses on failed full sync (D7, design-1-4)', async () => {
     const session = sapSessionStore.createSession({
       username: 'RECOVERUSER', password: 'test-only', sapRoleLookupUnavailable: true
     });
@@ -305,29 +305,45 @@ describe('capEnforcer RFC failure recovery without weakening fail-closed (D7)', 
     await applyDatabaseUserRolesMiddleware({ db, cache: new AuthorizationCache() })(req1, {}, () => {});
     expect(req1.user.is('MaintenanceUser')).toBe(false);
 
-    // 2. Older rfc_full -> stay suppressed
+    // 2. Older verified full sync -> stay suppressed
     await db.run(
-      `INSERT INTO saps4hana_authorization_SapSyncState (id, lastStatus, lastTransport, lastFullSyncAt) VALUES ('sap-user-sync', 'ok', 'rfc_full', '${sessionIsoBefore}')`
+      `INSERT INTO saps4hana_authorization_SapSyncState (id, lastStatus, lastTransport, lastFullSyncAt, lastFullSyncStatus, lastVerifiedFullSyncOkAt) VALUES ('sap-user-sync', 'ok', 'rfc_full', '${sessionIsoBefore}', 'ok', '${sessionIsoBefore}')`
     );
     const req2 = makeReq(session.sessionId);
     await applyDatabaseUserRolesMiddleware({ db, cache: new AuthorizationCache() })(req2, {}, () => {});
     expect(req2.user.is('MaintenanceUser')).toBe(false);
 
-    // 3. Newer HTTP fallback (unverified) -> stay suppressed
+    // 3. Newer HTTP fallback without verified full sync -> stay suppressed
     await db.run(
-      `UPDATE saps4hana_authorization_SapSyncState SET lastTransport = 'http_userservice', lastFullSyncAt = '${sessionIsoAfter}' WHERE id = 'sap-user-sync'`
+      `UPDATE saps4hana_authorization_SapSyncState SET lastStatus = 'degraded', lastTransport = 'http_userservice', lastFullSyncAt = '${sessionIsoAfter}' WHERE id = 'sap-user-sync'`
     );
     const req3 = makeReq(session.sessionId);
     await applyDatabaseUserRolesMiddleware({ db, cache: new AuthorizationCache() })(req3, {}, () => {});
     expect(req3.user.is('MaintenanceUser')).toBe(false);
 
-    // 4. Newer verified rfc_full -> recover SAP_SYNC role automatically
+    // 4. Newer verified full RFC sync -> recover SAP_SYNC role
     await db.run(
-      `UPDATE saps4hana_authorization_SapSyncState SET lastStatus = 'ok', lastTransport = 'rfc_full', lastFullSyncAt = '${sessionIsoAfter}' WHERE id = 'sap-user-sync'`
+      `UPDATE saps4hana_authorization_SapSyncState SET lastStatus = 'ok', lastTransport = 'rfc_full', lastFullSyncStatus = 'ok', lastVerifiedFullSyncOkAt = '${sessionIsoAfter}' WHERE id = 'sap-user-sync'`
     );
     const req4 = makeReq(session.sessionId);
     await applyDatabaseUserRolesMiddleware({ db, cache: new AuthorizationCache() })(req4, {}, () => {});
     expect(req4.user.is('MaintenanceUser')).toBe(true);
+
+    // 5. Subsequent degraded HTTP fallback preserves recovery (no oscillation)
+    await db.run(
+      "UPDATE saps4hana_authorization_SapSyncState SET lastStatus = 'degraded', lastTransport = 'http_userservice' WHERE id = 'sap-user-sync'"
+    );
+    const req5 = makeReq(session.sessionId);
+    await applyDatabaseUserRolesMiddleware({ db, cache: new AuthorizationCache() })(req5, {}, () => {});
+    expect(req5.user.is('MaintenanceUser')).toBe(true);
+
+    // 6. Subsequent failed full sync re-suppresses stale SAP_SYNC roles
+    await db.run(
+      "UPDATE saps4hana_authorization_SapSyncState SET lastStatus = 'failed', lastFullSyncStatus = 'error' WHERE id = 'sap-user-sync'"
+    );
+    const req6 = makeReq(session.sessionId);
+    await applyDatabaseUserRolesMiddleware({ db, cache: new AuthorizationCache() })(req6, {}, () => {});
+    expect(req6.user.is('MaintenanceUser')).toBe(false);
   });
 
   test('_resolveCallerRoles suppresses stale SAP_SYNC on readableResources and authorizeCapRequest (design-1-3)', async () => {
@@ -361,7 +377,7 @@ describe('capEnforcer RFC failure recovery without weakening fail-closed (D7)', 
     // Give RECOVERUSER a PLANT scope so database-mode scope enforcement on MaintenanceOrderService passes too.
     const sessionIsoAfter = new Date(Date.now() + 60 * 1000).toISOString();
     await db.run(
-      `INSERT INTO saps4hana_authorization_SapSyncState (id, lastStatus, lastTransport, lastFullSyncAt) VALUES ('sap-user-sync', 'ok', 'rfc_full', '${sessionIsoAfter}')`
+      `INSERT INTO saps4hana_authorization_SapSyncState (id, lastStatus, lastTransport, lastFullSyncAt, lastFullSyncStatus, lastVerifiedFullSyncOkAt) VALUES ('sap-user-sync', 'ok', 'rfc_full', '${sessionIsoAfter}', 'ok', '${sessionIsoAfter}')`
     );
     await db.run(
       "INSERT INTO saps4hana_authorization_UserScope (id, principalId, role_code, dimension, code, source, status, grantedAt, grantedBy) " +
