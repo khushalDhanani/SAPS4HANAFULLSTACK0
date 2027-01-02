@@ -75,15 +75,17 @@ service UserManagementService @(path: '/odata/v4/user-management') {
         protectedReason: String; // why the user cannot be locked: self, connection, type, or empty
         lastChangedTime: String; // LASTMODIFIED.MODTIME
         lastChangedBy: String;   // LASTMODIFIED.MODIFIER
+        rolesVersion : String;   // SHA-256 optimistic concurrency token over LASTMODIFIED + ACTIVITYGROUPS
         pwdLastChanged : String;
         pwdExpiresAt   : String;
         pwdDaysRemaining: Integer;
         pwdStatus      : String; // valid | expiring_soon | expired | initial | exempt
-        roles        : array of {   // ACTIVITYGROUPS
+        roles        : array of {   // ACTIVITYGROUPS (BAPIAGR)
             name       : String;
             description: String;
             validFrom  : String;
             validTo    : String;
+            orgFlag    : String;    // "" direct | C composite | X HR org | E Enterprise Portal
         };
         profiles     : array of {   // PROFILES
             name       : String;
@@ -117,6 +119,57 @@ service UserManagementService @(path: '/odata/v4/user-management') {
      * Refuses the caller's own user; System, Service and connection users may be unlocked so they can be recovered.
      */
     action unlockUser(username: String, reason: String) returns ActionResult;
+
+    type AvailableRole {
+        name       : String;
+        description: String;
+        roleType   : String;   // single | composite | derived
+        parentRole : String;
+    };
+
+    type RoleAssignment {
+        name       : String;
+        description: String;
+        validFrom  : String;
+        validTo    : String;
+        orgFlag    : String;
+    };
+
+    type RoleActionResult {
+        success         : Boolean;
+        status          : String;
+        message         : String;
+        username        : String;
+        roleName        : String;
+        rolesVersion    : String;
+        roleCount       : Integer;
+        readBackVerified: Boolean;
+        roles           : array of RoleAssignment;
+        messages        : array of {
+            type   : String;
+            id     : String;
+            number : String;
+            message: String;
+        };
+    };
+
+    /**
+     * Search available SAP PFCG roles from AGR_DEFINE / AGR_TEXTS / AGR_AGRS (read-only).
+     */
+    function listAvailableRoles(search: String, maxRows: Integer, roleType: String) returns array of AvailableRole;
+
+    /**
+     * Assign a PFCG role (or update validity dates of a direct assignment) via
+     * BAPI_USER_ACTGROUPS_ASSIGN + BAPI_TRANSACTION_COMMIT + read-back in a single RFC LUW.
+     * Preserves all unrelated role assignments and requires expectedVersion for optimistic concurrency.
+     */
+    action assignUserRole(username: String, roleName: String, validFrom: String, validTo: String, reason: String, expectedVersion: String) returns RoleActionResult;
+
+    /**
+     * Revoke a direct PFCG role assignment via BAPI_USER_ACTGROUPS_ASSIGN + BAPI_TRANSACTION_COMMIT + read-back.
+     * Refuses indirect assignments (ORG_FLAG = C/X/E) and requires expectedVersion for optimistic concurrency.
+     */
+    action revokeUserRole(username: String, roleName: String, reason: String, expectedVersion: String) returns RoleActionResult;
 
     /**
      * Instant webhook for SAP ABAP to notify CAP immediately when a user is locked in SAP GUI/RFC.

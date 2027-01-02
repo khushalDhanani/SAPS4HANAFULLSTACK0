@@ -327,8 +327,8 @@ const CAP_SERVICE_ENTITLEMENTS = Object.freeze({
     module: 'admin',
     readOData: Object.freeze([]),
     writeOData: Object.freeze([]),
-    rfcFunctions: Object.freeze(['BAPI_USER_GETLIST', 'BAPI_USER_GET_DETAIL', 'BAPI_USER_LOCK', 'BAPI_USER_UNLOCK', 'BAPI_TRANSACTION_COMMIT', 'BAPI_TRANSACTION_ROLLBACK', 'RFC_READ_TABLE']),
-    tables: Object.freeze(['USR02', 'USER_ADDR', 'USH02'])
+    rfcFunctions: Object.freeze(['BAPI_USER_GETLIST', 'BAPI_USER_GET_DETAIL', 'BAPI_USER_LOCK', 'BAPI_USER_UNLOCK', 'BAPI_USER_ACTGROUPS_ASSIGN', 'BAPI_TRANSACTION_COMMIT', 'BAPI_TRANSACTION_ROLLBACK', 'RFC_READ_TABLE']),
+    tables: Object.freeze(['USR02', 'USER_ADDR', 'USH02', 'AGR_DEFINE', 'AGR_TEXTS', 'AGR_AGRS'])
   }),
   SapLogsService: Object.freeze({
     module: 'admin',

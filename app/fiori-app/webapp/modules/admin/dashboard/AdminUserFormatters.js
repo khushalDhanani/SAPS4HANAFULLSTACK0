@@ -115,6 +115,37 @@ sap.ui.define([], function () {
                     : this._text("adminBulkNoDetails", "This user's details could not be read from SAP.");
             },
 
+            formatAdminRoleSource: function (sOrgFlag) {
+                var sFlag = String(sOrgFlag || "").trim().toUpperCase();
+                switch (sFlag) {
+                    case "C":
+                        return this._text("adminRoleSourceComposite", "Composite");
+                    case "X":
+                        return this._text("adminRoleSourceHrOrg", "HR Org");
+                    case "E":
+                        return this._text("adminRoleSourcePortal", "Portal");
+                    case "":
+                        return this._text("adminRoleSourceDirect", "Direct");
+                    default:
+                        return this._text("adminRoleSourceIndirect", "Indirect ({0})", [sFlag]);
+                }
+            },
+
+            formatAdminRoleSourceState: function (sOrgFlag) {
+                return String(sOrgFlag || "").trim() ? "Warning" : "Success";
+            },
+
+            formatAdminRoleType: function (sRoleType) {
+                switch (String(sRoleType || "").trim().toLowerCase()) {
+                    case "composite":
+                        return this._text("adminRoleTypeComposite", "Composite");
+                    case "derived":
+                        return this._text("adminRoleTypeDerived", "Derived");
+                    default:
+                        return this._text("adminRoleTypeSingle", "Single");
+                }
+            },
+
             _lockStatusText: function (oUser) {
                 if (!oUser.detailsAvailable) {
                     return this._text("adminDetailsUnavailable", "Details unavailable");

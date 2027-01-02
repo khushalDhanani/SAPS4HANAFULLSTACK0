@@ -33,6 +33,8 @@ const {
 
 const { readUserDetail } = require('./UserDetailReader');
 const { changeLock } = require('./UserLockCoordinator');
+const { listAvailableRoles } = require('./UserRoleCatalogReader');
+const { applyRoleChange } = require('./UserRoleCoordinator');
 const { LIST_DETAIL_CONNECTIONS, enrichUserList } = require('./UserListEnricher');
 const {
   readLockFlags,
@@ -277,6 +279,70 @@ class UserManagementAdapter {
     const result = await this._rfc.session((call) => changeLock(call, 'BAPI_USER_UNLOCK', 'unlock', bname));
     this.invalidateUserCache(bname);
     return result;
+  }
+
+  /**
+   * Read-only search of available PFCG roles from AGR_DEFINE / AGR_TEXTS / AGR_AGRS.
+   */
+  async listAvailableRoles({ search = '', maxRows = 50, roleType = '' } = {}) {
+    return listAvailableRoles(this._rfc, { search, maxRows, roleType });
+  }
+
+  /**
+   * Assign a PFCG role (or update validity dates of an existing direct assignment) via
+   * BAPI_USER_ACTGROUPS_ASSIGN + BAPI_TRANSACTION_COMMIT + read-back in a single RFC LUW.
+   */
+  async assignUserRole({ username, roleName, validFrom, validTo, expectedVersion }) {
+    const bname = String(username || '').trim().toUpperCase();
+    const cleanRole = String(roleName || '').trim().toUpperCase();
+    if (!bname) throw Object.assign(new Error('username is required'), { status: 400 });
+    if (!cleanRole) throw Object.assign(new Error('roleName is required'), { status: 400 });
+    if (bname === await this.getConnectionUser()) {
+      throw Object.assign(
+        new Error(`Cannot modify roles for user '${bname}': operation refused because it is the active RFC connection user`),
+        { status: 403 }
+      );
+    }
+    LOG.info('assignUserRole', { username: bname, roleName: cleanRole });
+    try {
+      return await this._rfc.session((call) => applyRoleChange(call, {
+        mode: 'assign',
+        bname,
+        roleName: cleanRole,
+        validFrom,
+        validTo,
+        expectedVersion,
+      }));
+    } finally {
+      this.invalidateUserCache(bname);
+    }
+  }
+
+  /**
+   * Revoke a direct PFCG role assignment via BAPI_USER_ACTGROUPS_ASSIGN + BAPI_TRANSACTION_COMMIT + read-back.
+   */
+  async revokeUserRole({ username, roleName, expectedVersion }) {
+    const bname = String(username || '').trim().toUpperCase();
+    const cleanRole = String(roleName || '').trim().toUpperCase();
+    if (!bname) throw Object.assign(new Error('username is required'), { status: 400 });
+    if (!cleanRole) throw Object.assign(new Error('roleName is required'), { status: 400 });
+    if (bname === await this.getConnectionUser()) {
+      throw Object.assign(
+        new Error(`Cannot modify roles for user '${bname}': operation refused because it is the active RFC connection user`),
+        { status: 403 }
+      );
+    }
+    LOG.info('revokeUserRole', { username: bname, roleName: cleanRole });
+    try {
+      return await this._rfc.session((call) => applyRoleChange(call, {
+        mode: 'revoke',
+        bname,
+        roleName: cleanRole,
+        expectedVersion,
+      }));
+    } finally {
+      this.invalidateUserCache(bname);
+    }
   }
 }
 

@@ -192,7 +192,7 @@ describe('Integration: SU01 user management', () => {
             const res = await axios.get(`${BASE}/getUserDetail(username='ALICE')`, ADMIN);
 
             expect(res.status).toBe(200);
-            expect(res.data.roles).toEqual([{ name: 'Z_ROLE', description: 'Role', validFrom: '20250101', validTo: '99991231' }]);
+            expect(res.data.roles).toEqual([{ name: 'Z_ROLE', description: 'Role', validFrom: '20250101', validTo: '99991231', orgFlag: '' }]);
             expect(res.data.profiles).toEqual([{ name: 'Z_PROF', description: 'Profile' }]);
             expect(JSON.stringify(res.data)).not.toContain('SECRET');
         });

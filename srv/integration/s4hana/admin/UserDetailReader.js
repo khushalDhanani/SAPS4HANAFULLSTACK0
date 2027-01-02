@@ -7,10 +7,42 @@
  * Extracts named fields only: password hashes (BCODE, PASSCODE, PWDSALTEDHASH) are strictly excluded.
  */
 
+const crypto = require('node:crypto');
 const LOG = require('../../../common/logger')('user-management-adapter');
 const { preserveSapError, sapAuthFailureStatus } = require('../S4HttpErrors');
 
 const toMessage = (m) => ({ type: m.TYPE, id: m.ID, number: m.NUMBER, message: m.MESSAGE });
+const trim = (value) => String(value == null ? '' : value).trim();
+
+/**
+ * Normalizes BAPI_USER_GET_DETAIL ACTIVITYGROUPS rows to the 5 verified BAPIAGR fields
+ * (DS4/220 DDIF_FIELDINFO_GET, 2027-01-02): AGR_NAME, FROM_DAT, TO_DAT, AGR_TEXT, ORG_FLAG.
+ */
+function normalizeActivityGroups(rows) {
+  return (Array.isArray(rows) ? rows : [])
+    .map((r) => ({
+      AGR_NAME: trim(r.AGR_NAME).toUpperCase(),
+      FROM_DAT: trim(r.FROM_DAT),
+      TO_DAT: trim(r.TO_DAT),
+      AGR_TEXT: trim(r.AGR_TEXT),
+      ORG_FLAG: trim(r.ORG_FLAG).toUpperCase(),
+    }))
+    .filter((r) => r.AGR_NAME);
+}
+
+/**
+ * Deterministic optimistic-concurrency token for a user's PFCG role assignments.
+ * Combines LASTMODIFIED (MODDATE|MODTIME|MODIFIER) and canonical sorted ACTIVITYGROUPS rows
+ * including ORG_FLAG so any concurrent edit in SU01/PFCG or another app instance triggers 409.
+ */
+function computeRolesVersion(raw) {
+  const lm = (raw && raw.LASTMODIFIED) || {};
+  const rows = normalizeActivityGroups(raw && raw.ACTIVITYGROUPS)
+    .map((r) => `${r.AGR_NAME}|${r.FROM_DAT}|${r.TO_DAT}|${r.ORG_FLAG}`)
+    .sort();
+  const payload = `${trim(lm.MODDATE)}|${trim(lm.MODTIME)}|${trim(lm.MODIFIER)}\n${rows.join('\n')}`;
+  return crypto.createHash('sha256').update(payload).digest('hex').slice(0, 24);
+}
 
 // Lock flag characters returned by BAPI_USER_GET_DETAIL ISLOCKED
 const LOCK_FLAGS_LOCKED = new Set(['L', 'X']);
@@ -98,8 +130,13 @@ function mapDetail(username, raw) {
     lastChanged:   String(lm.MODDATE   || '').trim(),
     lastChangedTime: text(lm.MODTIME),
     lastChangedBy: String(lm.MODIFIER  || '').trim(),
+    rolesVersion:  computeRolesVersion(raw),
     roles: (raw.ACTIVITYGROUPS || []).map((r) => ({
-      name: text(r.AGR_NAME), description: text(r.AGR_TEXT), validFrom: text(r.FROM_DAT), validTo: text(r.TO_DAT),
+      name: text(r.AGR_NAME),
+      description: text(r.AGR_TEXT),
+      validFrom: text(r.FROM_DAT),
+      validTo: text(r.TO_DAT),
+      orgFlag: text(r.ORG_FLAG).toUpperCase(),
     })),
     profiles: (raw.PROFILES || []).map((r) => ({ name: text(r.BAPIPROF), description: text(r.BAPIPTEXT) })),
   };
@@ -145,6 +182,8 @@ async function readUserDetail(call, username) {
 module.exports = {
   toMessage,
   LOCK_FLAGS_LOCKED,
+  normalizeActivityGroups,
+  computeRolesVersion,
   mapDetail,
   readUserDetail,
   isGlobalUserIdNotice,

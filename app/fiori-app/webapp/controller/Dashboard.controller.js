@@ -19,7 +19,8 @@ sap.ui.define([
     "saps4hana/fiori/modules/admin/dashboard/AdminUserBulkSection",
     "saps4hana/fiori/modules/admin/dashboard/AdminLockMonitorSection",
     "saps4hana/fiori/modules/admin/dashboard/AdminUserDetailSection",
-    "saps4hana/fiori/modules/admin/dashboard/DashboardMetricsSection"
+    "saps4hana/fiori/modules/admin/dashboard/DashboardMetricsSection",
+    "saps4hana/fiori/modules/admin/dashboard/AdminUserRoleSection"
 ], function (
     BaseController,
     JSONModel,
@@ -41,7 +42,8 @@ sap.ui.define([
     _AdminUserBulkSection,
     _AdminLockMonitorSection,
     _AdminUserDetailSection,
-    _DashboardMetricsSection
+    _DashboardMetricsSection,
+    _AdminUserRoleSection
 ) {
     "use strict";
 
@@ -55,6 +57,7 @@ sap.ui.define([
     var AdminLockMonitorSection = req(_AdminLockMonitorSection, "../modules/admin/dashboard/AdminLockMonitorSection");
     var AdminUserDetailSection = req(_AdminUserDetailSection, "../modules/admin/dashboard/AdminUserDetailSection");
     var DashboardMetricsSection = req(_DashboardMetricsSection, "../modules/admin/dashboard/DashboardMetricsSection");
+    var AdminUserRoleSection = req(_AdminUserRoleSection, "../modules/admin/dashboard/AdminUserRoleSection");
 
     var SortOrder = coreLibrary.SortOrder;
 
@@ -88,7 +91,8 @@ sap.ui.define([
                 selection: { count: 0, canLock: false, canUnlock: false, all: false, partial: false, text: "", hint: "" },
                 bulk: { results: [], failed: 0, percent: 0, cancelling: false }, undo: { text: "" },
                 lockMonitor: { text: "", state: "None" }, noDataText: this._text("adminNoUsers", "No SAP users found."),
-                selectedUser: null, detailBusy: false, detailError: ""
+                selectedUser: null, detailBusy: false, detailError: "",
+                availableRoles: [], roleSuggestions: [], roleCatalogBusy: false, roleDialog: {}
             }), "adminView");
             this.getView().setModel(new JSONModel({
                 selectedTab: "overview", metricsError: "", metricsMessageType: "Error"
@@ -274,6 +278,7 @@ sap.ui.define([
 
         onExit: function () {
             clearTimeout(this._iAdminSearchTimer);
+            clearTimeout(this._iRoleSuggestTimer);
             clearTimeout(this._iUndoTimer);
             clearTimeout(this._iBulkEmailTimer);
             clearInterval(this._iLockMonitorTimer);
@@ -292,8 +297,9 @@ sap.ui.define([
     var mLockMonitor = AdminLockMonitorSection.createAdminLockMonitorSection ? AdminLockMonitorSection.createAdminLockMonitorSection({ ODataClient: ODataClient }) : {};
     var mDetail = AdminUserDetailSection.createAdminUserDetailSection ? AdminUserDetailSection.createAdminUserDetailSection({ ODataClient: ODataClient, MessageToast: MessageToast, MessageBox: MessageBox }) : {};
     var mMetrics = DashboardMetricsSection.createDashboardMetricsSection ? DashboardMetricsSection.createDashboardMetricsSection({ ODataClient: ODataClient, METRIC_KEYS: METRIC_KEYS }) : {};
+    var mRoles = AdminUserRoleSection.createAdminUserRoleSection ? AdminUserRoleSection.createAdminUserRoleSection({ ODataClient: ODataClient, MessageToast: MessageToast, MessageBox: MessageBox }) : {};
 
-    Object.assign(DashboardController.prototype, mLogs, mFormatters, mList, mFilter, mBulk, mLockMonitor, mDetail, mMetrics);
+    Object.assign(DashboardController.prototype, mLogs, mFormatters, mList, mFilter, mBulk, mLockMonitor, mDetail, mMetrics, mRoles);
 
     return DashboardController;
 });
