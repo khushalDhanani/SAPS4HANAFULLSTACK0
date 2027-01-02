@@ -71,7 +71,7 @@ function createFakeClient({ orders = [], notifications = [], shortNotif = false,
                         matched = matched.filter((o) => notifKeys.includes(String(o.MaintenanceNotification || '').replace(/^0+/, '')));
                     }
                 }
-                matched.sort((a, b) => b.MaintOrderCreationDateTime.localeCompare(a.MaintOrderCreationDateTime));
+                matched.sort((a, b) => String(b.MaintenanceOrder || '').padStart(12, '0').localeCompare(String(a.MaintenanceOrder || '').padStart(12, '0')));
                 const top = Number(/\$top=(\d+)/.exec(url)?.[1] || 25);
                 const skip = Number(/\$skip=(\d+)/.exec(url)?.[1] || 0);
                 const slice = matched.slice(skip, skip + top);
@@ -165,11 +165,11 @@ describe('MaintenanceOrderAdapter Created By filter', () => {
 
         const page1 = await adapter.list({ createdBy: 'JOBUSER', top: 2, skip: 0 });
         expect(page1.totalCount).toBe(3);
-        expect(page1.items.map((i) => i.maintenanceOrder)).toEqual(['4000030', '4000031']);
+        expect(page1.items.map((i) => i.maintenanceOrder)).toEqual(['4000032', '4000031']);
 
         const scansAfterPage1 = urls.filter((u) => u.includes('$inlinecount')).length;
         const page2 = await adapter.list({ createdBy: 'JOBUSER', top: 2, skip: 2 });
-        expect(page2.items.map((i) => i.maintenanceOrder)).toEqual(['4000032']);
+        expect(page2.items.map((i) => i.maintenanceOrder)).toEqual(['4000030']);
         expect(urls.filter((u) => u.includes('$inlinecount')).length).toBe(scansAfterPage1);
 
         // First page always re-reads SAP

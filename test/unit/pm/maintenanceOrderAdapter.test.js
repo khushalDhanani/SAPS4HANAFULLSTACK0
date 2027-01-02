@@ -136,7 +136,7 @@ describe('MaintenanceOrderAdapter', () => {
             expect(mockClient.get).toHaveBeenCalledTimes(1);
             const url = mockClient.get.mock.calls[0][0];
             expect(url).toContain('/sap/opu/odata/sap/API_MAINTENANCEORDER;v=2/MaintenanceOrder');
-            expect(url).toContain('$orderby=MaintOrderCreationDateTime desc');
+            expect(url).toContain('$orderby=MaintenanceOrder desc');
             expect(url).toContain('$inlinecount=allpages');
             expect(url).toContain('$format=json&sap-language=EN');
             expect(url).toContain('$select=');

@@ -7,8 +7,10 @@ sap.ui.define([
     "sap/ui/core/Fragment",
     "saps4hana/fiori/modules/pm/PmValueHelp",
     "saps4hana/fiori/modules/pm/PmListState",
-    "saps4hana/fiori/modules/pm/maintenance-order/controller/PendingApprovals"
-], function (BaseController, JSONModel, ODataClient, MessageToast, DateFormat, Fragment, PmValueHelp, PmListState, PendingApprovals) {
+    "saps4hana/fiori/modules/pm/maintenance-order/controller/PendingApprovals",
+    "sap/ui/core/InvisibleMessage",
+    "sap/ui/core/library"
+], function (BaseController, JSONModel, ODataClient, MessageToast, DateFormat, Fragment, PmValueHelp, PmListState, PendingApprovals, InvisibleMessage, coreLibrary) {
     "use strict";
 
     var BASE_PATH = "/odata/v4/maintenance-order";
@@ -236,6 +238,7 @@ sap.ui.define([
                     oModel.setProperty("/pageRangeText", nTotal > 0 ? (nStart.toLocaleString() + "–" + nEnd.toLocaleString() + " / " + Number(nTotal).toLocaleString()) : "");
                     oModel.setProperty("/busy", false);
                     that._persistState(nCurPage);
+                    that._announce(that.getText("maintOrdersTitle", null, "Maintenance Orders") + ": " + Number(nTotal).toLocaleString(), "Polite");
                 }).catch(function (oErr) {
                     if (nReqId !== that._requestSeq) {
                         return;
@@ -250,8 +253,17 @@ sap.ui.define([
                     }
                     oModel.setProperty("/errorMessage", sMsg);
                     oModel.setProperty("/busy", false);
+                    that._announce(sMsg, "Assertive");
                     MessageToast.show(sMsg);
                 });
+            },
+
+            _announce: function (sMessage, sMode) {
+                if (!sMessage || !InvisibleMessage || typeof InvisibleMessage.getInstance !== "function") {
+                    return;
+                }
+                var oMode = (coreLibrary && coreLibrary.InvisibleMessageMode && coreLibrary.InvisibleMessageMode[sMode]) || sMode;
+                InvisibleMessage.getInstance().announce(sMessage, oMode);
             },
 
             _loadMetrics: function () {
@@ -427,6 +439,10 @@ sap.ui.define([
                 PmListState.clearState(STATE_KEY);
                 this._syncFilterIndicators();
                 this._loadData({ skip: 0, append: false });
+                var oFilterBtn = this.byId("pmMaintOrdersFilterBtn");
+                if (oFilterBtn && typeof oFilterBtn.focus === "function") {
+                    oFilterBtn.focus();
+                }
             },
 
             _debouncedSuggest: function (sKey, fnFetch, sTargetProp) {

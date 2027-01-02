@@ -109,9 +109,8 @@ function _joinFilters(...clauses) {
 }
 
 function _sortOrdersDesc(rows) {
-    const ts = (row) => Date.parse(_parseODataV2DateTime(row.MaintOrderCreationDateTime)) || 0;
     const key = (row) => String(row.MaintenanceOrder || '').trim().padStart(12, '0');
-    return [...rows].sort((a, b) => (ts(b) - ts(a)) || key(b).localeCompare(key(a)));
+    return [...rows].sort((a, b) => key(b).localeCompare(key(a)));
 }
 const SELECT_FIELDS = [
     'MaintenanceOrder',
@@ -561,7 +560,7 @@ class MaintenanceOrderAdapter {
 
         const qsParts = [
             `$select=${SELECT_FIELDS}`,
-            `$orderby=MaintOrderCreationDateTime desc`,
+            `$orderby=MaintenanceOrder desc`,
             `$top=${top}`,
             `$skip=${skip}`,
             `$inlinecount=allpages`,
@@ -630,7 +629,7 @@ class MaintenanceOrderAdapter {
     _scanOrderRows(orderFilter, selectFields) {
         return this._scanPaged((skip) => this._readOrders([
             `$select=${selectFields}`,
-            `$orderby=${encodeURIComponent('MaintOrderCreationDateTime desc,MaintenanceOrder desc')}`,
+            `$orderby=${encodeURIComponent('MaintenanceOrder desc')}`,
             `$top=${STATUS_SCAN_PAGE}`,
             `$skip=${skip}`,
             '$inlinecount=allpages',

@@ -31,7 +31,7 @@
                                         suggestionItemSelected=".onSelectFilterPlant"
                                         suggestionItems="{pmMaintOrdersView>/plantSuggestions}">
                                         <suggestionItems>
-                                            <core:ListItem key="{pmMaintOrdersView>code}" text="{pmMaintOrdersView>code}" additionalText="{pmMaintOrdersView>name}" />
+                                            <core:ListItem key="{pmMaintOrdersView>code}" text="{pmMaintOrdersView>code}" additionalText="{= ${pmMaintOrdersView>name} === ${pmMaintOrdersView>code} ? '' : ${pmMaintOrdersView>name} }" />
                                         </suggestionItems>
                                     </Input>
                                 </f:fields>
@@ -50,7 +50,7 @@
                                         suggestionItemSelected=".onSelectFilterOrderType"
                                         suggestionItems="{pmMaintOrdersView>/orderTypes}">
                                         <suggestionItems>
-                                            <core:ListItem key="{pmMaintOrdersView>code}" text="{pmMaintOrdersView>code}" additionalText="{pmMaintOrdersView>name}" />
+                                            <core:ListItem key="{pmMaintOrdersView>code}" text="{pmMaintOrdersView>code}" additionalText="{= ${pmMaintOrdersView>name} === ${pmMaintOrdersView>code} ? '' : ${pmMaintOrdersView>name} }" />
                                         </suggestionItems>
                                     </Input>
                                 </f:fields>
@@ -71,7 +71,7 @@
                                         suggestionItemSelected=".onSelectFilterWorkCenter"
                                         suggestionItems="{pmMaintOrdersView>/workCenterSuggestions}">
                                         <suggestionItems>
-                                            <core:ListItem key="{pmMaintOrdersView>code}" text="{pmMaintOrdersView>code}" additionalText="{pmMaintOrdersView>name}" />
+                                            <core:ListItem key="{pmMaintOrdersView>code}" text="{pmMaintOrdersView>code}" additionalText="{= ${pmMaintOrdersView>name} === ${pmMaintOrdersView>code} ? '' : ${pmMaintOrdersView>name} }" />
                                         </suggestionItems>
                                     </Input>
                                 </f:fields>
@@ -94,7 +94,7 @@
                                         change=".onChangeFilterCreatedBy"
                                         suggestionItems="{pmMaintOrdersView>/creatorSuggestions}">
                                         <suggestionItems>
-                                            <core:ListItem key="{pmMaintOrdersView>code}" text="{pmMaintOrdersView>code}" additionalText="{pmMaintOrdersView>name}" />
+                                            <core:ListItem key="{pmMaintOrdersView>code}" text="{pmMaintOrdersView>code}" additionalText="{= ${pmMaintOrdersView>name} === ${pmMaintOrdersView>code} ? '' : ${pmMaintOrdersView>name} }" />
                                         </suggestionItems>
                                     </Input>
                                 </f:fields>

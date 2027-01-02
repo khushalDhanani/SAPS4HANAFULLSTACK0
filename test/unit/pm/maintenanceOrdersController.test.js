@@ -8,6 +8,7 @@ describe('MaintenanceOrders controller unit tests', () => {
     let mockRouter;
     let mockDateFormat;
     let mockFragment;
+    let mockAnnounce;
 
     class MockJSONModel {
         constructor(data) {
@@ -64,6 +65,9 @@ describe('MaintenanceOrders controller unit tests', () => {
             }
         };
         const mockPmValueHelp = { openTableSelectDialog: jest.fn() };
+        mockAnnounce = jest.fn();
+        const mockInvisibleMessage = { getInstance: () => ({ announce: mockAnnounce }) };
+        const mockCoreLibrary = { InvisibleMessageMode: { Polite: 'Polite', Assertive: 'Assertive' } };
         global.sap = {
             ui: {
                 define: (_deps, factory) => {
@@ -75,7 +79,10 @@ describe('MaintenanceOrders controller unit tests', () => {
                         mockDateFormat,
                         mockFragment,
                         mockPmValueHelp,
-                        PmListState
+                        PmListState,
+                        {},
+                        mockInvisibleMessage,
+                        mockCoreLibrary
                     );
                 }
             }
@@ -320,6 +327,25 @@ describe('MaintenanceOrders controller unit tests', () => {
         expect(model.getProperty('/errorMessage')).toBe('Gateway unavailable');
         expect(model.getProperty('/busy')).toBe(false);
         expect(mockMessageToast.show).toHaveBeenCalledWith('Gateway unavailable');
+        expect(mockAnnounce).toHaveBeenCalledWith('Gateway unavailable', 'Assertive');
+    });
+
+    test('onClearFilters resets filters and returns focus to Filters button', async () => {
+        const { controller, model } = createController('pump');
+        const focus = jest.fn();
+        const origById = controller.byId;
+        controller.byId = (id) => (id === 'pmMaintOrdersFilterBtn' ? { focus } : origById(id));
+        mockODataClient.get.mockResolvedValue({ totalCount: 5, items: [] });
+        model.setProperty('/filters/createdBy', 'JDOE');
+        model.setProperty('/filters/dateFrom', '2026-12-01');
+
+        controller.onClearFilters();
+        await new Promise((r) => setImmediate(r));
+
+        expect(model.getProperty('/filters/createdBy')).toBe('');
+        expect(model.getProperty('/filters/dateFrom')).toBe('');
+        expect(focus).toHaveBeenCalledTimes(1);
+        expect(mockAnnounce).toHaveBeenCalledWith('Maintenance Orders: 5', 'Polite');
     });
 
     test('formatCount handles valid and empty inputs', () => {
