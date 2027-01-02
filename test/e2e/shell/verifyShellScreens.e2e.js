@@ -4,6 +4,7 @@
 /** Tier A read-only E2E: dashboard and login shell screens, and the sidebar every signed-in screen shares. */
 
 const { runScreens, openSession, openHash, inspectScreen, waitForRoute } = require('../support/screenCheck');
+const { checkAuthPreflight } = require('../support/basicAuth');
 
 const SIGNED_IN = [
     { name: 'Default route (dashboard)', hash: '', route: 'default' },
@@ -1377,7 +1378,16 @@ async function verifyShellScreens(options = {}) {
 }
 
 if (require.main === module) {
-    verifyShellScreens().then((r) => process.exit(r.status === 'PASS' ? 0 : 1));
+    const baseUrl = (process.env.TARGET_URL || 'http://localhost:4004').replace(/\/+$/, '');
+    checkAuthPreflight(baseUrl)
+        .then((authCheck) => {
+            if (!authCheck.ok) {
+                console.error(`ERROR: ${authCheck.message}`);
+                process.exit(1);
+            }
+            return verifyShellScreens({ baseUrl });
+        })
+        .then((r) => process.exit(r.status === 'PASS' ? 0 : 1));
 }
 
 module.exports = { verifyShellScreens, verifyUserRoleMapping };
