@@ -4,6 +4,7 @@ const mockODataClient = { get: jest.fn(), post: jest.fn() };
 const mockMessageToast = { show: jest.fn() };
 const mockMessageBox = { error: jest.fn(), confirm: jest.fn() };
 mockMessageBox.Action = { OK: 'OK', CANCEL: 'CANCEL' };
+const mockInvisibleMessage = { announce: jest.fn() };
 
 class MockFilter {
     constructor(...args) {
@@ -63,8 +64,13 @@ function initDashboardEnv() {
     require('../../../app/fiori-app/webapp/modules/admin/user-management/util/UserListLogic.js');
     global.sap.ui.define = jest.fn((dependencies, factory) => {
         if (dependencies.length === 1 && /ODataText$/.test(dependencies[0])) return factory(require('../helpers/realBlockSubmit').realODataText());
-        if (dependencies.length === 2 && /Fragment$/.test(dependencies[0]) && /ODataText$/.test(dependencies[1])) {
-            return factory({ load: jest.fn() }, require('../helpers/realBlockSubmit').realODataText());
+        if (dependencies.length === 4 && /Fragment$/.test(dependencies[0]) && /InvisibleMessage$/.test(dependencies[1]) && /ODataText$/.test(dependencies[3])) {
+            return factory(
+                { load: jest.fn() },
+                { getInstance: () => mockInvisibleMessage },
+                { InvisibleMessageMode: { Polite: 'Polite', Assertive: 'Assertive' } },
+                require('../helpers/realBlockSubmit').realODataText()
+            );
         }
         DashboardController = factory(
             MockBaseController,
@@ -126,6 +132,7 @@ module.exports = {
     mockODataClient,
     mockMessageToast,
     mockMessageBox,
+    mockInvisibleMessage,
     mockAuthService,
     mockFile,
     MockFilter,

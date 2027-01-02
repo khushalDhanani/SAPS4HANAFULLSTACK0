@@ -500,3 +500,9 @@
 .dashboardSections:focus {
     outline: none;
 }
+
+/* Expand compact value-help icon hit area to match input height on PFCG role dialog */
+.pfcgRoleInput .sapMInputBaseIconContainer .sapMInputBaseIcon {
+    min-height: 1.625rem;
+    line-height: 1.625rem;
+}

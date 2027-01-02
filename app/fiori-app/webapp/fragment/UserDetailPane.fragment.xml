@@ -169,11 +169,15 @@
                 </Table>
                 <List
                     id="userDetailProfiles"
-                    headerText="{i18n>adminDetailProfiles} ({adminView>/selectedUser/profileCount})"
                     noDataText="{i18n>adminDetailNoProfiles}"
                     growing="true"
                     growingThreshold="10"
                     items="{adminView>/selectedUser/profiles}">
+                    <headerToolbar>
+                        <OverflowToolbar>
+                            <Title text="{i18n>adminDetailProfiles} ({adminView>/selectedUser/profileCount})" level="H4" />
+                        </OverflowToolbar>
+                    </headerToolbar>
                     <StandardListItem
                         title="{adminView>name}"
                         description="{adminView>description}" />

@@ -1,7 +1,16 @@
 sap.ui.define([
     "sap/ui/core/Fragment",
+    "sap/ui/core/InvisibleMessage",
+    "sap/ui/core/library",
     "saps4hana/fiori/service/ODataText"
-], function (Fragment, ODataText) {
+], function (Fragment, InvisibleMessage, coreLibrary, ODataText) {
+    function announceMessage(sMessage, sMode) {
+        if (!sMessage || !InvisibleMessage || typeof InvisibleMessage.getInstance !== "function") {
+            return;
+        }
+        var oMode = (coreLibrary && coreLibrary.InvisibleMessageMode && coreLibrary.InvisibleMessageMode[sMode]) || sMode;
+        InvisibleMessage.getInstance().announce(sMessage, oMode);
+    }
     function todaySapDate() {
         var oNow = new Date();
         var sY = String(oNow.getFullYear());
@@ -188,6 +197,12 @@ sap.ui.define([
                         }
                         var aRoles = res && Array.isArray(res.value) ? res.value : (Array.isArray(res) ? res : []);
                         oAdminModel.setProperty(sTargetProperty, aRoles);
+                        if (sTargetProperty === "/availableRoles") {
+                            announceMessage(
+                                that._text("adminRoleCatalogCountAnnouncement", "{0} SAP roles found.", [aRoles.length]),
+                                "Polite"
+                            );
+                        }
                     })
                     .catch(function (err) {
                         if (that._oRoleCatalogSeq[sTargetProperty] !== iSeq) {
@@ -195,7 +210,9 @@ sap.ui.define([
                         }
                         oAdminModel.setProperty(sTargetProperty, []);
                         if (sTargetProperty === "/availableRoles") {
-                            MessageBox.error((err && err.message) || that._text("adminRoleCatalogLoadFailed", "Failed to load available SAP roles."));
+                            var sLoadErr = (err && err.message) || that._text("adminRoleCatalogLoadFailed", "Failed to load available SAP roles.");
+                            announceMessage(sLoadErr, "Assertive");
+                            MessageBox.error(sLoadErr);
                         }
                     })
                     .finally(function () {
@@ -286,15 +303,21 @@ sap.ui.define([
                 var sReason = String(oDlg.reason || "").trim();
 
                 if (!sRoleName || !/^[A-Z0-9_:/.-]{1,30}$/.test(sRoleName)) {
-                    oAdminModel.setProperty("/roleDialog/error", this._text("adminRoleValidationName", "Enter a valid SAP PFCG role name."));
+                    var sNameErr = this._text("adminRoleValidationName", "Enter a valid SAP PFCG role name.");
+                    oAdminModel.setProperty("/roleDialog/error", sNameErr);
+                    announceMessage(sNameErr, "Assertive");
                     return undefined;
                 }
                 if (!isValidSapDate(sValidFrom) || !isValidSapDate(sValidTo)) {
-                    oAdminModel.setProperty("/roleDialog/error", this._text("adminRoleValidationDates", "Enter valid start and end dates."));
+                    var sDateErr = this._text("adminRoleValidationDates", "Enter valid start and end dates.");
+                    oAdminModel.setProperty("/roleDialog/error", sDateErr);
+                    announceMessage(sDateErr, "Assertive");
                     return undefined;
                 }
                 if (sValidFrom > sValidTo) {
-                    oAdminModel.setProperty("/roleDialog/error", this._text("adminRoleValidationDateRange", "Valid From must be on or before Valid To."));
+                    var sRangeErr = this._text("adminRoleValidationDateRange", "Valid From must be on or before Valid To.");
+                    oAdminModel.setProperty("/roleDialog/error", sRangeErr);
+                    announceMessage(sRangeErr, "Assertive");
                     return undefined;
                 }
                 oAdminModel.setProperty("/roleDialog/error", "");
@@ -338,7 +361,9 @@ sap.ui.define([
 
                 return ODataClient.post("/odata/v4/user-management/assignUserRole", oPayload)
                     .then(function (res) {
-                        MessageToast.show((res && res.message) || that._text("adminRoleAssignSuccess", "SAP role updated and verified."));
+                        var sOkMsg = (res && res.message) || that._text("adminRoleAssignSuccess", "SAP role updated and verified.");
+                        announceMessage(sOkMsg, "Polite");
+                        MessageToast.show(sOkMsg);
                         return that._refreshSelectedUserDetail(oPayload.username)
                             .catch(function () {
                                 applyRoleResultFallback(oAdminModel, oPayload.username, res);
@@ -349,6 +374,7 @@ sap.ui.define([
                     .catch(function (err) {
                         var sMsg = (err && err.message) || that._text("adminRoleAssignFailed", "Failed to assign SAP role.");
                         oAdminModel.setProperty("/roleDialog/error", sMsg);
+                        announceMessage(sMsg, "Assertive");
                         if (err && err.status === 409) {
                             return that._refreshSelectedUserDetail(oPayload.username).then(function (oDetail) {
                                 if (oDetail && oDetail.rolesVersion) {
@@ -417,7 +443,9 @@ sap.ui.define([
 
                 return ODataClient.post("/odata/v4/user-management/revokeUserRole", oPayload)
                     .then(function (res) {
-                        MessageToast.show((res && res.message) || that._text("adminRoleRevokeSuccess", "SAP role revoked and verified."));
+                        var sOkMsg = (res && res.message) || that._text("adminRoleRevokeSuccess", "SAP role revoked and verified.");
+                        announceMessage(sOkMsg, "Polite");
+                        MessageToast.show(sOkMsg);
                         return that._refreshSelectedUserDetail(oPayload.username)
                             .catch(function () {
                                 applyRoleResultFallback(oAdminModel, oPayload.username, res);
@@ -426,6 +454,7 @@ sap.ui.define([
                     })
                     .catch(function (err) {
                         var sMsg = (err && err.message) || that._text("adminRoleRevokeFailed", "Failed to revoke SAP role.");
+                        announceMessage(sMsg, "Assertive");
                         if (err && err.status === 409) {
                             return that._refreshSelectedUserDetail(oPayload.username)
                                 .catch(function () { return null; })

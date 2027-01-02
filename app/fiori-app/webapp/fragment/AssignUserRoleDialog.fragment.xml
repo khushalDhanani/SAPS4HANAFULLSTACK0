@@ -30,11 +30,12 @@
                             <f:FormElement label="{i18n>adminRoleFieldName}">
                                 <Input
                                     id="roleDialogInput"
+                                    class="pfcgRoleInput"
                                     value="{adminView>/roleDialog/roleName}"
                                     description="{adminView>/roleDialog/roleDescription}"
                                     placeholder="{i18n>adminRoleFieldNamePlaceholder}"
                                     enabled="{= ${adminView>/roleDialog/mode} !== 'edit' }"
-                                    required="true"
+                                    required="{= ${adminView>/roleDialog/mode} !== 'edit' }"
                                     maxLength="30"
                                     showValueHelp="true"
                                     valueHelpRequest=".onRoleValueHelpRequest"

@@ -6,6 +6,7 @@ const {
   mockODataClient,
   mockMessageToast,
   mockMessageBox,
+  mockInvisibleMessage,
   makeController,
 } = require('./adminDashboardListHelper');
 
@@ -44,8 +45,11 @@ describe('Unit: Admin user PFCG role mapping UI', () => {
     expect(dlg).toContain('showValueHelp="true"');
     expect(dlg).toContain('showSuggestion="true"');
     expect(dlg).toContain('initialFocus="roleDialogValidFrom"');
+    expect(dlg).toContain('required="{= ${adminView>/roleDialog/mode} !== \'edit\' }"');
+    expect(dlg).toContain('class="pfcgRoleInput"');
     expect(pane).toContain('id="btnAssignUserRole"');
     expect(pane).toContain('!${adminView>orgFlag}');
+    expect(pane).toContain('<Title text="{i18n>adminDetailProfiles} ({adminView>/selectedUser/profileCount})" level="H4" />');
   });
 
   test('assign dialog sets initialFocus to roleDialogInput in assign mode and roleDialogValidFrom in edit mode', async () => {
@@ -273,5 +277,47 @@ describe('Unit: Admin user PFCG role mapping UI', () => {
     expect(model.getProperty('/selectedUser/rolesVersion')).toBe('ccccddddeeeeffff00001111');
     expect(model.getProperty('/selectedUser/roleCount')).toBe(0);
     expect(mockMessageBox.error).not.toHaveBeenCalled();
+  });
+
+  test('InvisibleMessage announces catalog results, validation errors, and role mutations', async () => {
+    const { controller, model } = makeController([{ username: 'ALICE' }], {
+      selectedUser: { username: 'ALICE', rolesVersion: '111122223333444455556666', roles: [] },
+      availableRoles: [],
+      roleDialog: { mode: 'assign', username: 'ALICE', roleName: '', validFrom: '20270101', validTo: '20271231', expectedVersion: '111122223333444455556666', busy: false },
+    });
+
+    // Validation error -> Assertive
+    expect(controller.onConfirmAssignRole()).toBeUndefined();
+    expect(mockInvisibleMessage.announce).toHaveBeenLastCalledWith('Enter a valid SAP PFCG role name.', 'Assertive');
+
+    // Inverted dates -> Assertive
+    model.setProperty('/roleDialog/roleName', 'Z_NEW');
+    model.setProperty('/roleDialog/validFrom', '20271231');
+    model.setProperty('/roleDialog/validTo', '20270101');
+    expect(controller.onConfirmAssignRole()).toBeUndefined();
+    expect(mockInvisibleMessage.announce).toHaveBeenLastCalledWith('Valid From must be on or before Valid To.', 'Assertive');
+
+    // Value help load -> Polite count
+    mockODataClient.get.mockResolvedValue({ value: [{ name: 'Z_A' }, { name: 'Z_B' }] });
+    await controller._loadAvailableRoles('Z_', '/availableRoles', 50);
+    expect(mockInvisibleMessage.announce).toHaveBeenLastCalledWith('2 SAP roles found.', 'Polite');
+
+    // Value help load error -> Assertive
+    mockODataClient.get.mockRejectedValue(new Error('Catalog down'));
+    await controller._loadAvailableRoles('Z_', '/availableRoles', 50);
+    expect(mockInvisibleMessage.announce).toHaveBeenLastCalledWith('Catalog down', 'Assertive');
+
+    // Assign success -> Polite
+    model.setProperty('/roleDialog/validFrom', '20270101');
+    model.setProperty('/roleDialog/validTo', '20271231');
+    mockODataClient.post.mockResolvedValue({ message: 'Role assigned OK', rolesVersion: '222233334444555566667777', roleCount: 1, roles: [] });
+    mockODataClient.get.mockResolvedValue({ username: 'ALICE', rolesVersion: '222233334444555566667777', roleCount: 1, roles: [] });
+    await controller._submitAssignRole({ username: 'ALICE', roleName: 'Z_NEW', validFrom: '20270101', validTo: '20271231', expectedVersion: '111122223333444455556666' });
+    expect(mockInvisibleMessage.announce).toHaveBeenLastCalledWith('Role assigned OK', 'Polite');
+
+    // Revoke failure -> Assertive
+    mockODataClient.post.mockRejectedValue({ status: 409, message: 'Conflict detected' });
+    await controller._submitRevokeRole({ username: 'ALICE', roleName: 'Z_NEW', expectedVersion: '222233334444555566667777' });
+    expect(mockInvisibleMessage.announce).toHaveBeenLastCalledWith('Conflict detected', 'Assertive');
   });
 });
