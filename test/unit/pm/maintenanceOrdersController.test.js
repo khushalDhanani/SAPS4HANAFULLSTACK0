@@ -182,6 +182,8 @@ describe('MaintenanceOrders controller unit tests', () => {
             mainWorkCenter: 'mech',
             createdBy: 'jdoe',
             createdByName: 'Jane Doe',
+            dateFrom: '2026-12-01',
+            dateTo: '2026-12-31',
             priority: '1'
         });
 
@@ -192,11 +194,24 @@ describe('MaintenanceOrders controller unit tests', () => {
         expect(model.getProperty('/filters/mainWorkCenter')).toBe('MECH');
         expect(model.getProperty('/filters/createdBy')).toBe('JDOE');
         expect(model.getProperty('/filters/createdByName')).toBe('Jane Doe');
+        expect(model.getProperty('/filters/dateFrom')).toBe('2026-12-01');
+        expect(model.getProperty('/filters/dateTo')).toBe('2026-12-31');
         expect(model.getProperty('/filters/priority')).toBe('1');
-        expect(model.getProperty('/activeDialogFilterCount')).toBe(5);
+        expect(model.getProperty('/activeDialogFilterCount')).toBe(7);
         expect(mockODataClient.get).toHaveBeenCalledWith(
-            "/odata/v4/maintenance-order/list(top=25,skip=0,plant='1120',mainWorkCenter='MECH',orderType='ZBDN',createdBy='JDOE',priority='1')"
+            "/odata/v4/maintenance-order/list(top=25,skip=0,plant='1120',mainWorkCenter='MECH',orderType='ZBDN',createdBy='JDOE',dateFrom='2026-12-01',dateTo='2026-12-31',priority='1')"
         );
+    });
+
+    test('onApplyFilterDialog blocks inverted dateFrom > dateTo with a toast', () => {
+        const { controller, model } = createController();
+        model.setProperty('/draftFilters', { dateFrom: '2026-12-31', dateTo: '2026-12-01' });
+
+        controller.onApplyFilterDialog();
+
+        expect(mockMessageToast.show).toHaveBeenCalledWith('Date From cannot be after Date To.');
+        expect(mockODataClient.get).not.toHaveBeenCalled();
+        expect(model.getProperty('/filters/dateFrom')).toBe('');
     });
 
     test('onChangeFilterCreatedBy, onSelectFilterCreatedBy and _creatorOptions manage display name and plan sentinel', async () => {

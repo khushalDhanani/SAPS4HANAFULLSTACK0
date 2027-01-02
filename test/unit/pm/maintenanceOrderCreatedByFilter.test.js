@@ -216,3 +216,28 @@ describe('MaintenanceOrderAdapter Created By filter', () => {
         expect(users).toEqual([{ code: 'JDOE', name: 'Jane Doe' }]);
     });
 });
+
+describe('MaintenanceOrderAdapter date range filter (_buildFilter)', () => {
+    const { _buildFilter } = MaintenanceOrderAdapter;
+
+    test('builds inclusive OData V2 datetime clauses for dateFrom, dateTo, or both', () => {
+        expect(_buildFilter({ dateFrom: '2026-12-01', dateTo: '2026-12-31' })).toBe(
+            "MaintOrdBasicStartDate ge datetime'2026-12-01T00:00:00' and MaintOrdBasicStartDate le datetime'2026-12-31T23:59:59'"
+        );
+        expect(_buildFilter({ dateFrom: '2026-12-01' })).toBe("MaintOrdBasicStartDate ge datetime'2026-12-01T00:00:00'");
+        expect(_buildFilter({ dateTo: '2026-12-31' })).toBe("MaintOrdBasicStartDate le datetime'2026-12-31T23:59:59'");
+    });
+
+    test.each([
+        [{ dateFrom: '01-12-2026' }, 'YYYY-MM-DD format'],
+        [{ dateTo: '2026-02-30' }, 'valid calendar date'],
+        [{ dateFrom: '2026-12-31', dateTo: '2026-12-01' }, 'cannot be after Date To']
+    ])('rejects invalid date filter %j with 400', (params, msg) => {
+        expect(() => _buildFilter(params)).toThrow(msg);
+        try {
+            _buildFilter(params);
+        } catch (err) {
+            expect(err.status).toBe(400);
+        }
+    });
+});

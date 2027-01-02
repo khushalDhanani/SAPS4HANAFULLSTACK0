@@ -222,6 +222,22 @@ function _formatRow(row) {
     };
 }
 
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+function _assertIsoDate(value, label) {
+    const s = String(value || '').trim();
+    if (!s) return '';
+    if (!ISO_DATE_RE.test(s)) {
+        throw Object.assign(new Error(`${label} must be in YYYY-MM-DD format.`), { status: 400, $sanitize: false });
+    }
+    const [y, m, d] = s.split('-').map(Number);
+    const dt = new Date(Date.UTC(y, m - 1, d));
+    if (dt.getUTCFullYear() !== y || dt.getUTCMonth() + 1 !== m || dt.getUTCDate() !== d) {
+        throw Object.assign(new Error(`${label} is not a valid calendar date.`), { status: 400, $sanitize: false });
+    }
+    return s;
+}
+
 /**
  * Builds an OData V2 $filter expression from the provided filter parameters.
  * Only SAP-filterable fields are used; SystemStatusText / UserStatusText are excluded.
@@ -246,6 +262,17 @@ function _buildFilter(params = {}) {
     }
     if (params.priority) {
         parts.push(`MaintPriority eq ${odataString(params.priority)}`);
+    }
+    const dateFrom = _assertIsoDate(params.dateFrom, 'Date From');
+    const dateTo = _assertIsoDate(params.dateTo, 'Date To');
+    if (dateFrom && dateTo && dateFrom > dateTo) {
+        throw Object.assign(new Error('Date From cannot be after Date To.'), { status: 400, $sanitize: false });
+    }
+    if (dateFrom) {
+        parts.push(`MaintOrdBasicStartDate ge datetime'${dateFrom}T00:00:00'`);
+    }
+    if (dateTo) {
+        parts.push(`MaintOrdBasicStartDate le datetime'${dateTo}T23:59:59'`);
     }
     if (params.searchQuery) {
         parts.push(searchFilter(String(params.searchQuery), { MaintenanceOrder: 12, MaintenanceOrderDesc: 40, Equipment: 18, EquipmentName: 40 }));

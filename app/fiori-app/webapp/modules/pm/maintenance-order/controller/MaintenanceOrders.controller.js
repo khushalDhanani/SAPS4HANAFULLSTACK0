@@ -14,7 +14,7 @@ sap.ui.define([
     var BASE_PATH = "/odata/v4/maintenance-order";
     var PAGE_SIZE = 25;
     var STATE_KEY = "maintenanceOrders";
-    var DIALOG_FILTER_KEYS = ["plant", "orderType", "mainWorkCenter", "createdBy", "priority"];
+    var DIALOG_FILTER_KEYS = ["plant", "orderType", "mainWorkCenter", "createdBy", "dateFrom", "dateTo", "priority"];
     var PLAN_CREATOR_SENTINEL = "__PLAN__";
 
     function emptyFilters() {
@@ -24,6 +24,8 @@ sap.ui.define([
             mainWorkCenter: "",
             createdBy: "",
             createdByName: "",
+            dateFrom: "",
+            dateTo: "",
             priority: "",
             status: ""
         };
@@ -161,6 +163,8 @@ sap.ui.define([
                     orderType: String(oFilters.orderType || "").trim().toUpperCase(),
                     mainWorkCenter: String(oFilters.mainWorkCenter || "").trim().toUpperCase(),
                     createdBy: String(oFilters.createdBy || "").trim().toUpperCase(),
+                    dateFrom: String(oFilters.dateFrom || "").trim(),
+                    dateTo: String(oFilters.dateTo || "").trim(),
                     priority: String(oFilters.priority || "").trim(),
                     status: String(oFilters.status || "").trim().toUpperCase()
                 }, params);
@@ -183,6 +187,12 @@ sap.ui.define([
                 }
                 if (oParams.createdBy) {
                     aParts.push("createdBy=" + PmListState.encodeODataString(oParams.createdBy));
+                }
+                if (oParams.dateFrom) {
+                    aParts.push("dateFrom=" + PmListState.encodeODataString(oParams.dateFrom));
+                }
+                if (oParams.dateTo) {
+                    aParts.push("dateTo=" + PmListState.encodeODataString(oParams.dateTo));
                 }
                 if (oParams.priority) {
                     aParts.push("priority=" + PmListState.encodeODataString(oParams.priority));
@@ -295,6 +305,12 @@ sap.ui.define([
             onApplyFilterDialog: function () {
                 var oModel = this.getView().getModel("pmMaintOrdersView");
                 var oDraft = oModel.getProperty("/draftFilters") || {};
+                var sDateFrom = String(oDraft.dateFrom || "").trim();
+                var sDateTo = String(oDraft.dateTo || "").trim();
+                if (sDateFrom && sDateTo && sDateFrom > sDateTo) {
+                    MessageToast.show(this.getText("maintOrdersFilterDateRangeInvalid", null, "Date From cannot be after Date To."));
+                    return;
+                }
                 var oCurrent = oModel.getProperty("/filters") || emptyFilters();
                 oModel.setProperty("/filters", Object.assign({}, oCurrent, {
                     plant: String(oDraft.plant || "").trim().toUpperCase(),
@@ -302,6 +318,8 @@ sap.ui.define([
                     mainWorkCenter: String(oDraft.mainWorkCenter || "").trim().toUpperCase(),
                     createdBy: String(oDraft.createdBy || "").trim().toUpperCase(),
                     createdByName: String(oDraft.createdBy || "").trim() ? String(oDraft.createdByName || "").trim() : "",
+                    dateFrom: sDateFrom,
+                    dateTo: sDateTo,
                     priority: String(oDraft.priority || "").trim()
                 }));
                 if (this._oFilterDialog) {

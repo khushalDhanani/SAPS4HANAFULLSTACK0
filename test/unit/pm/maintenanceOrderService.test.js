@@ -113,6 +113,13 @@ describe('MaintenanceOrderService (CAP OData V4 integration without TCP port)', 
         expect(mockList).toHaveBeenCalledWith(expect.objectContaining({ createdBy: 'JDOE' }));
     });
 
+    test('GET list forwards dateFrom and dateTo filters to adapter.list', async () => {
+        mockList.mockResolvedValue({ totalCount: 0, items: [] });
+        const res = await callApp("/odata/v4/maintenance-order/list(top=25,skip=0,dateFrom='2026-12-01',dateTo='2026-12-31')", viewerAuth);
+        expect(res.status).toBe(200);
+        expect(mockList).toHaveBeenCalledWith(expect.objectContaining({ dateFrom: '2026-12-01', dateTo: '2026-12-31' }));
+    });
+
     test('GET searchUsers routes to adapter.searchUsers and requires auth', async () => {
         mockSearchUsers.mockResolvedValue([{ code: 'JDOE', name: 'Jane Doe' }]);
         const unauth = await callApp("/odata/v4/maintenance-order/searchUsers(query='doe')");

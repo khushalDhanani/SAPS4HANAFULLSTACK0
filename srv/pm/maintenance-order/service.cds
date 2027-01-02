@@ -59,6 +59,8 @@ service MaintenanceOrderService @(path: '/odata/v4/maintenance-order') {
                   priority: String(1),
                   status: String(4),
                   createdBy: String(12),
+                  dateFrom: String(10),
+                  dateTo: String(10),
                   searchQuery: String(100),
                   top: Integer,
                   skip: Integer)                                                                returns MaintenanceOrderListResult;

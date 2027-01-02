@@ -99,6 +99,26 @@
                                     </Input>
                                 </f:fields>
                             </f:FormElement>
+                            <f:FormElement label="{i18n>maintOrdersFilterDateFrom}">
+                                <f:fields>
+                                    <DatePicker
+                                        id="pmMaintOrdersFilterDateFrom"
+                                        value="{pmMaintOrdersView>/draftFilters/dateFrom}"
+                                        valueFormat="yyyy-MM-dd"
+                                        displayFormat="dd-MM-yyyy"
+                                        placeholder="{i18n>maintOrdersFilterDatePlaceholder}" />
+                                </f:fields>
+                            </f:FormElement>
+                            <f:FormElement label="{i18n>maintOrdersFilterDateTo}">
+                                <f:fields>
+                                    <DatePicker
+                                        id="pmMaintOrdersFilterDateTo"
+                                        value="{pmMaintOrdersView>/draftFilters/dateTo}"
+                                        valueFormat="yyyy-MM-dd"
+                                        displayFormat="dd-MM-yyyy"
+                                        placeholder="{i18n>maintOrdersFilterDatePlaceholder}" />
+                                </f:fields>
+                            </f:FormElement>
                             <f:FormElement label="{i18n>maintOrderUiPriority}">
                                 <f:fields>
                                     <Select
