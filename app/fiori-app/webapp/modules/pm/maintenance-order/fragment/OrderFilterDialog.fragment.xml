@@ -76,6 +76,29 @@
                                     </Input>
                                 </f:fields>
                             </f:FormElement>
+                            <f:FormElement label="{i18n>pmColCreatedBy}">
+                                <f:fields>
+                                    <Input
+                                        id="pmMaintOrdersFilterCreatedBy"
+                                        value="{pmMaintOrdersView>/draftFilters/createdBy}"
+                                        description="{pmMaintOrdersView>/draftFilters/createdByName}"
+                                        placeholder="{i18n>maintOrdersFilterCreatedByPlaceholder}"
+                                        maxLength="12"
+                                        showValueHelp="true"
+                                        valueHelpRequest=".onValueHelpFilterCreatedBy"
+                                        showSuggestion="true"
+                                        filterSuggests="false"
+                                        startSuggestion="1"
+                                        suggest=".onSuggestFilterCreatedBy"
+                                        suggestionItemSelected=".onSelectFilterCreatedBy"
+                                        change=".onChangeFilterCreatedBy"
+                                        suggestionItems="{pmMaintOrdersView>/creatorSuggestions}">
+                                        <suggestionItems>
+                                            <core:ListItem key="{pmMaintOrdersView>code}" text="{pmMaintOrdersView>code}" additionalText="{pmMaintOrdersView>name}" />
+                                        </suggestionItems>
+                                    </Input>
+                                </f:fields>
+                            </f:FormElement>
                             <f:FormElement label="{i18n>maintOrderUiPriority}">
                                 <f:fields>
                                     <Select

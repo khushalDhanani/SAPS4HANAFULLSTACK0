@@ -35,7 +35,7 @@ const NOTIF_LIST_SELECT = [
 
 const { parseODataV2Date } = require('../../odataDateUtils');
 const { safeRollback } = require('../bapiRollback');
-const { readUserNames } = require('../creatorNames');
+const { readUserNames, searchSapUsers } = require('../creatorNames');
 
 function _parseODataDate(dateVal) {
     if (!dateVal) return '';
@@ -490,22 +490,7 @@ class MaintenanceNotificationAdapter {
      * @returns {Promise<Array<{ code: string, name: string }>>}
      */
     async searchUsers(query = '') {
-        let allUsers = this._vhCache.get('users:all');
-        if (!allUsers) {
-            // Without WITH_USERNAME SAP leaves every name empty; without MAX_ROWS it returns all users.
-            const res = await this._rfc.call('BAPI_USER_GETLIST', { WITH_USERNAME: 'X' });
-            allUsers = (res?.USERLIST || []).map((u) => ({
-                code: String(u.USERNAME || '').trim(),
-                name: String(u.FULLNAME || [u.FIRSTNAME, u.LASTNAME].filter(Boolean).join(' ') || u.USERNAME || '').trim()
-            })).filter((u) => u.code);
-            this._vhCache.set('users:all', allUsers);
-        }
-
-        const q = String(query || '').trim().toUpperCase();
-        const filtered = q
-            ? allUsers.filter((u) => u.code.toUpperCase().includes(q) || u.name.toUpperCase().includes(q))
-            : allUsers;
-        return filtered.slice(0, 20);
+        return searchSapUsers(this._rfc, this._vhCache, query);
     }
 
     /** Name of every notification type (TQ80_T, English). A failed read only costs the names, never the list. */

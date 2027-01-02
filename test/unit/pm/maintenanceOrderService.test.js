@@ -10,17 +10,20 @@ describe('MaintenanceOrderService (CAP OData V4 integration without TCP port)', 
     let mockList;
     let mockGetMetrics;
     let mockCreate;
+    let mockSearchUsers;
 
     beforeAll(async () => {
         mockList = jest.fn();
         mockGetMetrics = jest.fn();
         mockCreate = jest.fn();
+        mockSearchUsers = jest.fn();
 
         jest.doMock('../../../srv/integration/s4hana/pm/maintenance-order/MaintenanceOrderAdapter', () => {
             return class MockAdapter {
                 list(params) { return mockList(params); }
                 getMetrics() { return mockGetMetrics(); }
                 create(input) { return mockCreate(input); }
+                searchUsers(query) { return mockSearchUsers(query); }
             };
         });
 
@@ -101,6 +104,23 @@ describe('MaintenanceOrderService (CAP OData V4 integration without TCP port)', 
         const res = await callApp('/odata/v4/maintenance-order/list(top=25,skip=0)', viewerAuth);
         expect(res.status).toBe(503);
         expect(res.json.error.message).toContain('SAP destination unavailable');
+    });
+
+    test('GET list forwards createdBy filter to adapter.list', async () => {
+        mockList.mockResolvedValue({ totalCount: 1, items: [{ maintenanceOrder: '4000054724', createdByName: 'Jane Doe' }] });
+        const res = await callApp("/odata/v4/maintenance-order/list(top=25,skip=0,createdBy='JDOE')", viewerAuth);
+        expect(res.status).toBe(200);
+        expect(mockList).toHaveBeenCalledWith(expect.objectContaining({ createdBy: 'JDOE' }));
+    });
+
+    test('GET searchUsers routes to adapter.searchUsers and requires auth', async () => {
+        mockSearchUsers.mockResolvedValue([{ code: 'JDOE', name: 'Jane Doe' }]);
+        const unauth = await callApp("/odata/v4/maintenance-order/searchUsers(query='doe')");
+        expect(unauth.status).toBe(401);
+        const res = await callApp("/odata/v4/maintenance-order/searchUsers(query='doe')", viewerAuth);
+        expect(res.status).toBe(200);
+        expect(mockSearchUsers).toHaveBeenCalledWith('doe');
+        expect(res.json.value).toEqual([{ code: 'JDOE', name: 'Jane Doe' }]);
     });
 
     test('rejects unauthenticated requests with 401', async () => {

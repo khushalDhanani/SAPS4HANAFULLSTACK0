@@ -1,7 +1,7 @@
 'use strict';
 
 const TtlCache = require('../../../srv/common/TtlCache');
-const { orderCreatorNames, readUserNames } = require('../../../srv/integration/s4hana/pm/creatorNames');
+const { orderCreatorNames, readUserNames, searchSapUsers } = require('../../../srv/integration/s4hana/pm/creatorNames');
 const MaintenanceOrderAdapter = require('../../../srv/integration/s4hana/pm/maintenance-order/MaintenanceOrderAdapter');
 const MaintenanceNotificationAdapter = require('../../../srv/integration/s4hana/pm/maintenance-notification/MaintenanceNotificationAdapter');
 
@@ -99,5 +99,26 @@ describe('names of the creators of maintenance orders and notifications', () => 
         const results = [{ MaintenanceNotification: '1', CreatedByUser: 'JDOE' }, { MaintenanceNotification: '2', CreatedByUser: 'NONAME' }, { MaintenanceNotification: '3' }];
         const adapter = new MaintenanceNotificationAdapter({ rfcClient: fakeSap().rfc, httpClient: { get: jest.fn().mockResolvedValue({ data: { d: { results } } }) } });
         expect((await adapter.listNotifications()).items.map((i) => i.createdByName)).toEqual(['Jane Doe', 'NONAME', '']);
+    });
+
+    test('searchSapUsers caches BAPI_USER_GETLIST, matches ID or name case-insensitively, falls back to ID, and caps at 20', async () => {
+        const users = Array.from({ length: 25 }, (_, i) => ({
+            USERNAME: `U${String(i).padStart(2, '0')}`,
+            FULLNAME: i === 0 ? '' : `User Name ${i}`,
+            FIRSTNAME: i === 1 ? 'Alice' : '',
+            LASTNAME: i === 1 ? 'Smith' : ''
+        }));
+        const rfc = { call: jest.fn().mockResolvedValue({ USERLIST: users }) };
+        const cache = new TtlCache();
+
+        const first = await searchSapUsers(rfc, cache, '');
+        expect(first).toHaveLength(20);
+        expect(first[0]).toEqual({ code: 'U00', name: 'U00' });
+        expect(first[1]).toEqual({ code: 'U01', name: 'User Name 1' });
+
+        expect(await searchSapUsers(rfc, cache, 'name 22')).toEqual([{ code: 'U22', name: 'User Name 22' }]);
+        expect(await searchSapUsers(rfc, cache, 'u00')).toEqual([{ code: 'U00', name: 'U00' }]);
+        expect(rfc.call).toHaveBeenCalledTimes(1);
+        expect(rfc.call).toHaveBeenCalledWith('BAPI_USER_GETLIST', { WITH_USERNAME: 'X' });
     });
 });

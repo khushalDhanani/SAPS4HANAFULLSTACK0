@@ -167,6 +167,7 @@ class MaintenanceOrderService extends cds.ApplicationService {
         }));
         this.on('searchStorageLocations', run((data) => adapter.searchStorageLocations(data.query, data.plant)));
         this.on('searchCostCenters', run((data) => adapter.searchCostCenters(data.query, data.controllingArea)));
+        this.on('searchUsers', run((data) => adapter.searchUsers(data.query)));
 
         const getDrawingEntities = () => {
             const { SupplierDrawing, SupplierDrawingAudit } = cds.entities('saps4hana.pm');
