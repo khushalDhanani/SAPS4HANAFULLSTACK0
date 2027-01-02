@@ -18,9 +18,18 @@
 
 const fs = require('fs');
 const path = require('path');
+const cds = require('@sap/cds');
 const { KNOWN_ROLES } = require('./appUsers');
+const LOG = require('../common/logger')('auth');
 
 const DEFAULT_PATH = path.join(__dirname, 'permissions.json');
+const AUTH_NS = 'saps4hana.authorization';
+
+/** Dashboard sections that are virtual tabs (not manifest routes), mapped to their governing read service. */
+const VIRTUAL_SECTION_ROUTES = Object.freeze([
+  Object.freeze({ route: 'sectionUserMaster', section: 'user-master', service: 'UserManagementService' }),
+  Object.freeze({ route: 'sectionSapLogs', section: 'sap-logs', service: 'SapLogsService' })
+]);
 
 let cached = null;
 
@@ -169,4 +178,198 @@ function withImpliedRoles(roles) {
   return out;
 }
 
-module.exports = { DEFAULT_PATH, loadPermissions, actionRoles, readRoles, routeAccess, roleRegistry, withImpliedRoles };
+/**
+ * Expands a role list with every registry role that implies any role already in the list
+ * (e.g. ['SapLogsReader'] -> ['SapLogsReader', 'Admin']).
+ *
+ * @param {string[]} roles
+ * @returns {string[]}
+ */
+function expandImpliedReaders(roles) {
+  const out = new Set((roles || []).filter(Boolean));
+  const registry = roleRegistry();
+  for (const [code, entry] of Object.entries(registry)) {
+    if (Array.isArray(entry && entry.implies) && entry.implies.some((imp) => out.has(imp))) {
+      out.add(code);
+    }
+  }
+  return [...out].sort();
+}
+
+function _isDbPolicyEnforced(useDatabase) {
+  if (useDatabase !== undefined) return Boolean(useDatabase);
+  // Lazy require avoids a circular load with capEnforcer.js (which imports withImpliedRoles).
+  const { userRoleAssignmentsEnforced } = require('./authorization/capEnforcer');
+  return userRoleAssignmentsEnforced();
+}
+
+function _effectivePolicyEntity(db, shortName) {
+  const fullName = `${AUTH_NS}.${shortName}`;
+  const modelDefs = (db && db.model && db.model.definitions) || (cds.model && cds.model.definitions);
+  return (modelDefs && modelDefs[fullName]) || fullName;
+}
+
+async function _readEffectivePolicyMap(db, cache) {
+  const load = async () => {
+    const run = async (runner) => {
+      const { SELECT } = cds.ql;
+      const roleRightEntity = _effectivePolicyEntity(db, 'RoleRight');
+      const rightResourceEntity = _effectivePolicyEntity(db, 'RightResource');
+      const [roleRights, links] = await Promise.all([
+        runner.run(SELECT.from(roleRightEntity).columns('role_code as roleCode', 'right_code as rightCode')),
+        runner.run(SELECT.from(rightResourceEntity).columns('right_code as rightCode', 'resource_code as resourceCode', 'right.operation as operation'))
+      ]);
+      const resourcesByRight = new Map();
+      for (const link of links || []) {
+        if (!link || !link.rightCode || !link.resourceCode || !link.operation) continue;
+        const key = link.rightCode;
+        if (!resourcesByRight.has(key)) resourcesByRight.set(key, []);
+        resourcesByRight.get(key).push({ resource: link.resourceCode, op: String(link.operation).toLowerCase() });
+      }
+      const grants = {}; // `${op}:${resource}` -> Set<roleCode>
+      for (const rr of roleRights || []) {
+        if (!rr || !rr.roleCode || !rr.rightCode) continue;
+        const targets = resourcesByRight.get(rr.rightCode);
+        if (!targets) continue;
+        for (const t of targets) {
+          const gk = `${t.op}:${t.resource}`;
+          if (!grants[gk]) grants[gk] = [];
+          if (!grants[gk].includes(rr.roleCode)) grants[gk].push(rr.roleCode);
+        }
+      }
+      // Expand registry implications (e.g. Admin -> SapLogsReader) on every grant key so UI matches capEnforcer.
+      for (const [gk, list] of Object.entries(grants)) {
+        grants[gk] = expandImpliedReaders(list);
+      }
+      return grants;
+    };
+    return (db && typeof db.tx === 'function')
+      ? db.tx({ user: cds.User.privileged }, run)
+      : run(db);
+  };
+
+  if (cache && typeof cache.getOrSet === 'function') {
+    if (typeof cache.syncSharedVersion === 'function') {
+      try {
+        const policyEntity = _effectivePolicyEntity(db, 'AuthorizationPolicy');
+        const { SHARED_VERSION_POLICY_CODE } = require('./authorization/authorizationCache');
+        const runVer = (runner) => runner.run(cds.ql.SELECT.one.from(policyEntity).columns('version').where({ code: SHARED_VERSION_POLICY_CODE }));
+        const verRow = await ((db && typeof db.tx === 'function') ? db.tx({ user: cds.User.privileged }, runVer) : runVer(db));
+        cache.syncSharedVersion(verRow && verRow.version ? String(verRow.version) : null);
+      } catch (err) {
+        LOG.warn(`permissions: failed to read shared authz version: ${err.message}`);
+        throw err;
+      }
+    }
+    return cache.getOrSet('effective-policy', '__catalog__', 'grants', load);
+  }
+  return load();
+}
+
+function _rolesWithAllExecuteTargets(grantsMap, backendTargets) {
+  const targets = Array.isArray(backendTargets) ? backendTargets : [];
+  if (targets.length === 0) return [];
+  let allowed = null;
+  for (const res of targets) {
+    const set = new Set(grantsMap[`execute:${res}`] || []);
+    allowed = allowed === null ? set : new Set([...allowed].filter((r) => set.has(r)));
+    if (allowed.size === 0) return [];
+  }
+  return [...allowed].sort();
+}
+
+/**
+ * Effective action permissions for AuthService.getPermissions().
+ * In database/hybrid mode, derives exact roles from live DB RoleRight/RightResource (exact: true;
+ * fails closed to [] on DB error). In mapped mode, returns the canonical permissions.json catalogue.
+ */
+async function effectiveActionRoles({ db = cds.db, cache = null, useDatabase } = {}) {
+  const data = permissions();
+  if (!_isDbPolicyEnforced(useDatabase)) {
+    return Object.entries(data.actions).map(([action, entry]) => ({ action, roles: entry.roles.slice(), exact: false }));
+  }
+  if (!db || typeof db.run !== 'function') {
+    LOG.warn('permissions: authorization DB unavailable; effectiveActionRoles failing closed');
+    return Object.keys(data.actions).map((action) => ({ action, roles: [], exact: true }));
+  }
+  try {
+    const grants = await _readEffectivePolicyMap(db, cache);
+    return Object.entries(data.actions).map(([action, entry]) => ({
+      action,
+      roles: _rolesWithAllExecuteTargets(grants, entry.backend),
+      exact: true
+    }));
+  } catch (err) {
+    LOG.warn(`permissions: effectiveActionRoles failed closed: ${err.message}`);
+    return Object.keys(data.actions).map((action) => ({ action, roles: [], exact: true }));
+  }
+}
+
+function _virtualAdminSectionRoutes(readRolesForService) {
+  return VIRTUAL_SECTION_ROUTES.map(({ route, section, service }) => ({
+    route,
+    section,
+    roles: readRolesForService(service)
+  }));
+}
+
+/**
+ * Effective route & virtual admin-section permissions for AuthService.getRouteAccess().
+ * Includes `user-master` and `sap-logs` derived from UserManagementService and SapLogsService read rights
+ * so the frontend holds zero hardcoded role arrays. Fails closed to [] on DB error in database/hybrid mode.
+ */
+async function effectiveRouteAccess({ db = cds.db, cache = null, useDatabase } = {}) {
+  const data = permissions();
+  if (!_isDbPolicyEnforced(useDatabase)) {
+    const readFor = (service) => expandImpliedReaders((data.services[service] && data.services[service].read) || []);
+    const manifestRoutes = Object.entries(data.routes).map(([route, r]) => {
+      if (r.open) return { route, section: '', roles: [] };
+      const read = readFor(r.service);
+      const roles = r.action
+        ? read.filter((role) => role === 'Admin' || data.actions[r.action].roles.includes(role))
+        : read.slice();
+      return { route, section: r.section, roles };
+    });
+    return [...manifestRoutes, ..._virtualAdminSectionRoutes(readFor)];
+  }
+  if (!db || typeof db.run !== 'function') {
+    LOG.warn('permissions: authorization DB unavailable; effectiveRouteAccess failing closed');
+    return [
+      ...Object.entries(data.routes).map(([route, r]) => ({ route, section: r.open ? '' : r.section, roles: [] })),
+      ...VIRTUAL_SECTION_ROUTES.map(({ route, section }) => ({ route, section, roles: [] }))
+    ];
+  }
+  try {
+    const grants = await _readEffectivePolicyMap(db, cache);
+    const readFor = (service) => (grants[`read:${service}`] || []).slice();
+    const manifestRoutes = Object.entries(data.routes).map(([route, r]) => {
+      if (r.open) return { route, section: '', roles: [] };
+      const read = readFor(r.service);
+      if (!r.action) return { route, section: r.section, roles: read };
+      const actionEntry = data.actions[r.action];
+      const canAct = new Set(_rolesWithAllExecuteTargets(grants, actionEntry && actionEntry.backend));
+      return { route, section: r.section, roles: read.filter((role) => canAct.has(role)) };
+    });
+    return [...manifestRoutes, ..._virtualAdminSectionRoutes(readFor)];
+  } catch (err) {
+    LOG.warn(`permissions: effectiveRouteAccess failed closed: ${err.message}`);
+    return [
+      ...Object.entries(data.routes).map(([route, r]) => ({ route, section: r.open ? '' : r.section, roles: [] })),
+      ...VIRTUAL_SECTION_ROUTES.map(({ route, section }) => ({ route, section, roles: [] }))
+    ];
+  }
+}
+
+module.exports = {
+  DEFAULT_PATH,
+  VIRTUAL_SECTION_ROUTES,
+  loadPermissions,
+  actionRoles,
+  readRoles,
+  routeAccess,
+  roleRegistry,
+  withImpliedRoles,
+  expandImpliedReaders,
+  effectiveActionRoles,
+  effectiveRouteAccess
+};

@@ -149,7 +149,7 @@ describe('Unit: Dashboard view binds only live figures', () => {
         const navManager = fs.readFileSync(path.join(__dirname, '../../../app/fiori-app/webapp/controller/AppShellNavigationManager.js'), 'utf8');
         const navKeys = [...appViewXml.matchAll(/<tnt:NavigationListItem[^>]*?key="([a-zA-Z-]+)"/g)].map((m) => m[1]);
         const sectionKeys = [...viewXml.matchAll(/dashboardView>\/selectedTab\} === '([a-zA-Z-]+)'/g)].map((m) => m[1]);
-        expect(navKeys).toEqual(['overview', 'mm', 'sd', 'ewm', 'pm', 'user-master', 'sap-logs', 'role-rights']);
+        expect(navKeys).toEqual(['overview', 'mm', 'sd', 'le', 'ewm', 'pm', 'user-master', 'sap-logs', 'role-rights']);
         expect(sectionKeys).toEqual(navKeys.filter((key) => key !== 'role-rights'));
         expect(navManager).toMatch(/sKey === ["']role-rights["'][\s\S]*?navTo\(["']roleRights["']\)/);
     });

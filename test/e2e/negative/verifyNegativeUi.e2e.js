@@ -640,7 +640,7 @@ async function b18DashboardTiles(baseUrl) {
         const counts = { totalCount: 24810, supplierCount: 24810, openSalesOrderCount: 24810, totalSalesOrderCount: 24810, customerCount: 24810, salesInquiryCount: 24810,
             warehouseCount: 24810, ordersDueCount: 24810, customerInvoiceCount: 24810, customerReturnCount: 24810 };
         await page.route('**/dashboard/getDashboardMetrics*', (route) => route.fulfill({ json: { value: JSON.stringify(counts) } }));
-        for (const [hash, expected] of [['dashboard', 7], ['dashboard/sd', 7]]) {
+        for (const [hash, expected] of [['dashboard', 7], ['dashboard/sd', 6], ['dashboard/le', 1]]) {
             await openHash(session, hash);
             const shown = await page.locator('.dashboardTileContainer:visible .sapMNC:visible').allInnerTexts();
             const full = shown.filter((text) => text.replace(/\D/g, '') === '24810').length;
@@ -648,7 +648,7 @@ async function b18DashboardTiles(baseUrl) {
             const empty = await page.locator('.dashboardTileContainer:visible > .sapMFlexItem:visible').evaluateAll((cells) => cells.filter((cell) => !cell.querySelector('.sapMGT')).length);
             if (empty) errors.push(`#/${hash}: ${empty} empty cell(s) between the tiles`);
         }
-        for (const hash of ['dashboard', 'dashboard/mm', 'dashboard/sd', 'dashboard/ewm', 'dashboard/pm', 'mm/purchase-orders', 'sd/sales-orders', 'sd/sales-inquiries', 'sd/invoices', 'sd/returns', 'le/orders-due']) {
+        for (const hash of ['dashboard', 'dashboard/mm', 'dashboard/sd', 'dashboard/le', 'dashboard/ewm', 'dashboard/pm', 'mm/purchase-orders', 'sd/sales-orders', 'sd/sales-inquiries', 'sd/invoices', 'sd/returns', 'le/orders-due']) {
             for (const width of [1280, 375]) {
                 await page.setViewportSize({ width, height: 900 });
                 await openHash(session, hash);

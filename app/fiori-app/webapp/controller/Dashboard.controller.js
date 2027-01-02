@@ -76,7 +76,7 @@ sap.ui.define([
         "maintenanceNotificationCount"
     ];
 
-    var SECTIONS = ["mm", "sd", "ewm", "pm"];
+    var SECTIONS = ["mm", "sd", "le", "ewm", "pm", "user-master", "sap-logs"];
 
     var DashboardController = BaseController.extend("saps4hana.fiori.controller.Dashboard", {
         METRIC_KEYS: METRIC_KEYS,
@@ -152,10 +152,8 @@ sap.ui.define([
 
         _onDashboardMatched: function (oEvent) {
             var sSection = oEvent ? oEvent.getParameter("arguments").section : "";
-            var bAllowed = sSection === "user-master" ? AuthService.hasAnyRole(["Admin"]) :
-                sSection === "sap-logs" ? AuthService.hasAnyRole(["Admin", "SapLogsReader"]) :
-                // A module section opens only when the user may open at least one of its pages (auth>/section, audit step 5).
-                (SECTIONS.indexOf(sSection) !== -1 && this.getOwnerComponent().getModel("auth").getProperty("/section/" + sSection) === true);
+            var bAllowed = SECTIONS.indexOf(sSection) !== -1 &&
+                this.getOwnerComponent().getModel("auth").getProperty("/section/" + sSection) === true;
             var oViewModel = this.getView().getModel("dashboardView");
             var sTab = bAllowed ? sSection : "overview";
             if (oViewModel.getProperty("/selectedTab") !== sTab) {
@@ -243,7 +241,12 @@ sap.ui.define([
         },
 
         onSelectTabSD: function () { this.switchToTab("sd"); },
+        onSelectTabLE: function () { this.switchToTab("le"); },
         onSelectTabEWM: function () { this.switchToTab("ewm"); },
+        onSelectTabPM: function () { this.switchToTab("pm"); },
+        onNavigateToUserMaster: function () { this.switchToTab("user-master"); },
+        onNavigateToSapLogs: function () { this.switchToTab("sap-logs"); },
+        onNavigateToRoleRights: function () { this.getOwnerComponent().getRouter().navTo("roleRights"); },
         onOpenNotifySettings: function (oEvent) { return this._openNotifySettings(oEvent); },
         onKpiPress: function (oEvent) {
             var oFilters = this.getView().getModel("adminView").getProperty("/filters");

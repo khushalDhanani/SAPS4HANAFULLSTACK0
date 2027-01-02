@@ -397,6 +397,11 @@ const ROLE_SAP_ENTITLEMENTS = Object.freeze({
       'API_MAINTNOTIFICATION', 'API_MAINTENANCEORDER_V2', 'EAM_ORDER_MONITOR', 'EAM_OBJPG_TECHNICALOBJECT_SRV'
     ]),
     primaryRfc: Object.freeze([])
+  }),
+  MaintenanceApprover: Object.freeze({
+    // Explicit-grant-only role; reads orders via paired MaintenanceUser/MaintenanceViewer and releases PRs via RFC.
+    primaryOData: Object.freeze([]),
+    primaryRfc: Object.freeze(['BAPI_REQUISITION_GETRELINFO', 'BAPI_REQUISITION_RELEASE_GEN'])
   })
 });
 

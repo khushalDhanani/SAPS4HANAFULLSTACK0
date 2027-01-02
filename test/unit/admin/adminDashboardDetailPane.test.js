@@ -4,7 +4,6 @@ const fs = require('fs');
 const path = require('path');
 const {
     mockODataClient,
-    mockAuthService,
     MockJSONModel,
     Logic,
     makeController,
@@ -36,13 +35,15 @@ describe('Admin dashboard user detail side pane', () => {
     test('a link with ?search= fills the search for an admin, and is ignored otherwise', () => {
         const { controller, model } = makeController([]);
         const dashboardModel = new MockJSONModel({ selectedTab: '' });
+        const authModel = new MockJSONModel({ section: { 'user-master': true } });
         controller.getView = () => ({ getModel: (name) => (name === 'dashboardView' ? dashboardModel : model) });
+        controller.getOwnerComponent = () => ({ getModel: (name) => (name === 'auth' ? authModel : null) });
         controller._bFiguresLoaded = true;
         controller._bAdminUsersLoaded = true;
         controller._watchLockMonitor = jest.fn();
         const matched = (section, query) => ({ getParameter: () => ({ section, '?query': query }) });
 
-        mockAuthService.hasAnyRole.mockReturnValue(true);
+        authModel.setProperty('/section/user-master', true);
         controller._onDashboardMatched(matched('user-master', { search: 'ALICE' }));
         expect(model.getProperty('/filters/search')).toBe('ALICE');
         expect(model.getProperty('/searchInput')).toBe('ALICE');
@@ -52,7 +53,7 @@ describe('Admin dashboard user detail side pane', () => {
         controller._onDashboardMatched(matched('user-master'));
         expect(model.getProperty('/filters/search')).toBe('');
 
-        mockAuthService.hasAnyRole.mockReturnValue(false);
+        authModel.setProperty('/section/user-master', false);
         controller._onDashboardMatched(matched('user-master', { search: 'ALICE' }));
         expect(model.getProperty('/filters/search')).toBe('');
     });
@@ -60,14 +61,16 @@ describe('Admin dashboard user detail side pane', () => {
     test('a link with ?search=ALICE&action=unlock prompts for unlock confirmation', () => {
         const { controller, model } = makeController([]);
         const dashboardModel = new MockJSONModel({ selectedTab: '' });
+        const authModel = new MockJSONModel({ section: { 'user-master': true } });
         controller.getView = () => ({ getModel: (name) => (name === 'dashboardView' ? dashboardModel : model) });
+        controller.getOwnerComponent = () => ({ getModel: (name) => (name === 'auth' ? authModel : null) });
         controller._bFiguresLoaded = true;
         controller._bAdminUsersLoaded = true;
         controller._watchLockMonitor = jest.fn();
         controller._confirmUnlockUser = jest.fn();
         const matched = (section, query) => ({ getParameter: () => ({ section, '?query': query }) });
 
-        mockAuthService.hasAnyRole.mockReturnValue(true);
+        authModel.setProperty('/section/user-master', true);
         controller._onDashboardMatched(matched('user-master', { search: 'ALICE', action: 'unlock' }));
 
         expect(model.getProperty('/filters/search')).toBe('ALICE');
@@ -77,13 +80,15 @@ describe('Admin dashboard user detail side pane', () => {
     test('a link with ?filter=expiring or ?filter=expired sets pwdStatus filter', () => {
         const { controller, model } = makeController([]);
         const dashboardModel = new MockJSONModel({ selectedTab: '' });
+        const authModel = new MockJSONModel({ section: { 'user-master': true } });
         controller.getView = () => ({ getModel: (name) => (name === 'dashboardView' ? dashboardModel : model) });
+        controller.getOwnerComponent = () => ({ getModel: (name) => (name === 'auth' ? authModel : null) });
         controller._bFiguresLoaded = true;
         controller._bAdminUsersLoaded = true;
         controller._watchLockMonitor = jest.fn();
         const matched = (section, query) => ({ getParameter: () => ({ section, '?query': query }) });
 
-        mockAuthService.hasAnyRole.mockReturnValue(true);
+        authModel.setProperty('/section/user-master', true);
         controller._onDashboardMatched(matched('user-master', { filter: 'expiring' }));
         expect(model.getProperty('/filters/pwdStatus')).toBe('expiring_soon');
 

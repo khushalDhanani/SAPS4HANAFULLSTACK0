@@ -4,7 +4,11 @@ const path = require('path');
 let AppController;
 const mockDevice = { system: { phone: false } };
 const mockThemeService = { applyTheme: jest.fn(), getSavedTheme: jest.fn() };
-const mockAuthService = { hasAnyRole: jest.fn(() => false) };
+const mockSections = {};
+const mockAuthService = {
+  hasAnyRole: jest.fn(() => false),
+  getModel: jest.fn(() => ({ getProperty: (key) => mockSections[key] }))
+};
 const manifest = require('../../../app/fiori-app/webapp/manifest.json');
 const routes = manifest['sap.ui5'].routing.routes;
 
@@ -84,7 +88,7 @@ describe('App shell sidebar', () => {
 
   test('every manifest route highlights the sidebar item of its module', () => {
     const controller = makeController();
-    const expected = { mm: 'mm', sd: 'sd', le: 'sd', wm: 'ewm', pm: 'pm', admin: 'role-rights' };
+    const expected = { mm: 'mm', sd: 'sd', le: 'le', wm: 'ewm', pm: 'pm', admin: 'role-rights' };
     routes.forEach((route) => {
       const prefix = route.pattern.split('/')[0];
       expect(`${route.name}: ${controller._getSideNavKey(route.name, {})}`).toBe(`${route.name}: ${expected[prefix] || 'overview'}`);
@@ -104,17 +108,19 @@ describe('App shell sidebar', () => {
   test('the dashboard highlights its section, and an unknown section falls back to the overview', () => {
     const controller = makeController();
     expect(controller._getSideNavKey('dashboard', { section: 'sd' })).toBe('sd');
+    expect(controller._getSideNavKey('dashboard', { section: 'le' })).toBe('le');
     expect(controller._getSideNavKey('dashboard', { section: 'pm' })).toBe('pm');
     expect(controller._getSideNavKey('dashboard', { section: 'bogus' })).toBe('overview');
     expect(controller._getSideNavKey('dashboard')).toBe('overview');
   });
 
-  test('the Administrator section is highlighted only for the Admin role', () => {
+  test('the Administrator section is highlighted only when auth>/section/user-master is true', () => {
     const controller = makeController();
+    delete mockSections['/section/user-master'];
     expect(controller._getSideNavKey('dashboard', { section: 'user-master' })).toBe('overview');
-    expect(mockAuthService.hasAnyRole).toHaveBeenLastCalledWith(['Admin']);
-    mockAuthService.hasAnyRole.mockReturnValueOnce(true);
+    mockSections['/section/user-master'] = true;
     expect(controller._getSideNavKey('dashboard', { section: 'user-master' })).toBe('user-master');
+    delete mockSections['/section/user-master'];
   });
 
   test('an item opens its dashboard section; Overview opens the plain dashboard URL', () => {
@@ -143,37 +149,44 @@ describe('App shell sidebar', () => {
     expect(toolPage.setSideExpanded).not.toHaveBeenCalled();
   });
 
-  // Administration group holds User Master (Admin), SAP Logs (Admin/SapLogsReader), and Roles & Rights (SecurityAdmin/SecurityAuditor).
-  test('Administration group shows for Admin, SapLogsReader, SecurityAdmin, or SecurityAuditor with per-item gates', () => {
+  test('Administration group and LE section bind strictly to auth>/section/* with no hardcoded role formatters', () => {
     const webapp = path.join(__dirname, '../../../app/fiori-app/webapp');
     const view = fs.readFileSync(path.join(webapp, 'view/App.view.xml'), 'utf8');
+    expect(view).toContain('id="sideNavLE" key="le"');
+    expect(view).toContain('visible="{auth>/section/le}"');
     const group = view.match(/<tnt:NavigationListItem id="sideNavAdministration"([^\n]*)>\s*<tnt:items>([\s\S]*?)<\/tnt:items>/);
     expect(group).not.toBeNull();
     expect(group[1]).toContain('selectable="false"');
-    expect(group[1]).toContain("visible=\"{path: 'auth>/user/scopes', formatter: '.canOpenAdminNav'}\"");
+    expect(group[1]).toContain('visible="{= ${auth>/section/user-master} === true || ${auth>/section/sap-logs} === true || ${auth>/section/admin} === true }"');
     expect(group[1]).toContain('text="{i18n>tabAdminTitle}"');
     expect(group[2]).toContain('id="sideNavUserMaster" key="user-master"');
     expect(group[2]).toContain('text="{i18n>tabUserMasterTitle}"');
-    expect(group[2]).toMatch(/id="sideNavUserMaster"[^\n]*visible="\{path: 'auth>\/user\/scopes', formatter: '\.isAdmin'\}"/);
-    expect(group[2]).toMatch(/id="sideNavSapLogs"[^\n]*visible="\{path: 'auth>\/user\/scopes', formatter: '\.canReadLogs'\}"/);
+    expect(group[2]).toMatch(/id="sideNavUserMaster"[^\n]*visible="\{auth>\/section\/user-master\}"/);
+    expect(group[2]).toMatch(/id="sideNavSapLogs"[^\n]*visible="\{auth>\/section\/sap-logs\}"/);
     expect(group[2]).toMatch(/id="sideNavRoleRights"[^\n]*visible="\{auth>\/section\/admin\}"/);
     expect(view.split('id="sideNavUserMaster"')).toHaveLength(2);
 
     const controller = makeController();
-    mockAuthService.hasAnyRole.mockImplementation((roles) => roles.includes('SecurityAdmin'));
+    mockSections['/section/admin'] = true;
+    mockSections['/section/user-master'] = false;
+    mockSections['/section/sap-logs'] = false;
     expect(controller.canOpenAdminNav()).toBe(true);
     expect(controller.isAdmin()).toBe(false);
     expect(controller.canReadLogs()).toBe(false);
-    mockAuthService.hasAnyRole.mockImplementation((roles) => roles.includes('BusinessAdmin'));
+    mockSections['/section/admin'] = false;
+    mockSections['/section/sap-logs'] = true;
     expect(controller.canOpenAdminNav()).toBe(true);
-    expect(controller.isAdmin()).toBe(false);
-    expect(controller.canReadLogs()).toBe(false);
-    mockAuthService.hasAnyRole.mockReturnValue(false);
+    expect(controller.canReadLogs()).toBe(true);
+    delete mockSections['/section/admin'];
+    delete mockSections['/section/user-master'];
+    delete mockSections['/section/sap-logs'];
     ['i18n.properties', 'i18n_en.properties'].forEach((file) => {
       const bundle = fs.readFileSync(path.join(webapp, 'i18n', file), 'utf8');
       expect(bundle).toContain('tabAdminTitle=Administration\n');
       expect(bundle).toContain('tabUserMasterTitle=User Master\n');
       expect(bundle).toMatch(/^tabUserMasterTooltip=.+$/m);
+      expect(bundle).toContain('tabLETitle=Logistics (LE)\n');
+      expect(bundle).toMatch(/^tabLETooltip=.+$/m);
       expect(bundle).toContain('tabPMTitle=Plant Maintenance (PM)\n');
       expect(bundle).toMatch(/^tabPMTooltip=.+$/m);
     });

@@ -16,11 +16,13 @@ service AuthService {
         sapPasswordRequired : Boolean;
     };
 
-    // The write actions of every module and the app roles that may perform them (Admin always may), from
-    // srv/auth/permissions.json: the UI disables a blocked action from this list. Contains no user data.
+    // The write actions of every module and the app roles that may perform them. In database/hybrid role mode,
+    // exact is true and roles are the live DB-granted roles (including Admin only when granted in DB); in mapped mode,
+    // roles come from srv/auth/permissions.json without Admin (Admin may always act). Contains no user data.
     function getPermissions() returns array of {
         action : String;
         roles  : array of String;
+        exact  : Boolean;
     };
 
     // Every UI route with the app roles that may open its page (empty roles: any signed-in user), computed from

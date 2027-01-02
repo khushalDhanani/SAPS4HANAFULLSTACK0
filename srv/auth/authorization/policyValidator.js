@@ -7,8 +7,8 @@
 const { KNOWN_ROLES } = require('../appUsers');
 const { ALL } = require('../roleScope');
 
+const EXTERNAL_ROLE_NAME_MAX = 2000;
 const READ_ONLY_ROLES = new Set(['Viewer', 'MaintenanceViewer', 'SapLogsReader', 'SecurityAuditor', 'authenticated-user', 'any']);
-const CATALOGUE_EXTRA_ROLES = new Set(['BusinessAdmin']);
 
 const MODULE_WRITE_ROLES = Object.freeze({
   mm: Object.freeze(['PurchasingManager', 'Admin']),
@@ -51,7 +51,7 @@ const ASSIGNMENT_STATUSES = Object.freeze({
 const SAP_SYSTEM_ID_PATTERN = /^[A-Z0-9_]{2,20}$/;
 const SAP_CLIENT_PATTERN = /^[0-9]{3}$/;
 
-function validateRoleCode(code, allowedRoles = [...KNOWN_ROLES, ...CATALOGUE_EXTRA_ROLES]) {
+function validateRoleCode(code, allowedRoles = KNOWN_ROLES) {
   const clean = typeof code === 'string' ? code.trim() : '';
   if (!clean) return { valid: false, error: 'Role code is required' };
   if (!allowedRoles.includes(clean)) {
@@ -223,7 +223,7 @@ function validateHybridMetadata(input = {}, { requireSourceExplicit = false } = 
   }
 
   const externalRoleName = typeof input.externalRoleName === 'string'
-    ? input.externalRoleName.trim().slice(0, 80)
+    ? input.externalRoleName.trim().slice(0, EXTERNAL_ROLE_NAME_MAX)
     : '';
   if (rawSource === ASSIGNMENT_SOURCES.MANUAL && externalRoleName) {
     return { valid: false, error: 'externalRoleName may only be supplied when source is SAP_SYNC' };
@@ -329,8 +329,8 @@ function validatePolicySnapshot(snapshot = {}) {
 
 module.exports = {
   READ_ONLY_ROLES,
-  CATALOGUE_EXTRA_ROLES,
   MODULE_WRITE_ROLES,
+  EXTERNAL_ROLE_NAME_MAX,
   ASSIGNMENT_SOURCES,
   ASSIGNMENT_STATUSES,
   validateRoleCode,

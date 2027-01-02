@@ -88,7 +88,7 @@ describe('apply functions', () => {
     const audit = jest.fn(async () => {});
     const out = await am.applyAssignUserRole({ principalId: 'JDOE', roleCode: 'SalesUser', grantData: { externalRoleName: `  ${'Z'.repeat(90)} ` } }, null, { db: dbAnswering({ code: 'SalesUser' }), cache, audit });
     expect(out).toEqual({ principalId: 'JDOE' });
-    expect(upsertHybridRecord.mock.calls[0][0]).toMatchObject({ actor: 'SYSTEM', extraInsertFields: { externalRoleName: 'Z'.repeat(80) } });
+    expect(upsertHybridRecord.mock.calls[0][0]).toMatchObject({ actor: 'SYSTEM', extraInsertFields: { externalRoleName: 'Z'.repeat(90) } });
     expect(cache.invalidatePrincipal).toHaveBeenCalledWith('JDOE');
     expect(audit.mock.calls[0][0]).toMatchObject({ reason: 'USER_ROLE_UPDATED', actor: 'SYSTEM' });
   });
