@@ -1,0 +1,35 @@
+<core:FragmentDefinition
+    xmlns="sap.m"
+    xmlns:core="sap.ui.core">
+    <TableSelectDialog
+        id="roleValueHelpDialog"
+        title="{i18n>adminRoleValueHelpTitle}"
+        contentWidth="44rem"
+        busy="{adminView>/roleCatalogBusy}"
+        busyIndicatorDelay="0"
+        noDataText="{i18n>adminRoleCatalogEmpty}"
+        search=".onRoleValueHelpSearch"
+        confirm=".onRoleValueHelpConfirm"
+        items="{adminView>/availableRoles}">
+        <columns>
+            <Column width="18rem">
+                <Text text="{i18n>adminRoleColRole}" />
+            </Column>
+            <Column minScreenWidth="Tablet" demandPopin="true">
+                <Text text="{i18n>adminRoleColDescription}" />
+            </Column>
+            <Column width="8rem" minScreenWidth="Tablet" demandPopin="true">
+                <Text text="{i18n>adminRoleColType}" />
+            </Column>
+        </columns>
+        <ColumnListItem>
+            <cells>
+                <ObjectIdentifier title="{adminView>name}" />
+                <Text text="{= ${adminView>description} || '-' }" />
+                <ObjectStatus
+                    text="{path: 'adminView>roleType', formatter: '.formatAdminRoleType'}"
+                    state="{= ${adminView>roleType} === 'composite' ? 'Warning' : 'Information' }" />
+            </cells>
+        </ColumnListItem>
+    </TableSelectDialog>
+</core:FragmentDefinition>

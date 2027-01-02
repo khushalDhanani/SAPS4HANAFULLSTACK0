@@ -116,6 +116,7 @@ describe('SAP-free browser E2E PR gate', () => {
         expect(shard.strategy['fail-fast']).toBe(false);
         const run = shard.steps.map((s) => s.run || '').find((r) => r.includes('test:coverage'));
         expect(shard.name).toBe('Jest shard ${{ matrix.shard }}/${{ strategy.job-total }}');
+        expect(run).toContain('--maxWorkers=4 ');
         expect(run).toContain('--shard=${{ matrix.shard }}/${{ strategy.job-total }} ');
         expect(shards).toEqual(Array.from({ length: shards.length }, (_, i) => i + 1));
         const merge = ci.jobs.ci;

@@ -71,7 +71,18 @@ const SECRET_RULES = [
 
 // Keys in .env.local and .env whose real values must never be in a tracked file, in any form. The app no longer uses
 // the two AI keys, but an old .env may still hold them.
-const LOCAL_SECRET_KEYS = ['S4_PASSWORD', 'LOCAL_DEV_PASSWORD', 'LOCAL_AUTH_SECRET', 'NVIDIA_API_KEY', 'AICORE_SERVICE_KEY', 'POSTGRES_PASSWORD', 'CDS_REQUIRES_DB_CREDENTIALS_PASSWORD'];
+const LOCAL_SECRET_KEYS = [
+  'S4_PASSWORD',
+  'LOCAL_DEV_PASSWORD',
+  'LOCAL_AUTH_SECRET',
+  'NVIDIA_API_KEY',
+  'AICORE_SERVICE_KEY',
+  'POSTGRES_PASSWORD',
+  'CDS_REQUIRES_DB_CREDENTIALS_PASSWORD',
+  'REDIS_PASSWORD',
+  'SESSION_STORE_PASSWORD',
+  'SESSION_PASSWORD_KEY'
+];
 const MIN_LOCAL_VALUE_LENGTH = 8; // shorter values match ordinary words and would only produce noise
 
 // File exclusions

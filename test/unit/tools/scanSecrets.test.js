@@ -155,8 +155,22 @@ describe('Release Automation: Secret Scanner Unit Tests', () => {
     const SECRET = 'an-example-value-1';
 
     it('reads secrets and the SAP host, and skips short or missing values', () => {
-      const values = localSecretValues(() => `S4_PASSWORD=${SECRET}\nS4_DESTINATION_URL=https://sap.example.test:44300\nLOCAL_DEV_PASSWORD=short\nS4_CLIENT=220\n`);
-      expect(values).toEqual(expect.arrayContaining([SECRET, 'sap.example.test']));
+      const values = localSecretValues(() => (
+        `S4_PASSWORD=${SECRET}\n` +
+        'REDIS_PASSWORD=redis-secret-value\n' +
+        'SESSION_STORE_PASSWORD=session-store-secret\n' +
+        'SESSION_PASSWORD_KEY=session-key-secret\n' +
+        'S4_DESTINATION_URL=https://sap.example.test:44300\n' +
+        'LOCAL_DEV_PASSWORD=short\n' +
+        'S4_CLIENT=220\n'
+      ));
+      expect(values).toEqual(expect.arrayContaining([
+        SECRET,
+        'redis-secret-value',
+        'session-store-secret',
+        'session-key-secret',
+        'sap.example.test'
+      ]));
       expect(values).not.toContain('short');
       expect(values).not.toContain('220');
       expect(localSecretValues(() => { throw new Error('ENOENT'); })).toEqual([]);

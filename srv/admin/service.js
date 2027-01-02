@@ -23,6 +23,12 @@ const {
   handleGetPasswordExpiryMonitor,
 } = require('./AdminPasswordExpiryHandler');
 
+const {
+  handleListAvailableRoles,
+  handleAssignUserRole,
+  handleRevokeUserRole,
+} = require('./AdminUserRoleHandler');
+
 /**
  * UserManagementService Handler
  *
@@ -44,6 +50,9 @@ module.exports = class UserManagementService extends cds.ApplicationService {
     this.on('getPasswordExpiryList', this._handleGetPasswordExpiryList.bind(this));
     this.on('getPasswordExpiryMonitor', this._handleGetPasswordExpiryMonitor.bind(this));
     this.on('runIntegrationDiagnostics', this._handleRunIntegrationDiagnostics.bind(this));
+    this.on('listAvailableRoles', this._handleListAvailableRoles.bind(this));
+    this.on('assignUserRole', this._handleAssignUserRole.bind(this));
+    this.on('revokeUserRole', this._handleRevokeUserRole.bind(this));
 
     lockNotifier.startJob(() => this._getJobAdapter());
     passwordExpiryNotifier.startJob(() => this._getJobAdapter());
@@ -114,5 +123,17 @@ module.exports = class UserManagementService extends cds.ApplicationService {
 
   async _handleRunIntegrationDiagnostics(req) {
     return handleRunIntegrationDiagnostics(req);
+  }
+
+  async _handleListAvailableRoles(req) {
+    return handleListAvailableRoles(this, req);
+  }
+
+  async _handleAssignUserRole(req) {
+    return handleAssignUserRole(this, req);
+  }
+
+  async _handleRevokeUserRole(req) {
+    return handleRevokeUserRole(this, req);
   }
 };

@@ -33,7 +33,39 @@ describe('Unit: UserDetailReader.readUserDetail (BAPI_USER_GET_DETAIL)', () => {
     const detail = await reader.readUserDetail(call, 'JSMITH');
     expect(call).toHaveBeenCalledWith('BAPI_USER_GET_DETAIL', { USERNAME: 'JSMITH' });
     expect(detail).toMatchObject({ username: 'JSMITH', fullName: 'Jane Smith', userType: 'A', userGroup: 'SALES', roleCount: 2, isLocked: false });
+    expect(detail.rolesVersion).toMatch(/^[a-f0-9]{24}$/);
+    expect(detail.roles).toEqual([
+      { name: 'ZAPP_SALESMANAGER', description: 'Sales manager', validFrom: '', validTo: '', orgFlag: '' },
+      { name: 'SAP_BC_ENDUSER', description: '', validFrom: '', validTo: '', orgFlag: '' }
+    ]);
     expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('preserves ORG_FLAG and changes rolesVersion whenever role metadata or LASTMODIFIED changes', () => {
+    const base = answer({
+      LASTMODIFIED: { MODDATE: '20261201', MODTIME: '101500', MODIFIER: 'ADMIN1' },
+      ACTIVITYGROUPS: [
+        { AGR_NAME: 'Z_DIRECT', AGR_TEXT: 'Direct role', FROM_DAT: '20260101', TO_DAT: '99991231', ORG_FLAG: '' },
+        { AGR_NAME: 'Z_COMP_CHILD', AGR_TEXT: 'Composite child', FROM_DAT: '20260101', TO_DAT: '99991231', ORG_FLAG: 'C' },
+      ],
+    });
+    const detail = reader.mapDetail('JSMITH', base);
+    expect(detail.roles.map((r) => r.orgFlag)).toEqual(['', 'C']);
+
+    const sameReversed = { ...base, ACTIVITYGROUPS: [...base.ACTIVITYGROUPS].reverse() };
+    expect(reader.computeRolesVersion(sameReversed)).toBe(detail.rolesVersion);
+
+    const changedValidity = {
+      ...base,
+      ACTIVITYGROUPS: [
+        { ...base.ACTIVITYGROUPS[0], TO_DAT: '20271231' },
+        base.ACTIVITYGROUPS[1],
+      ],
+    };
+    expect(reader.computeRolesVersion(changedValidity)).not.toBe(detail.rolesVersion);
+
+    const changedMod = { ...base, LASTMODIFIED: { ...base.LASTMODIFIED, MODTIME: '101501' } };
+    expect(reader.computeRolesVersion(changedMod)).not.toBe(detail.rolesVersion);
   });
 
   it('keeps the user data when SAP adds SUID01/313 (no authorization for the global user ID)', async () => {

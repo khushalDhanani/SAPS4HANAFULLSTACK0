@@ -115,11 +115,54 @@ after a restart of the backend when the store was restarted since they signed in
 (`auth`) says `The session store is not available`. To switch it off, empty both settings, run
 `tools/docker/stack.sh start`, then `docker compose rm -sf session-store`.
 
+### Optional Redis cache (`redis` profile)
+
+Optional. The service `redis` (Valkey `valkey/valkey:8.1.13-alpine`, `docker-compose.yml`) provides an optional shared L2
+application cache (`srv/common/redisCache.js`, `srv/common/redisConfig.js`). It is separate from `session-store` on purpose:
+
+| Aspect | `session-store` | `redis` |
+| --- | --- | --- |
+| Purpose | Encrypted SAP session passwords across backend restarts | Shared L2 cache (`TtlCache`, `BusinessConfigResolver`, dashboard metrics & master counts) |
+| Profile | `session-store` | `redis` |
+| Network | Internal `session-store` | Internal `redis-cache` |
+| Memory limit / policy | `64m` limit (`maxmemory 32mb`), `noeviction` | `96m` limit (`maxmemory 64mb`), `volatile-lru` |
+| Persistence / ports | Memory only, read-only rootfs, no volume, no published port, no swap, no core dumps | Memory only, read-only rootfs, no volume, no published port, no swap, no core dumps |
+| Failure impact | Users re-enter SAP password after a backend restart | Graceful fallback to in-memory cache |
+
+Using `volatile-lru` on a separate container ensures cache growth can never trigger OOM on the `noeviction` password store
+and never evicts no-TTL namespace-epoch metadata keys (`ns-ver:*`). Authorization policy version
+(`SHARED_VERSION_POLICY_CODE`) stays authoritative in PostgreSQL only and is never mirrored to Redis.
+
+Accepted cross-process invalidation guarantee (eventual consistency, no Redis Pub/Sub push):
+
+- **Healthy Redis:** once `invalidateNamespace()` writes a new opaque epoch (`ns-ver:*`), subsequent L2 reads across all processes stop seeing old-epoch keys immediately, and remote L1 caches reconcile on their next async read (`getAsync`, `getOrSet`, `BusinessConfigResolver.resolve`). An in-flight read that fetched the old epoch before the `SET` can finish once with that old value; in-flight origin writes (`getOrSet`, `resolve`, `PurchaseOrderAdapter` `forceRefresh` / `masterDataCountCache`) pin their pre-fetch epoch and cannot resurrect stale data into the new epoch or poison L1 after a synced rotation.
+- **Synchronous / L1-only callers:** direct `TtlCache.get()` callers (for example `paymentTermsCache`, which is L1-only) do not query Redis and expire by local TTL.
+- **Outage or failed invalidation:** `invalidateNamespace()` is best-effort and never fails business requests. While Redis is unavailable, instances fall back to local L1 TTL (`30s` for dashboard metrics, `5m` for master-data counts and `BusinessConfigResolver`); an invalidation sent during an outage does not propagate to remote processes until their TTL expires or a later invalidation succeeds.
+
+Environment variables (see `.env.docker.example` and `srv/common/redisConfig.js`):
+
+- `REDIS_URL` (leave empty for in-memory caching only; compose service URL: `redis://redis:6379`; only `redis://` and `rediss://` are accepted)
+- `REDIS_PASSWORD` (required by the `redis` compose service; must not contain whitespace, quotes, or backslashes)
+- `REDIS_KEY_PREFIX` (default `saps4hana:cache:`)
+- `REDIS_CONNECT_TIMEOUT_MS` (default `2000`, range `100`–`30000`)
+- `REDIS_COMMAND_TIMEOUT_MS` (default `500`, range `50`–`10000`)
+- `REDIS_DEFAULT_TTL_MS` (default `60000`, range `1000`–`86400000`)
+- `REDIS_MAX_PAYLOAD_BYTES` (default `1048576`, range `1024`–`16777216`)
+- `REDIS_FAILURE_THRESHOLD` (default `3`, range `1`–`50`)
+- `REDIS_CIRCUIT_RESET_MS` (default `15000`, range `500`–`300000`)
+
+Lifecycle note:
+
+- Start explicitly: `docker compose --profile redis up -d redis`
+- `tools/docker/stack.sh start` and `tools/docker/deploy-sapserver.sh` do **not** auto-start `redis` (only `session-store` is started automatically when its two settings are present).
+- `tools/docker/stack.sh stop` **does** stop `redis` (along with `session-store` and `proxy`) because `stack.sh` exports `COMPOSE_PROFILES='*'`. Restart `redis` explicitly after `stack.sh stop` if you use it.
+- `/health/dependencies` reports `redis` and `sessionStore` separately (`UP`, `DOWN`, or `DISABLED`); `/health/ready` stays database-only.
+
 ### Database
 
 The stack keeps its data in PostgreSQL 18: service `postgres`, container `saps4hana-postgres`, volume `postgres-data`. It is
 published on `127.0.0.1` only. `docker compose down` keeps the volume; **`down -v` deletes the data**. A plain `down` leaves the
-services with a profile running (backend, proxy, session store); to stop everything: `tools/docker/stack.sh stop`. The app creates and
+services with a profile running (backend, proxy, session store, redis); to stop everything: `tools/docker/stack.sh stop`. The app creates and
 upgrades the schema at start; see [`postgresql.md`](postgresql.md).
 
 ### Backups and restore drill
@@ -262,7 +305,7 @@ notice do not show it: ask those users once to reload.
 
 ### Automated CI/CD deployment (`deploy-sapserver`)
 
-Pull requests into `development` and `main` and pushes to `main` run the CI gates (`ci`, `docker-image`, `browser-e2e-sap-free`), unless an earlier passing run from this repository already left a marker for the exact file tree (`tested` / `mark-tested`, valid for 1 day). Manual runs (`workflow_dispatch`) always test. A merge into `development` starts no run of its own: its pull request was up to date and tested. `ci` waits for the `jest-shard` jobs and `checks`, and fails when a shard result is missing or a test file did not run exactly once; `browser-e2e-sap-free` waits for the three `e2e-shard` groups. A push to `main` starts a deployment when it changes a runtime file: the `deploy-scope` job runs `tools/docker/deployScope.js` (what the Dockerfile copies, what `docker-compose.yml` mounts, and the build inputs). A merge of docs, tests or `WORKSTATUS.md` alone does not deploy; when the changed files cannot be listed, it does. No deployment runs before all gates pass (or `ui5-build` and `docker-image` are skipped because `tested` matched a passed tree) and `sapserver-production` is approved (Settings > Environments > Required reviewers; the workflow file cannot set this).
+Pull requests into `development` and `main` and pushes to `main` run the CI gates (`ci`, `docker-image`, `browser-e2e-sap-free`), unless an earlier passing run from this repository already left a marker for the exact file tree (`tested` / `mark-tested`, valid for 1 day). Manual runs (`workflow_dispatch`) always test. A merge into `development` starts no run of its own: its pull request was up to date and tested. `ci` waits for the `jest-shard` jobs and `checks`, and fails when a shard result is missing or a test file did not run exactly once; `browser-e2e-sap-free` waits for the five `e2e-shard` groups. A push to `main` starts a deployment when it changes a runtime file: the `deploy-scope` job runs `tools/docker/deployScope.js` (what the Dockerfile copies, what `docker-compose.yml` mounts, and the build inputs). A merge of docs, tests or `WORKSTATUS.md` alone does not deploy; when the changed files cannot be listed, it does. No deployment runs before all gates pass (or `ui5-build` and `docker-image` are skipped because `tested` matched a passed tree) and `sapserver-production` is approved (Settings > Environments > Required reviewers; the workflow file cannot set this).
 
 To deploy, the repository owner does this:
 

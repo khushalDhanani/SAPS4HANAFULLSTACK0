@@ -11,7 +11,7 @@ const TtlCache = require('../../../../common/TtlCache');
 const { classifyBapiReturn } = require('../maintenance-notification/mapper');
 const { translateBapiErrors } = require('../bapiErrorTranslator');
 const { resolveFunctionalLocationInternal } = require('../resolveFunctionalLocation');
-const { orderCreatorNames } = require('../creatorNames');
+const { orderCreatorNames, searchSapUsers, isScheduled, plainNumber } = require('../creatorNames');
 const gatePass = require('./gatePass');
 const approval = require('./requisitionApproval');
 const { serviceTables, searchServices } = require('./serviceLines');
@@ -101,6 +101,17 @@ function _purchasingFields(input) {
 const STATUS_SCAN_PAGE = 5000;
 const STATUS_SCAN_PARALLEL = 4;
 const ORDER_KEY_CHUNK = 50;
+const PLAN_CREATOR_SENTINEL = '__PLAN__';
+const CREATOR_FAST_NOTIF_LIMIT = 200;
+
+function _joinFilters(...clauses) {
+    return clauses.filter(Boolean).join(' and ');
+}
+
+function _sortOrdersDesc(rows) {
+    const key = (row) => String(row.MaintenanceOrder || '').trim().padStart(12, '0');
+    return [...rows].sort((a, b) => key(b).localeCompare(key(a)));
+}
 const SELECT_FIELDS = [
     'MaintenanceOrder',
     'MaintenanceOrderType',
@@ -210,6 +221,22 @@ function _formatRow(row) {
     };
 }
 
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+function _assertIsoDate(value, label) {
+    const s = String(value || '').trim();
+    if (!s) return '';
+    if (!ISO_DATE_RE.test(s)) {
+        throw Object.assign(new Error(`${label} must be in YYYY-MM-DD format.`), { status: 400, $sanitize: false });
+    }
+    const [y, m, d] = s.split('-').map(Number);
+    const dt = new Date(Date.UTC(y, m - 1, d));
+    if (dt.getUTCFullYear() !== y || dt.getUTCMonth() + 1 !== m || dt.getUTCDate() !== d) {
+        throw Object.assign(new Error(`${label} is not a valid calendar date.`), { status: 400, $sanitize: false });
+    }
+    return s;
+}
+
 /**
  * Builds an OData V2 $filter expression from the provided filter parameters.
  * Only SAP-filterable fields are used; SystemStatusText / UserStatusText are excluded.
@@ -234,6 +261,17 @@ function _buildFilter(params = {}) {
     }
     if (params.priority) {
         parts.push(`MaintPriority eq ${odataString(params.priority)}`);
+    }
+    const dateFrom = _assertIsoDate(params.dateFrom, 'Date From');
+    const dateTo = _assertIsoDate(params.dateTo, 'Date To');
+    if (dateFrom && dateTo && dateFrom > dateTo) {
+        throw Object.assign(new Error('Date From cannot be after Date To.'), { status: 400, $sanitize: false });
+    }
+    if (dateFrom) {
+        parts.push(`MaintOrdBasicStartDate ge datetime'${dateFrom}T00:00:00'`);
+    }
+    if (dateTo) {
+        parts.push(`MaintOrdBasicStartDate le datetime'${dateTo}T23:59:59'`);
     }
     if (params.searchQuery) {
         parts.push(searchFilter(String(params.searchQuery), { MaintenanceOrder: 12, MaintenanceOrderDesc: 40, Equipment: 18, EquipmentName: 40 }));
@@ -333,6 +371,7 @@ class MaintenanceOrderAdapter {
         this.priorityCache = new TtlCache({ defaultTtlMs: 10 * 60 * 1000, maxEntries: 5 });
         this.flCache = new TtlCache({ defaultTtlMs: 10 * 60 * 1000, maxEntries: 1000 });
         this.statusScanCache = new TtlCache({ defaultTtlMs: 5 * 60 * 1000, maxEntries: 20 });
+        this.creatorScanCache = new TtlCache({ defaultTtlMs: 5 * 60 * 1000, maxEntries: 20 });
         this.statusCache = new TtlCache({ defaultTtlMs: 30 * 60 * 1000, maxEntries: 5 });
         this.creatorCache = new TtlCache({ defaultTtlMs: 30 * 60 * 1000, maxEntries: 5000 });
     }
@@ -514,12 +553,14 @@ class MaintenanceOrderAdapter {
         const top = Math.max(1, Math.min(parseInt(params.top, 10) || DEFAULT_TOP, MAX_TOP));
         const skip = Math.max(0, parseInt(params.skip, 10) || 0);
         const statusFilter = String(params.status || '').trim().toUpperCase();
+        const createdBy = String(params.createdBy || '').trim().toUpperCase();
         const filter = _buildFilter(params);
+        if (createdBy) return this._listByCreator({ filter, status: statusFilter, createdBy, top, skip });
         if (statusFilter) return this._listByStatus({ filter, status: statusFilter, top, skip });
 
         const qsParts = [
             `$select=${SELECT_FIELDS}`,
-            `$orderby=MaintOrderCreationDateTime desc`,
+            `$orderby=MaintenanceOrder desc`,
             `$top=${top}`,
             `$skip=${skip}`,
             `$inlinecount=allpages`,
@@ -557,6 +598,81 @@ class MaintenanceOrderAdapter {
         }
     }
 
+    async _readNotifications(parts) {
+        try {
+            const res = await this.client.get(`${NOTIF_VH_URL}?${parts.join('&')}&$format=json`);
+            return res?.data?.d || {};
+        } catch (err) {
+            throw _toAdapterError(err, 'list by creator');
+        }
+    }
+
+    async _scanPaged(readPage, errMessage) {
+        const first = await readPage(0);
+        const total = parseInt(first.__count, 10);
+        const pages = [first.results || []];
+        const pageCount = Math.ceil((Number.isFinite(total) ? total : 0) / STATUS_SCAN_PAGE);
+        let next = 1;
+        await Promise.all(Array.from({ length: STATUS_SCAN_PARALLEL }, async () => {
+            while (next < pageCount) {
+                const i = next++;
+                pages[i] = (await readPage(i * STATUS_SCAN_PAGE)).results || [];
+            }
+        }));
+        const rows = pages.flat();
+        if (Number.isFinite(total) && !(rows.length >= total)) {
+            throw Object.assign(new Error(errMessage), { status: 502, $sanitize: false });
+        }
+        return rows;
+    }
+
+    _scanOrderRows(orderFilter, selectFields) {
+        return this._scanPaged((skip) => this._readOrders([
+            `$select=${selectFields}`,
+            `$orderby=${encodeURIComponent('MaintenanceOrder desc')}`,
+            `$top=${STATUS_SCAN_PAGE}`,
+            `$skip=${skip}`,
+            '$inlinecount=allpages',
+            ...(orderFilter ? [`$filter=${encodeURIComponent(orderFilter)}`] : [])
+        ]), 'SAP did not return all maintenance orders for this filter. Try again.');
+    }
+
+    _scanNotificationRows(notifFilter, selectFields = 'MaintenanceNotification') {
+        return this._scanPaged((skip) => this._readNotifications([
+            `$select=${selectFields}`,
+            `$top=${STATUS_SCAN_PAGE}`,
+            `$skip=${skip}`,
+            '$inlinecount=allpages',
+            ...(notifFilter ? [`$filter=${encodeURIComponent(notifFilter)}`] : [])
+        ]), 'SAP did not return all maintenance notifications for this creator. Try again.');
+    }
+
+    async _fetchOrdersByNumbers(numbers, top, skip) {
+        const page = numbers.slice(skip, skip + top);
+        const chunks = [];
+        for (let i = 0; i < page.length; i += ORDER_KEY_CHUNK) chunks.push(page.slice(i, i + ORDER_KEY_CHUNK));
+        const answers = await Promise.all(chunks.map((chunk) => this._readOrders([
+            `$select=${SELECT_FIELDS}`,
+            `$top=${chunk.length}`,
+            `$filter=${encodeURIComponent(chunk.map((no) => `MaintenanceOrder eq ${odataString(no)}`).join(' or '))}`
+        ])));
+        const byNumber = new Map(answers.flatMap((d) => d.results || []).map((row) => [row.MaintenanceOrder, row]));
+        const rows = page.map((no) => byNumber.get(no)).filter(Boolean).map(_formatRow);
+        return { totalCount: numbers.length, items: await this._enrichRows(rows) };
+    }
+
+    async _fetchOrdersByNotifications(notifNumbers, orderFilter, selectFields) {
+        const chunks = [];
+        for (let i = 0; i < notifNumbers.length; i += ORDER_KEY_CHUNK) {
+            chunks.push(notifNumbers.slice(i, i + ORDER_KEY_CHUNK));
+        }
+        const answers = await Promise.all(chunks.map((chunk) => {
+            const notifExpr = `(${chunk.map((no) => `MaintenanceNotification eq ${odataString(no.padStart(12, '0'))}`).join(' or ')})`;
+            return this._scanOrderRows(_joinFilters(orderFilter, notifExpr), selectFields);
+        }));
+        return answers.flat();
+    }
+
     /**
      * The plants of many orders, read in groups. An order SAP does not return is missing from the rows.
      *
@@ -591,51 +707,103 @@ class MaintenanceOrderAdapter {
         const key = JSON.stringify([filter, status]);
         if (skip === 0) this.statusScanCache.delete(key);
         const numbers = await this.statusScanCache.getOrSet(key, () => this._scanStatus(filter, status));
-        const page = numbers.slice(skip, skip + top);
-        const chunks = [];
-        for (let i = 0; i < page.length; i += ORDER_KEY_CHUNK) chunks.push(page.slice(i, i + ORDER_KEY_CHUNK));
-        const answers = await Promise.all(chunks.map((chunk) => this._readOrders([
-            `$select=${SELECT_FIELDS}`,
-            `$top=${chunk.length}`,
-            `$filter=${encodeURIComponent(chunk.map((no) => `MaintenanceOrder eq ${odataString(no)}`).join(' or '))}`
-        ])));
-        const byNumber = new Map(answers.flatMap((d) => d.results || []).map((row) => [row.MaintenanceOrder, row]));
-        const rows = page.map((no) => byNumber.get(no)).filter(Boolean).map(_formatRow);
-        return { totalCount: numbers.length, items: await this._enrichRows(rows) };
+        return this._fetchOrdersByNumbers(numbers, top, skip);
     }
 
     /** Numbers of all orders with the status, newest first. An incomplete read is an error, not a shorter list. */
     async _scanStatus(filter, status) {
         const matches = await orderStatusMatcher(this.rfc || new RfcClient(), status);
-        const read = (skip) => this._readOrders([
-            // SAP needs about 6 of 7 seconds per page for the status texts (live 2026-12-28).
-            `$select=MaintenanceOrder${matches ? '' : ',SystemStatusText,UserStatusText'}`,
-            `$orderby=${encodeURIComponent('MaintOrderCreationDateTime desc,MaintenanceOrder desc')}`,
-            `$top=${STATUS_SCAN_PAGE}`,
-            `$skip=${skip}`,
-            '$inlinecount=allpages',
-            ...(filter ? [`$filter=${encodeURIComponent(filter)}`] : [])
-        ]);
-        const first = await read(0);
-        const total = parseInt(first.__count, 10);
-        const pages = [first.results || []];
-        const pageCount = Math.ceil(total / STATUS_SCAN_PAGE);
-        let next = 1;
-        await Promise.all(Array.from({ length: STATUS_SCAN_PARALLEL }, async () => {
-            while (next < pageCount) {
-                const i = next++;
-                pages[i] = (await read(i * STATUS_SCAN_PAGE)).results || [];
-            }
-        }));
-        const rows = pages.flat();
-        if (!(rows.length >= total)) {
-            throw Object.assign(new Error('SAP did not return all maintenance orders for this status. Try again.'), { status: 502, $sanitize: false });
-        }
+        // SAP needs about 6 of 7 seconds per page for the status texts (live 2026-12-28).
+        const rows = await this._scanOrderRows(
+            filter,
+            `MaintenanceOrder${matches ? '' : ',SystemStatusText,UserStatusText'}`
+        );
         return [...new Set(rows
             .filter((row) => (matches
                 ? matches(row.MaintenanceOrder)
                 : _splitStatusCodes(`${row.SystemStatusText || ''} ${row.UserStatusText || ''}`).includes(status)))
             .map((row) => row.MaintenanceOrder))];
+    }
+
+    /**
+     * Filters orders by the same effective creator shown in the Created By column:
+     * direct orders (CreatedByUser), scheduled IP10* orders via linked notification creator,
+     * or __PLAN__ for scheduled orders with no known creator user.
+     */
+    async _listByCreator({ filter, status, createdBy, top, skip }) {
+        const key = JSON.stringify([filter, status, createdBy]);
+        if (skip === 0) this.creatorScanCache.delete(key);
+        const numbers = await this.creatorScanCache.getOrSet(key, () => this._scanCreator(filter, status, createdBy));
+        return this._fetchOrdersByNumbers(numbers, top, skip);
+    }
+
+    async _scanCreator(filter, status, createdBy) {
+        const matchesStatus = status ? await orderStatusMatcher(this.rfc || new RfcClient(), status) : null;
+        const needStatusText = Boolean(status && !matchesStatus);
+        const keepStatus = (row) => !status || (matchesStatus
+            ? matchesStatus(row.MaintenanceOrder)
+            : _splitStatusCodes(`${row.SystemStatusText || ''} ${row.UserStatusText || ''}`).includes(status));
+        const selectBase = `MaintenanceOrder,CreatedByUser,MaintenanceNotification,MaintOrderCreationDateTime${needStatusText ? ',SystemStatusText,UserStatusText' : ''}`;
+
+        if (createdBy === PLAN_CREATOR_SENTINEL) {
+            const [noNotifRows, unusualNotifs] = await Promise.all([
+                this._scanOrderRows(_joinFilters(filter, "MaintenanceNotification eq ''"), selectBase),
+                this._scanNotificationRows("CreatedByUser eq '' or startswith(CreatedByUser,'IP')", 'MaintenanceNotification,CreatedByUser')
+            ]);
+            const planNotifs = unusualNotifs
+                .filter((n) => !String(n.CreatedByUser || '').trim() || isScheduled(n.CreatedByUser))
+                .map((n) => String(n.MaintenanceNotification || '').trim())
+                .filter(Boolean);
+            const notifOrderRows = planNotifs.length
+                ? await this._fetchOrdersByNotifications(planNotifs, filter, selectBase)
+                : [];
+            const matched = [...noNotifRows, ...notifOrderRows]
+                .filter((row) => isScheduled(row.CreatedByUser) && keepStatus(row));
+            return [...new Set(_sortOrdersDesc(matched).map((row) => row.MaintenanceOrder))];
+        }
+
+        const notifFilter = `CreatedByUser eq ${odataString(createdBy)}`;
+        const firstNotif = await this._readNotifications([
+            '$select=MaintenanceNotification',
+            `$top=${CREATOR_FAST_NOTIF_LIMIT}`,
+            '$inlinecount=allpages',
+            `$filter=${encodeURIComponent(notifFilter)}`
+        ]);
+        const notifResults = Array.isArray(firstNotif.results) ? firstNotif.results : [];
+        const notifTotal = parseInt(firstNotif.__count, 10);
+        if (Number.isFinite(notifTotal) && notifResults.length < Math.min(notifTotal, CREATOR_FAST_NOTIF_LIMIT)) {
+            throw Object.assign(new Error('SAP did not return all maintenance notifications for this creator. Try again.'), { status: 502, $sanitize: false });
+        }
+
+        // Fast path when the user owns few notifications (avoids scanning all ~58k orders).
+        if (!status && Number.isFinite(notifTotal) && notifTotal <= CREATOR_FAST_NOTIF_LIMIT) {
+            const notifNos = notifResults.map((n) => String(n.MaintenanceNotification || '').trim()).filter(Boolean);
+            const [directRows, linkedRows] = await Promise.all([
+                this._scanOrderRows(_joinFilters(filter, `CreatedByUser eq ${odataString(createdBy)}`), selectBase),
+                notifNos.length ? this._fetchOrdersByNotifications(notifNos, filter, selectBase) : Promise.resolve([])
+            ]);
+            const matched = [...directRows, ...linkedRows.filter((row) => isScheduled(row.CreatedByUser))];
+            return [...new Set(_sortOrdersDesc(matched).map((row) => row.MaintenanceOrder))];
+        }
+
+        // Full scan path for high-volume creators (e.g. scheduling job user) or combined status + creator filters.
+        const [notifRows, orderRows] = await Promise.all([
+            this._scanNotificationRows(notifFilter, 'MaintenanceNotification'),
+            this._scanOrderRows(filter, selectBase)
+        ]);
+        const notifSet = new Set(notifRows.map((n) => plainNumber(n.MaintenanceNotification)).filter(Boolean));
+        return [...new Set(orderRows
+            .filter((row) => {
+                if (!keepStatus(row)) return false;
+                const owner = String(row.CreatedByUser || '').trim().toUpperCase();
+                return owner === createdBy || (isScheduled(row.CreatedByUser) && notifSet.has(plainNumber(row.MaintenanceNotification)));
+            })
+            .map((row) => row.MaintenanceOrder))];
+    }
+
+    /** Searches SAP Users (READ-ONLY) via BAPI_USER_GETLIST for Created By filter value help. */
+    async searchUsers(query = '') {
+        return searchSapUsers(this.rfc || new RfcClient(), this.creatorCache, query);
     }
 
     /**
@@ -1662,3 +1830,4 @@ module.exports._parseODataV2Date = _parseODataV2Date;
 module.exports._parseODataV2DateTime = _parseODataV2DateTime;
 module.exports._formatRow = _formatRow;
 module.exports._buildFilter = _buildFilter;
+module.exports.PLAN_CREATOR_SENTINEL = PLAN_CREATOR_SENTINEL;
