@@ -25,13 +25,14 @@ service AuthService {
         exact  : Boolean;
     };
 
-    // Every UI route with the app roles that may open its page (empty roles: any signed-in user), computed from
-    // srv/auth/permissions.json: the UI sends a user who may not open a page back to the dashboard and hides its
-    // tiles. Contains no user data. The CDS @requires of the services still enforce every request.
+    // Every UI route with the app roles that may open its page (open = true means any signed-in user; open = false with
+    // empty roles fails closed), computed from live DB policy in database/hybrid mode or srv/auth/permissions.json in
+    // mapped mode. Contains no user data. The CDS @requires of the services still enforce every request.
     function getRouteAccess() returns array of {
         route   : String;
         section : String;
         roles   : array of String;
+        open    : Boolean;
     };
 
     // Sign-in with the user's own SAP user name and password. Always on in self-hosted production; elsewhere only when

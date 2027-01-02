@@ -491,8 +491,8 @@ function _buildDbReaders(db, cache) {
       });
       return raw || [];
     },
-    readUserRoles: async (principalId) => {
-      const roles = await readEffectiveUserRoles(db, principalId, cache);
+    readUserRoles: async (principalId, options = {}) => {
+      const roles = await readEffectiveUserRoles(db, principalId, cache, new Date(), options);
       return _withImpliedRoles(roles);
     },
     readSapUserDirectory: async (principalId) => {
@@ -554,8 +554,33 @@ function _rejectCapOrExpress(req, res, statusCode, message) {
 }
 
 /**
+ * Suppresses stale SAP_SYNC roles for a session whose sign-in RFC lookup failed, unless a newer verified RFC full
+ * sync has completed cleanly (lastStatus === 'ok', /^rfc_/i, lastFullSyncAt > session.createdAt). Fails closed on error.
+ */
+async function _shouldSuppressStaleSapRoles(req, readers) {
+  const session = req && req.user && req.user.sapSessionId ? sapSessionStore.getSession(req.user.sapSessionId) : null;
+  if (!session || !session.sapRoleLookupUnavailable) return false;
+  if (readers && typeof readers.readSapSyncState === 'function') {
+    try {
+      const syncState = await readers.readSapSyncState();
+      const fullSyncMs = syncState && syncState.lastFullSyncAt ? Date.parse(syncState.lastFullSyncAt) : NaN;
+      const sessionCreatedMs = Number(session.createdAt);
+      const isVerifiedRfc = syncState &&
+        String(syncState.lastStatus || '').toLowerCase() === 'ok' &&
+        /^rfc_/i.test(String(syncState.lastTransport || ''));
+      if (isVerifiedRfc && Number.isFinite(fullSyncMs) && Number.isFinite(sessionCreatedMs) && fullSyncMs > sessionCreatedMs) {
+        return false;
+      }
+    } catch {
+      // Fail closed: if sync state cannot be verified, keep SAP_SYNC suppressed.
+    }
+  }
+  return true;
+}
+
+/**
  * Resolves the caller's effective app roles exactly as enforcement does (identity alias, SAP lifecycle block,
- * role source). Returns `blocked: true` when the SAP user is locked/expired/deleted (fail closed).
+ * stale SAP_SYNC suppression, role source). Returns `blocked: true` when the SAP user is locked/expired/deleted (fail closed).
  */
 async function _resolveCallerRoles({ req, readers, cache }) {
   const sharedVersion = await readers.readSharedAuthorizationVersion();
@@ -589,19 +614,21 @@ async function _resolveCallerRoles({ req, readers, cache }) {
       return { roles: [], blocked: true, dirRow, identity: resolvedIdentity, roleSource };
     }
   }
+  const suppressStaleSapRoles = await _shouldSuppressStaleSapRoles(req, readers);
+  const roleReadOpts = suppressStaleSapRoles ? { excludeSources: ['SAP_SYNC'] } : {};
   let roles = [];
   if (roleSource === 'database') {
-    if (resolved) roles = await readers.readUserRoles(resolvedIdentity.principalId);
+    if (resolved) roles = await readers.readUserRoles(resolvedIdentity.principalId, roleReadOpts);
   } else {
     const preMap = mapCapRolesToDbRoles(req, { activeDbRoles: activeRoles });
     if (preMap.trusted) {
       roles = _withImpliedRoles(preMap.mappedDbRoles);
       if (roleSource === 'hybrid' && resolved) {
-        roles = _withImpliedRoles([...roles, ...(await readers.readUserRoles(resolvedIdentity.principalId))]);
+        roles = _withImpliedRoles([...roles, ...(await readers.readUserRoles(resolvedIdentity.principalId, roleReadOpts))]);
       }
     }
   }
-  return { roles: [...new Set(roles || [])], blocked: false, identity: resolvedIdentity, roleSource };
+  return { roles: [...new Set(roles || [])], blocked: false, identity: resolvedIdentity, roleSource, suppressStaleSapRoles };
 }
 
 /**
@@ -675,7 +702,7 @@ async function _evaluateEnforcedDecision({ serviceName, req, resource, operation
     scopeSource: 'database',
     resolvePrincipalId: () => resolvedIdentity.principalId,
     readActiveDbRoles: readers.readActiveDbRoles,
-    readUserRoles: readers.readUserRoles,
+    readUserRoles: (principalId) => readers.readUserRoles(principalId, caller.suppressStaleSapRoles ? { excludeSources: ['SAP_SYNC'] } : {}),
     readMatchingGrants: readers.readMatchingGrants,
     readRoleScopes: readers.readRoleScopes,
     readUserScopes: readers.readUserScopes,
@@ -1133,23 +1160,7 @@ function applyDatabaseUserRolesMiddleware(options = {}) {
           nextAttr.PmNotificationTypesCheck = 'OK';
         } else {
           const roleSource = effectiveRoleSource();
-          const session = req.user.sapSessionId ? sapSessionStore.getSession(req.user.sapSessionId) : null;
-          let suppressStaleSapRoles = Boolean(session && session.sapRoleLookupUnavailable);
-          if (suppressStaleSapRoles && typeof readers.readSapSyncState === 'function') {
-            try {
-              const syncState = await readers.readSapSyncState();
-              const fullSyncMs = syncState && syncState.lastFullSyncAt ? Date.parse(syncState.lastFullSyncAt) : NaN;
-              const sessionCreatedMs = Number(session && session.createdAt);
-              const isVerifiedRfc = syncState &&
-                String(syncState.lastStatus || '').toLowerCase() === 'ok' &&
-                /^rfc_/i.test(String(syncState.lastTransport || ''));
-              if (isVerifiedRfc && Number.isFinite(fullSyncMs) && Number.isFinite(sessionCreatedMs) && fullSyncMs > sessionCreatedMs) {
-                suppressStaleSapRoles = false;
-              }
-            } catch {
-              // Fail closed: if sync state cannot be verified, keep SAP_SYNC suppressed.
-            }
-          }
+          const suppressStaleSapRoles = await _shouldSuppressStaleSapRoles(req, readers);
           const dbRoles = await readEffectiveUserRoles(
             targetDb, resolvedPrincipal, targetCache, new Date(),
             suppressStaleSapRoles ? { excludeSources: ['SAP_SYNC'] } : {}

@@ -24,11 +24,11 @@ const WEBAPP = path.join(ROOT, 'app/fiori-app/webapp');
 const PERMISSIONS = loadPermissions(DEFAULT_PATH);
 
 const SECURITY_BASELINE_DIGESTS = {
-  // Refreshed 2027-01-02 (D4/D5/D6):
+  // Refreshed 2027-01-02 (D4/D5/D6 + EGM R1 design-1-1/design-1-5):
   // - srv/auth/permissions.json: 9fae1bf22cb5946b8026c30304355764ce59bc87d51bc077b7010466805af2aa -> 47a8c7fafdf87b4449d1ac56cb865288c5eea08a162164596d40cddd43b47e79 (ordersDueForDelivery section sd -> le)
-  // - srv/auth/permissions.js:   a26c614c880d0939cea1ff432135ab0f336ca400ecb8dcc4f2dadaaf0b7240e8 -> 1526fc5b1a133e64bf556f38815429e13bdd9ff3fcaf844583b35c026cf08d22 (DB-aware effectiveActionRoles/effectiveRouteAccess + virtual admin sections + expandImpliedReaders)
+  // - srv/auth/permissions.js:   a26c614c880d0939cea1ff432135ab0f336ca400ecb8dcc4f2dadaaf0b7240e8 -> 1526fc5b1a133e64bf556f38815429e13bdd9ff3fcaf844583b35c026cf08d22 -> 3eb4fc62878ffabd743c7b220660c2bff9c28e32fe0f2675d17042623c3f8fd7 (open flag on getRouteAccess + 250ms throttle on AuthorizationPolicy version check)
   'srv/auth/permissions.json': '47a8c7fafdf87b4449d1ac56cb865288c5eea08a162164596d40cddd43b47e79',
-  'srv/auth/permissions.js': '1526fc5b1a133e64bf556f38815429e13bdd9ff3fcaf844583b35c026cf08d22',
+  'srv/auth/permissions.js': '3eb4fc62878ffabd743c7b220660c2bff9c28e32fe0f2675d17042623c3f8fd7',
   'config/role-map.json': '394163771265a2505d055212d6540a4ee4a01926b1d213702d4993e0c276ea7b',
   'config/role-scope.json': 'aad9d5714d71b20dc24b358c4156342fcc9f4ab570461e4899d6255da2e2ad8d',
   'srv/auth/appUsers.js': '743de7194382f4434720cc228e01a6360bb4da41e6c6783b02b557929efb9060',

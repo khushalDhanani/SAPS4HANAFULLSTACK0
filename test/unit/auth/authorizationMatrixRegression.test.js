@@ -31,7 +31,9 @@ const { connectEmptyDatabase } = require('../../support/database');
 const sapSessionStore = require('../../../srv/auth/sapSessionStore');
 const {
   applyDatabaseUserRolesMiddleware,
-  prepareAuthorizationDatabase
+  prepareAuthorizationDatabase,
+  readableResources,
+  authorizeCapRequest
 } = require('../../../srv/auth/authorization/capEnforcer');
 const { AuthorizationCache, resetSharedAuthorizationCache } = require('../../../srv/auth/authorization/authorizationCache');
 
@@ -168,17 +170,61 @@ describe('DB-aware effective permissions, implied roles, and metadata alignment 
     expect(helper.sections({ scopes: ['$XSAPPNAME.Viewer'] })['sap-logs']).toBe(true);
   });
 
-  test('DB-aware effective permission resolution fails closed when DB is unavailable or errors', async () => {
+  test('DB-aware effective permission resolution fails closed in BOTH backend and UI helper (design-1-1, design-1-2)', async () => {
+    const helper = loadUiHelper();
+    const admin = { scopes: ['$XSAPPNAME.Admin'] };
+    const none = { scopes: [] };
+
     const actionsNoDb = await effectiveActionRoles({ db: null, useDatabase: true });
     const routesNoDb = await effectiveRouteAccess({ db: null, useDatabase: true });
     expect(actionsNoDb.every((a) => a.roles.length === 0 && a.exact === true)).toBe(true);
-    expect(routesNoDb.every((r) => r.roles.length === 0)).toBe(true);
+    expect(routesNoDb.filter((r) => r.open === true).map((r) => r.route).sort()).toEqual(['dashboard', 'default', 'login']);
+    expect(routesNoDb.filter((r) => !r.open).every((r) => r.roles.length === 0 && r.open === false)).toBe(true);
+    helper.setActionRoles(actionsNoDb);
+    helper.setRouteAccess(routesNoDb);
+    expect(helper.can(admin, 'mmCreatePurchaseOrder')).toBe(false);
+    expect(helper.can(none, 'sdReleaseInvoice')).toBe(false);
+    expect(helper.canOpenRoute(admin, 'purchaseOrders')).toBe(false);
+    expect(helper.canOpenRoute(admin, 'roleRights')).toBe(false);
+    expect(helper.canOpenRoute(none, 'sectionUserMaster')).toBe(false);
+    expect(helper.canOpenRoute(none, 'dashboard')).toBe(true);
 
     const brokenDb = { run: jest.fn().mockRejectedValue(new Error('DB down')) };
     const actionsErr = await effectiveActionRoles({ db: brokenDb, useDatabase: true });
     const routesErr = await effectiveRouteAccess({ db: brokenDb, useDatabase: true });
-    expect(actionsErr.every((a) => a.roles.length === 0 && a.exact === true)).toBe(true);
-    expect(routesErr.every((r) => r.roles.length === 0)).toBe(true);
+    helper.setActionRoles(actionsErr);
+    helper.setRouteAccess(routesErr);
+    expect(helper.can(admin, 'pmCreateOrder')).toBe(false);
+    expect(helper.canOpenRoute(admin, 'maintenanceOrders')).toBe(false);
+
+    // Full DB revocation of a single protected action/route also fails closed in UI.
+    await db.run("DELETE FROM saps4hana_authorization_RoleRight WHERE right_code = 'sdReleaseInvoice'");
+    await db.run("DELETE FROM saps4hana_authorization_RoleRight WHERE right_code = 'SapLogsService'");
+    const cache = new AuthorizationCache();
+    helper.setActionRoles(await effectiveActionRoles({ db, cache, useDatabase: true }));
+    helper.setRouteAccess(await effectiveRouteAccess({ db, cache, useDatabase: true }));
+    expect(helper.can(admin, 'sdReleaseInvoice')).toBe(false);
+    expect(helper.canOpenRoute(admin, 'sectionSapLogs')).toBe(false);
+  });
+
+  test('effectiveActionRoles throttles AuthorizationPolicy version checks within 250ms (design-1-5)', async () => {
+    const cache = new AuthorizationCache();
+    const versionQueries = [];
+    const spyingDb = {
+      model: db.model,
+      run: jest.fn((q) => {
+        if (JSON.stringify(q).includes('AuthorizationPolicy')) versionQueries.push(1);
+        return db.run(q);
+      })
+    };
+    await effectiveActionRoles({ db: spyingDb, cache, useDatabase: true });
+    await effectiveActionRoles({ db: spyingDb, cache, useDatabase: true });
+    await effectiveRouteAccess({ db: spyingDb, cache, useDatabase: true });
+    expect(versionQueries).toHaveLength(1);
+
+    cache.bumpVersion('force-recheck');
+    await effectiveActionRoles({ db: spyingDb, cache, useDatabase: true });
+    expect(versionQueries).toHaveLength(2);
   });
 
   test('getRoleMatrix and getPrincipalAssignments include implied SapLogsReader/SapLogsService for Admin', async () => {
@@ -282,5 +328,54 @@ describe('capEnforcer RFC failure recovery without weakening fail-closed (D7)', 
     const req4 = makeReq(session.sessionId);
     await applyDatabaseUserRolesMiddleware({ db, cache: new AuthorizationCache() })(req4, {}, () => {});
     expect(req4.user.is('MaintenanceUser')).toBe(true);
+  });
+
+  test('_resolveCallerRoles suppresses stale SAP_SYNC on readableResources and authorizeCapRequest (design-1-3)', async () => {
+    const session = sapSessionStore.createSession({
+      username: 'RECOVERUSER', password: 'test-only', sapRoleLookupUnavailable: true
+    });
+    const srv = { name: 'saps4hana.pm.MaintenanceOrderService' };
+    const req = {
+      ...makeReq(session.sessionId),
+      event: 'READ',
+      target: { name: 'saps4hana.pm.MaintenanceOrderService.MaintenanceOrders' },
+      reject: jest.fn((code, msg) => {
+        const err = new Error(msg);
+        err.code = code;
+        throw err;
+      })
+    };
+
+    const allowedBefore = await readableResources({
+      req, resources: ['MaintenanceOrderService'], db, cache: new AuthorizationCache()
+    });
+    expect(allowedBefore.size).toBe(0);
+    await expect(authorizeCapRequest({
+      srv,
+      req,
+      db,
+      cache: new AuthorizationCache()
+    })).rejects.toMatchObject({ code: 403 });
+
+    // Once a newer verified rfc_full sync runs, both readableResources and authorizeCapRequest recover.
+    // Give RECOVERUSER a PLANT scope so database-mode scope enforcement on MaintenanceOrderService passes too.
+    const sessionIsoAfter = new Date(Date.now() + 60 * 1000).toISOString();
+    await db.run(
+      `INSERT INTO saps4hana_authorization_SapSyncState (id, lastStatus, lastTransport, lastFullSyncAt) VALUES ('sap-user-sync', 'ok', 'rfc_full', '${sessionIsoAfter}')`
+    );
+    await db.run(
+      "INSERT INTO saps4hana_authorization_UserScope (id, principalId, role_code, dimension, code, source, status, grantedAt, grantedBy) " +
+      "VALUES ('scope-1', 'RECOVERUSER', 'MaintenanceUser', 'PLANT', '1120', 'MANUAL', 'ACTIVE', '2026-12-01T00:00:00Z', 'SYSTEM')"
+    );
+    const allowedAfter = await readableResources({
+      req, resources: ['MaintenanceOrderService'], db, cache: new AuthorizationCache()
+    });
+    expect(allowedAfter.has('MaintenanceOrderService')).toBe(true);
+    await expect(authorizeCapRequest({
+      srv,
+      req,
+      db,
+      cache: new AuthorizationCache()
+    })).resolves.toMatchObject({ allowed: true });
   });
 });
