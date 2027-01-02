@@ -38,8 +38,8 @@ const targetUrlArg = process.argv.find(a => a.startsWith('--url='))?.split('=')[
   || process.env.APP_URL
   || 'http://localhost:4004';
 
-// Parallel suites: --workers=N or E2E_WORKERS (default 4). 1 restores strictly sequential runs.
-const workersArg = Number(process.argv.find(a => a.startsWith('--workers='))?.split('=')[1] || process.env.E2E_WORKERS) || 4;
+// Parallel suites: --workers=N or E2E_WORKERS (default 8). 1 restores strictly sequential runs.
+const workersArg = Number(process.argv.find(a => a.startsWith('--workers='))?.split('=')[1] || process.env.E2E_WORKERS) || 8;
 
 // --sap-free: only the suites marked sapFree, against a private test-profile server that cannot reach SAP (the PR gate in CI).
 const sapFreeArg = process.argv.includes('--sap-free');

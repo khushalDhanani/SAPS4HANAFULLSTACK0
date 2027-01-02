@@ -85,7 +85,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     outputs:
       total: ${{ strategy.job-total }}
 
@@ -128,7 +128,7 @@ jobs:
       - name: Run automated test suite shard with coverage
         run: |
           mkdir -p test-results
-          npm run test:coverage -- --ci --verbose=false --shard=${{ matrix.shard }}/${{ strategy.job-total }} --cacheDirectory="$RUNNER_TEMP/jest-cache" --coverageReporters=json "--coverageThreshold={}" --json --outputFile=test-results/jest-results-${{ matrix.shard }}.json
+          npm run test:coverage -- --ci --verbose=false --maxWorkers=4 --shard=${{ matrix.shard }}/${{ strategy.job-total }} --cacheDirectory="$RUNNER_TEMP/jest-cache" --coverageReporters=json "--coverageThreshold={}" --json --outputFile=test-results/jest-results-${{ matrix.shard }}.json
 
       # Pull requests read the cache of main; saving one per pull request would only fill the storage.
       - name: Save the Jest transform cache
@@ -399,8 +399,12 @@ jobs:
             only: negative/verifyRoleMatrix
           - group: negative-ui
             only: negative/verifyNegativeUi
-          - group: other
-            only: negative/verifyAdministrationMenu,admin/verifyRoleRightsScreens,shell/verifySapPasswordPrompt,shell/verifyVersionNotice,negative/verifyWriteAuthorization,wm/verifyQuarantineLabels,wm/verifyMibLabels,pm/verifyMaintenanceActions,pm/verifyNotificationActions
+          - group: admin-shell
+            only: negative/verifyAdministrationMenu,admin/verifyRoleRightsScreens,shell/verifySapPasswordPrompt,shell/verifyVersionNotice,negative/verifyWriteAuthorization
+          - group: wm-labels
+            only: wm/verifyQuarantineLabels,wm/verifyMibLabels
+          - group: pm-actions
+            only: pm/verifyMaintenanceActions,pm/verifyNotificationActions
     steps:
       # 740 MB that the tests need later: loaded beside the installation. If this fails, `docker run` loads it itself.
       - name: Load the PostgreSQL image in the background
