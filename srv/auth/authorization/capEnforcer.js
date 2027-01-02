@@ -505,7 +505,7 @@ function _buildDbReaders(db, cache) {
       return cache.getOrSet('sap-sync-state', '__catalog__', 'latest', async () => {
         const entity = await _resolveAuthEntity(db, 'SapSyncState');
         return _runDetachedRead(db, (runner) =>
-          runner.run(SELECT.one.from(entity).columns('lastStatus', 'lastTransport', 'lastFullSyncAt').where({ id: 'sap-user-sync' }))
+          runner.run(SELECT.one.from(entity).columns('lastStatus', 'lastTransport', 'lastFullSyncAt', 'lastFullSyncStatus', 'lastVerifiedFullSyncOkAt').where({ id: 'sap-user-sync' }))
         );
       });
     },
@@ -555,7 +555,9 @@ function _rejectCapOrExpress(req, res, statusCode, message) {
 
 /**
  * Suppresses stale SAP_SYNC roles for a session whose sign-in RFC lookup failed, unless a newer verified RFC full
- * sync has completed cleanly (lastStatus === 'ok', /^rfc_/i, lastFullSyncAt > session.createdAt). Fails closed on error.
+ * sync has completed cleanly (lastFullSyncStatus === 'ok' && lastVerifiedFullSyncOkAt > session.createdAt).
+ * Subsequent HTTP fallback or targeted delta syncs do not clear recovery; a subsequent failed full sync re-suppresses.
+ * Fails closed on missing state or read error.
  */
 async function _shouldSuppressStaleSapRoles(req, readers) {
   const session = req && req.user && req.user.sapSessionId ? sapSessionStore.getSession(req.user.sapSessionId) : null;
@@ -563,12 +565,10 @@ async function _shouldSuppressStaleSapRoles(req, readers) {
   if (readers && typeof readers.readSapSyncState === 'function') {
     try {
       const syncState = await readers.readSapSyncState();
-      const fullSyncMs = syncState && syncState.lastFullSyncAt ? Date.parse(syncState.lastFullSyncAt) : NaN;
+      const verifiedFullMs = syncState && syncState.lastVerifiedFullSyncOkAt ? Date.parse(syncState.lastVerifiedFullSyncOkAt) : NaN;
       const sessionCreatedMs = Number(session.createdAt);
-      const isVerifiedRfc = syncState &&
-        String(syncState.lastStatus || '').toLowerCase() === 'ok' &&
-        /^rfc_/i.test(String(syncState.lastTransport || ''));
-      if (isVerifiedRfc && Number.isFinite(fullSyncMs) && Number.isFinite(sessionCreatedMs) && fullSyncMs > sessionCreatedMs) {
+      const isVerifiedFullOk = syncState && String(syncState.lastFullSyncStatus || '').toLowerCase() === 'ok';
+      if (isVerifiedFullOk && Number.isFinite(verifiedFullMs) && Number.isFinite(sessionCreatedMs) && verifiedFullMs > sessionCreatedMs) {
         return false;
       }
     } catch {

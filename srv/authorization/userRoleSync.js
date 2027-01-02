@@ -1514,6 +1514,7 @@ async function syncAllSapUsersAndRoles({
 
       const durationMs = Date.now() - startMs;
       const statusLabel = transport === 'http_userservice' ? 'degraded' : 'ok';
+      const verifiedFullOk = isFullSnapshot && transport !== 'http_userservice' && statusLabel === 'ok';
       await _writeSyncState(runner, db, {
         lastCursorAt: nextCursorAt,
         lastCursorKey: nextCursorKey,
@@ -1521,6 +1522,8 @@ async function syncAllSapUsersAndRoles({
         lastSuccessAt: nowIso,
         // HTTP cannot see locks: counting it as a full sync would postpone the RFC full sync that clears them.
         lastFullSyncAt: isFullSnapshot && transport !== 'http_userservice' ? nowIso : (prevState && prevState.lastFullSyncAt) || null,
+        lastFullSyncStatus: verifiedFullOk ? 'ok' : ((prevState && prevState.lastFullSyncStatus) || ''),
+        lastVerifiedFullSyncOkAt: verifiedFullOk ? nowIso : ((prevState && prevState.lastVerifiedFullSyncOkAt) || null),
         lastLockVerifiedAt: transport === 'http_userservice' ? ((prevState && prevState.lastLockVerifiedAt) || null) : nowIso,
         lastStatus: statusLabel,
         lastTransport: transport,
@@ -1599,10 +1602,12 @@ async function syncAllSapUsersAndRoles({
       : (err && err.code === 'SHARP_USER_DROP_ABORTED' ? 'aborted_sharp_drop' : 'failed');
     const durationMs = Date.now() - startMs;
     await _runPrivileged(db, async (runner) => {
+      const fullSyncFailed = forceFull || isFullSnapshot;
       await _writeSyncState(runner, db, {
         lastRunAt: nowIso,
         lastStatus: runStatus,
         lastTransport: transport === 'none' ? (prevState?.lastTransport || '') : transport,
+        ...(fullSyncFailed ? { lastFullSyncStatus: 'error' } : {}),
         claimOwner: '',
         claimExpiresAt: null,
         consecutiveFailures,
