@@ -2,7 +2,7 @@ sap.ui.define([], function () {
     "use strict";
 
     // First segment of a route pattern -> the dashboard section the sidebar highlights for that screen
-    var SECTION_BY_ROUTE_PREFIX = { mm: "mm", sd: "sd", le: "sd", wm: "ewm", pm: "pm", admin: "role-rights" };
+    var SECTION_BY_ROUTE_PREFIX = { mm: "mm", sd: "sd", le: "le", wm: "ewm", pm: "pm", admin: "role-rights" };
 
     function createAppShellRouteTitleManager() {
         return {
@@ -214,7 +214,7 @@ sap.ui.define([], function () {
                     if (sSection === "sap-logs") {
                         return this.canReadLogs() ? "sap-logs" : "overview";
                     }
-                    return ["mm", "sd", "ewm", "pm"].indexOf(sSection) === -1 ? "overview" : sSection;
+                    return ["mm", "sd", "le", "ewm", "pm"].indexOf(sSection) === -1 ? "overview" : sSection;
                 }
                 var oRoute = this.getOwnerComponent().getRouter().getRoute(sRouteName);
                 return SECTION_BY_ROUTE_PREFIX[oRoute ? oRoute.getPattern().split("/")[0] : ""] || "overview";

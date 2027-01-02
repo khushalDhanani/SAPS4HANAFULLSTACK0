@@ -500,6 +500,15 @@ function _buildDbReaders(db, cache) {
       if (!cleanId) return null;
       return cache.getOrSet('sap-user-dir', cleanId, 'row', () => readSapUserDirectoryEntry(db, cleanId));
     },
+    readSapSyncState: async () => {
+      if (!_hasCqnModelEntity(db, 'SapSyncState')) return null;
+      return cache.getOrSet('sap-sync-state', '__catalog__', 'latest', async () => {
+        const entity = await _resolveAuthEntity(db, 'SapSyncState');
+        return _runDetachedRead(db, (runner) =>
+          runner.run(SELECT.one.from(entity).columns('lastStatus', 'lastTransport', 'lastFullSyncAt').where({ id: 'sap-user-sync' }))
+        );
+      });
+    },
     resolvePrincipalAlias: async (identity) => {
       const subject = identity && identity.principalId ? String(identity.principalId).trim() : '';
       if (!subject) return null;
@@ -1125,7 +1134,22 @@ function applyDatabaseUserRolesMiddleware(options = {}) {
         } else {
           const roleSource = effectiveRoleSource();
           const session = req.user.sapSessionId ? sapSessionStore.getSession(req.user.sapSessionId) : null;
-          const suppressStaleSapRoles = Boolean(session && session.sapRoleLookupUnavailable);
+          let suppressStaleSapRoles = Boolean(session && session.sapRoleLookupUnavailable);
+          if (suppressStaleSapRoles && typeof readers.readSapSyncState === 'function') {
+            try {
+              const syncState = await readers.readSapSyncState();
+              const fullSyncMs = syncState && syncState.lastFullSyncAt ? Date.parse(syncState.lastFullSyncAt) : NaN;
+              const sessionCreatedMs = Number(session && session.createdAt);
+              const isVerifiedRfc = syncState &&
+                String(syncState.lastStatus || '').toLowerCase() === 'ok' &&
+                /^rfc_/i.test(String(syncState.lastTransport || ''));
+              if (isVerifiedRfc && Number.isFinite(fullSyncMs) && Number.isFinite(sessionCreatedMs) && fullSyncMs > sessionCreatedMs) {
+                suppressStaleSapRoles = false;
+              }
+            } catch {
+              // Fail closed: if sync state cannot be verified, keep SAP_SYNC suppressed.
+            }
+          }
           const dbRoles = await readEffectiveUserRoles(
             targetDb, resolvedPrincipal, targetCache, new Date(),
             suppressStaleSapRoles ? { excludeSources: ['SAP_SYNC'] } : {}

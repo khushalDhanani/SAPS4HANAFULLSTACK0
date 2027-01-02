@@ -22,6 +22,8 @@ const {
 } = require('./hybridLifecycle');
 const { executeWithSodAndApproval, getRoleSensitivityInfo } = require('./sodGuard');
 const { userRoleAssignmentsEnforced } = require('../../auth/authorization/capEnforcer');
+const { withImpliedRoles } = require('../../auth/permissions');
+const { EXTERNAL_ROLE_NAME_MAX } = require('../sapCapabilityMatrix');
 
 const NS = 'saps4hana.authorization';
 
@@ -61,7 +63,7 @@ async function applyAssignUserRole(payload, actorInfo, deps = {}, req = null) {
     entityName: `${NS}.UserRole`,
     identityWhere: { principalId, role_code: roleCode },
     extraInsertFields: {
-      externalRoleName: typeof grantData.externalRoleName === 'string' ? grantData.externalRoleName.trim().slice(0, 80) : ''
+      externalRoleName: typeof grantData.externalRoleName === 'string' ? grantData.externalRoleName.trim().slice(0, EXTERNAL_ROLE_NAME_MAX) : ''
     },
     data: grantData,
     actor
@@ -275,7 +277,7 @@ async function getPrincipalAssignments(req, data = {}, deps = {}) {
     || (scopes && scopes[0] && scopes[0].principalId)
     || cleanInput;
 
-  const activeRoles = [...new Set((roles || []).filter((r) => isAssignmentEffective(r, now)).map((r) => r.roleCode))];
+  const activeRoles = withImpliedRoles([...new Set((roles || []).filter((r) => isAssignmentEffective(r, now)).map((r) => r.roleCode))]);
   const scopePairs = new Map();
   for (const row of (scopes || []).filter((s) => isAssignmentEffective(s, now))) {
     const roleCode = String(row.role_code || '').trim();

@@ -12,7 +12,6 @@ const {
     setupController,
     MockJSONModel,
     mockRouter,
-    mockAuthService,
     mockODataClient
 } = require('./dashboardControllerHelper');
 
@@ -97,24 +96,22 @@ describe('Unit: Dashboard Controller load vs. sign-in timing & sections', () => 
             }
         });
 
-        test('the Administrator section opens only for the Admin role', () => {
-            const controller = setupController(makeAuthModel(true));
+        test('the Administrator section opens only when auth>/section/user-master is true', () => {
+            const oAuth = makeAuthModel(true, { 'user-master': false });
+            const controller = setupController(oAuth);
             const oViewModel = controller.getView().getModel('dashboardView');
 
-            mockAuthService.hasAnyRole.mockReturnValueOnce(false);
             controller._watchLockMonitor = jest.fn(); // polls the server; has its own tests
             controller._onDashboardMatched(matched('user-master'));
             expect(oViewModel.getProperty('/selectedTab')).toBe('overview');
-            expect(mockAuthService.hasAnyRole).toHaveBeenLastCalledWith(['Admin']);
 
-            mockAuthService.hasAnyRole.mockReturnValueOnce(true);
+            oAuth.sections['user-master'] = true;
             controller._onDashboardMatched(matched('user-master'));
             expect(oViewModel.getProperty('/selectedTab')).toBe('user-master');
         });
 
         test('navigating directly to the Administrator section does not load overview metrics (performance optimization)', () => {
-            const controller = setupController(makeAuthModel(true));
-            mockAuthService.hasAnyRole.mockReturnValueOnce(true);
+            const controller = setupController(makeAuthModel(true, { 'user-master': true }));
             controller._watchLockMonitor = jest.fn();
             controller._loadAdminUsers = jest.fn();
 

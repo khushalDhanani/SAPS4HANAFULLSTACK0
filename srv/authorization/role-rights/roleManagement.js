@@ -7,6 +7,7 @@
 const cds = require('@sap/cds');
 const { validateRoleRightAssignment, isAssignmentEffective } = require('../../auth/authorization/policyValidator');
 const { CHANGE_ACTION_TYPES, isPrivilegedRole, isSensitiveRight } = require('../../auth/authorization/separationOfDuties');
+const { withImpliedRoles } = require('../../auth/permissions');
 const { recordAuditEvent } = require('../audit/authorizationAudit');
 const { recordDeliberateRemoval } = require('../catalogueSeed');
 const { rejectRequest, actorOf, requireText } = require('./sharedHelpers');
@@ -276,14 +277,20 @@ async function getRoleMatrix(deps = {}) {
     scopesByRole.get(row.roleCode).set(`${row.dimension}:${row.code}`, { dimension: row.dimension, code: row.code });
   }
 
-  return roles.map((role) => ({
-    roleCode: role.code,
-    description: role.description || '',
-    rights: (rightsByRole.get(role.code) || []).sort(),
-    scopes: [...((scopesByRole.get(role.code) && scopesByRole.get(role.code).values()) || [])].sort((a, b) =>
-      `${a.dimension}:${a.code}`.localeCompare(`${b.dimension}:${b.code}`)
-    )
-  }));
+  return roles.map((role) => {
+    const effectiveRights = new Set();
+    for (const effRole of withImpliedRoles([role.code])) {
+      for (const right of rightsByRole.get(effRole) || []) effectiveRights.add(right);
+    }
+    return {
+      roleCode: role.code,
+      description: role.description || '',
+      rights: [...effectiveRights].sort(),
+      scopes: [...((scopesByRole.get(role.code) && scopesByRole.get(role.code).values()) || [])].sort((a, b) =>
+        `${a.dimension}:${a.code}`.localeCompare(`${b.dimension}:${b.code}`)
+      )
+    };
+  });
 }
 
 module.exports = {

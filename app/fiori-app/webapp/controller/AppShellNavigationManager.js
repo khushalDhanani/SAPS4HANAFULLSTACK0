@@ -100,16 +100,21 @@ sap.ui.define([], function () {
                 });
             },
 
+            _hasSection: function (sSection) {
+                var oModel = AuthService && typeof AuthService.getModel === "function" ? AuthService.getModel() : null;
+                return Boolean(oModel && typeof oModel.getProperty === "function" && oModel.getProperty("/section/" + sSection) === true);
+            },
+
             isAdmin: function () {
-                return AuthService.hasAnyRole(["Admin"]);
+                return this._hasSection("user-master");
             },
 
             canReadLogs: function () {
-                return AuthService.hasAnyRole(["Admin", "SapLogsReader"]);
+                return this._hasSection("sap-logs");
             },
 
             canOpenAdminNav: function () {
-                return AuthService.hasAnyRole(["Admin", "SapLogsReader", "SecurityAdmin", "SecurityAuditor", "BusinessAdmin"]);
+                return this._hasSection("user-master") || this._hasSection("sap-logs") || this._hasSection("admin");
             },
 
             onSideNavItemPress: function (oEvent) {

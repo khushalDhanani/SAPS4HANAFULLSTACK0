@@ -1,62 +1,46 @@
 'use strict';
 
 /**
- * Role audit step 5 / finding N8 (2026-12-09): the frontend decides who sees the Administration navigation, the SAP
- * logs panel and the user master panel from role lists written in its controllers. The backend enforces from
- * srv/auth/permissions.json. This test keeps the two in step: each frontend list must be exactly the roles that may
- * read the matching service, plus the roles that imply one of them (registry "implies", e.g. Admin -> SapLogsReader).
+ * D6 (2027-01-02): Administration navigation and dashboard sections must derive from the centralized
+ * auth>/section/* model populated by AuthService.getRouteAccess(), never from hardcoded role arrays
+ * in frontend views or controllers.
  */
 
 const fs = require('node:fs');
 const path = require('node:path');
 
 const ROOT = path.resolve(__dirname, '../../..');
-const PERMISSIONS = JSON.parse(fs.readFileSync(path.join(ROOT, 'srv/auth/permissions.json'), 'utf8'));
-const read = (file) => fs.readFileSync(path.join(ROOT, 'app/fiori-app/webapp/controller', file), 'utf8');
+const WEBAPP = path.join(ROOT, 'app/fiori-app/webapp');
+const read = (rel) => fs.readFileSync(path.join(WEBAPP, rel), 'utf8');
 
-/** The roles that may read a service, plus every role that implies one of them. */
-function readersOf(service) {
-  const roles = new Set(PERMISSIONS.services[service].read);
-  for (const [code, def] of Object.entries(PERMISSIONS.roles)) {
-    if ((def.implies || []).some((implied) => roles.has(implied))) roles.add(code);
-  }
-  return [...roles].sort();
-}
+describe('frontend admin navigation uses centralized auth>/section bindings', () => {
+  const shell = read('controller/AppShellNavigationManager.js');
+  const dashboard = read('controller/Dashboard.controller.js');
+  const appView = read('view/App.view.xml');
 
-/** The role list passed to AuthService.hasAnyRole inside the named function of a controller. */
-function listIn(source, fnName) {
-  const match = new RegExp(`${fnName}: function \\(\\) \\{\\s*return AuthService\\.hasAnyRole\\((\\[[^\\]]*\\])\\)`).exec(source);
-  if (!match) throw new Error(`${fnName} not found or no longer a plain hasAnyRole list`);
-  return JSON.parse(match[1]).sort();
-}
-
-/** The role list the dashboard checks for one section. */
-function sectionListIn(source, section) {
-  const match = new RegExp(`sSection === "${section}" \\? AuthService\\.hasAnyRole\\((\\[[^\\]]*\\])\\)`).exec(source);
-  if (!match) throw new Error(`dashboard check of section ${section} not found`);
-  return JSON.parse(match[1]).sort();
-}
-
-describe('frontend admin role lists match srv/auth/permissions.json', () => {
-  const shell = read('AppShellNavigationManager.js');
-  const dashboard = read('Dashboard.controller.js');
-
-  test('SAP logs: the readers of SapLogsService', () => {
-    expect(listIn(shell, 'canReadLogs')).toEqual(readersOf('SapLogsService'));
-    expect(sectionListIn(dashboard, 'sap-logs')).toEqual(readersOf('SapLogsService'));
+  test('AppShellNavigationManager holds no hardcoded role lists for admin navigation', () => {
+    expect(shell).not.toMatch(/hasAnyRole\s*\(/);
+    expect(shell).toMatch(/isAdmin:\s*function\s*\(\)\s*\{\s*return\s+this\._hasSection\("user-master"\);/);
+    expect(shell).toMatch(/canReadLogs:\s*function\s*\(\)\s*\{\s*return\s+this\._hasSection\("sap-logs"\);/);
+    expect(shell).toMatch(/canOpenAdminNav:\s*function\s*\(\)\s*\{\s*return\s+this\._hasSection\("user-master"\)\s*\|\|\s*this\._hasSection\("sap-logs"\)\s*\|\|\s*this\._hasSection\("admin"\);/);
   });
 
-  test('user master: the readers of UserManagementService', () => {
-    expect(listIn(shell, 'isAdmin')).toEqual(readersOf('UserManagementService'));
-    expect(sectionListIn(dashboard, 'user-master')).toEqual(readersOf('UserManagementService'));
+  test('Dashboard.controller.js checks auth>/section/* uniformly for all sections including user-master and sap-logs', () => {
+    expect(dashboard).not.toMatch(/sSection === "user-master"\s*\?\s*AuthService\.hasAnyRole/);
+    expect(dashboard).not.toMatch(/sSection === "sap-logs"\s*\?\s*AuthService\.hasAnyRole/);
+    expect(dashboard).toMatch(/var SECTIONS = \["mm", "sd", "le", "ewm", "pm", "user-master", "sap-logs"\];/);
+    expect(dashboard).toContain('getProperty("/section/" + sSection) === true');
   });
 
-  test('Administration navigation: the readers of any administration service', () => {
-    const union = [...new Set([
-      ...readersOf('SapLogsService'),
-      ...readersOf('UserManagementService'),
-      ...readersOf('AuthorizationService')
-    ])].sort();
-    expect(listIn(shell, 'canOpenAdminNav')).toEqual(union);
+  test('App.view.xml binds LE and every Administration nav item to auth>/section/*', () => {
+    expect(appView).toContain('id="sideNavLE" key="le"');
+    expect(appView).toContain('visible="{auth>/section/le}"');
+    expect(appView).toContain('id="sideNavUserMaster" key="user-master"');
+    expect(appView).toContain('visible="{auth>/section/user-master}"');
+    expect(appView).toContain('id="sideNavSapLogs" key="sap-logs"');
+    expect(appView).toContain('visible="{auth>/section/sap-logs}"');
+    expect(appView).toContain('id="sideNavRoleRights" key="role-rights"');
+    expect(appView).toContain('visible="{auth>/section/admin}"');
+    expect(appView).not.toMatch(/formatter: '\.(isAdmin|canReadLogs|canOpenAdminNav)'/);
   });
 });

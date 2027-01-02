@@ -86,20 +86,25 @@ sap.ui.define([], function () {
          * loaded: every action is then refused (fail closed). The CDS @requires of the backend actions always enforce.
          */
         ACTION_ROLES: {},
+        ACTION_EXACT: {},
 
         /**
-         * Replaces ACTION_ROLES with the list from the backend.
+         * Replaces ACTION_ROLES with the list from the backend. When an entry sets exact=true (database/hybrid mode),
+         * Admin is NOT implicitly appended by can(), so runtime DB revocations from Admin are reflected accurately.
          *
-         * @param {Array<{action: string, roles: string[]}>} aEntries
+         * @param {Array<{action: string, roles: string[], exact?: boolean}>} aEntries
          */
         setActionRoles: function (aEntries) {
             var oRoles = {};
+            var oExact = {};
             (Array.isArray(aEntries) ? aEntries : []).forEach(function (oEntry) {
                 if (oEntry && typeof oEntry.action === "string" && Array.isArray(oEntry.roles)) {
                     oRoles[oEntry.action] = oEntry.roles.filter(function (r) { return typeof r === "string"; });
+                    oExact[oEntry.action] = oEntry.exact === true;
                 }
             });
             this.ACTION_ROLES = oRoles;
+            this.ACTION_EXACT = oExact;
         },
 
         /**
@@ -113,6 +118,9 @@ sap.ui.define([], function () {
             var aRoles = Object.prototype.hasOwnProperty.call(this.ACTION_ROLES, sAction) ? this.ACTION_ROLES[sAction] : null;
             if (!aRoles) {
                 return false;
+            }
+            if (this.ACTION_EXACT && this.ACTION_EXACT[sAction] === true) {
+                return this.hasAnyRole(oUser, aRoles);
             }
             return this.hasAnyRole(oUser, aRoles.concat(["Admin"]));
         },

@@ -412,7 +412,7 @@ describe('Integration: AuthorizationService CAP API and DB lifecycle', () => {
       reason: 'Verified change ticket'
     });
     const afterApproval = await asAuditor.send('getPrincipalAssignments', { principalId: 'uuid-other-target' });
-    expect(afterApproval.roles).toEqual(['Admin', 'WarehouseClerk']);
+    expect(afterApproval.roles).toEqual(['Admin', 'SapLogsReader', 'WarehouseClerk']);
 
     // Once target principal holds privileged role Admin, BusinessAdmin can no longer modify their UserScope
     await expect(asBizAdmin.send('setUserScope', { principalId: 'uuid-other-target', dimension: 'PLANT', code: '1130' }))

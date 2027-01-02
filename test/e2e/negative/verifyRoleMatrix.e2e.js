@@ -63,7 +63,7 @@ const UI_CHECKS = [
     { hash: 'sd/sales-orders/create', route: 'createSalesOrder', service: '/odata/v4/sales-order' }
 ];
 // Dashboard (audit step 5): side navigation per section, tiles of read pages, create entries.
-const NAV_SECTIONS = { sideNavMM: 'mm', sideNavSD: 'sd', sideNavEWM: 'ewm', sideNavPM: 'pm' };
+const NAV_SECTIONS = { sideNavMM: 'mm', sideNavSD: 'sd', sideNavLE: 'le', sideNavEWM: 'ewm', sideNavPM: 'pm' };
 const DASHBOARD_TILES = { tileQuarantineLabels: 'wmQuarantineLabels', tileMibLabel: 'wmMibLabel', tileMMActivePOs: 'purchaseOrders', tileMaintNotifs: 'maintenanceNotifications' };
 const DASHBOARD_CREATE = { btnMMCreatePO: 'createPurchaseOrder', tileSDCreateOrder: 'createSalesOrder', tileSDCreateInquiry: 'createSalesInquiry' };
 const UI_ROLES = {
